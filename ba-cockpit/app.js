@@ -55,6 +55,9 @@ let zuletztAngezeigterNutzer = undefined;
    Solange niemand angemeldet ist, sind sie leer. */
 let geruest = null;
 
+/* Zählt mit, wie oft ein Modul geöffnet wurde. Siehe modulAusAdresseAnzeigen(). */
+let aufrufNummer = 0;
+
 
 /* -------------------------------------------------------------------------
    Fehler aus dem Magic Link
@@ -207,8 +210,7 @@ async function startdatenSicherstellen() {
   if (!geruest) return;
 
   if (fehler) {
-    geruest.hinweisLeiste.textContent = "Keine Verbindung zur Datenbank.";
-    geruest.hinweisLeiste.hidden = false;
+    hinweisZeigen("Keine Verbindung zur Datenbank.");
     return;
   }
   if (neuAngelegt) modulAusAdresseAnzeigen();
@@ -239,7 +241,28 @@ function modulAusAdresseAnzeigen() {
   }
 
   window.scrollTo(0, 0);
-  modul.anzeigen(geruest.modulbereich, { datenbank, sitzung: geruest.sitzung });
+  geruest.hinweisLeiste.hidden = true;
+
+  // Jeder Aufruf bekommt eine eigene Nummer. Lädt ein Modul noch Daten,
+  // während schon ein anderes geöffnet wurde, erkennt es an der Nummer,
+  // dass es nicht mehr zeichnen soll.
+  aufrufNummer++;
+  const eigeneNummer = aufrufNummer;
+
+  modul.anzeigen(geruest.modulbereich, {
+    datenbank,
+    sitzung: geruest.sitzung,
+    istNochAktuell: () => geruest !== null && eigeneNummer === aufrufNummer,
+    hinweisZeigen,
+  });
+}
+
+
+/* Zeigt oben einen roten Hinweis, etwa wenn Speichern fehlgeschlagen ist. */
+function hinweisZeigen(text) {
+  if (!geruest) return;
+  geruest.hinweisLeiste.textContent = text;
+  geruest.hinweisLeiste.hidden = false;
 }
 
 window.addEventListener("hashchange", modulAusAdresseAnzeigen);

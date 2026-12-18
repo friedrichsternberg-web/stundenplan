@@ -40,6 +40,13 @@
 
 * { box-sizing: border-box; }
 
+/* Wenn der Browser ein Feld oder einen Knopf ins Bild scrollt, soll er
+   nicht unter der festen Kopfzeile oder der Navigationsleiste landen. */
+html {
+  scroll-padding-top: calc(env(safe-area-inset-top) + 72px);
+  scroll-padding-bottom: calc(var(--leistenhoehe) + env(safe-area-inset-bottom) + 16px);
+}
+
 body {
   margin: 0;
   background: var(--hintergrund);
@@ -224,6 +231,9 @@ button.zweitrangig {
    ------------------------------------------------------------------------- */
 
 @media (min-width: 768px) {
+  /* Hier gibt es unten keine Leiste. */
+  html { scroll-padding-bottom: 16px; }
+
   .app {
     display: grid;
     grid-template-columns: 220px 1fr;
@@ -276,3 +286,242 @@ button.zweitrangig {
   .hinweisleiste { margin: 0 32px 12px; }
   .modulbereich { padding: 8px 32px 32px; }
 }
+
+
+/* -------------------------------------------------------------------------
+   Bausteine, die mehrere Module nutzen
+   ------------------------------------------------------------------------- */
+
+.klein { font-size: 14px; }
+.gut { color: var(--gut); }
+.fehler { color: var(--fehler); }
+
+/* Text, den nur Bildschirmleser vorlesen, der aber nicht zu sehen ist. */
+.nur-vorlesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.kartenkopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.kartenkopf h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--schrift-leise);
+}
+
+.symbolknopf {
+  min-width: 44px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  background: transparent;
+  color: var(--akzent);
+}
+
+button.gefahr { color: var(--fehler); }
+
+/* Listen ohne Punkte und Nummern; die Gestaltung übernehmen die Karten. */
+ul, ol { list-style: none; margin: 0; padding: 0; }
+
+input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--akzent);
+}
+
+/* Eingabefeld ohne Rahmen, das wie normaler Text aussieht, bis man
+   hineintippt. */
+input.still {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 4px;
+}
+input.still:focus { border-color: var(--linie); background: var(--flaeche); }
+
+.knopfzeile {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+
+/* -------------------------------------------------------------------------
+   Cockpit
+   ------------------------------------------------------------------------- */
+
+.abgabe .phase {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--akzent);
+}
+
+.countdown {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.grosse-zahl {
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.1;
+  /* Ziffern gleich breit, damit die Zahl beim Herunterzählen nicht springt. */
+  font-variant-numeric: tabular-nums;
+}
+
+.einheit { font-size: 20px; color: var(--schrift-leise); }
+
+.abgabe p { margin: 0 0 4px; }
+
+.hinweistext {
+  font-size: 14px;
+  color: var(--warnung);
+}
+
+.phasenleiste {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.phasenleiste li {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--linie);
+}
+
+.phasenleiste li.erreicht { background: var(--akzent); opacity: .4; }
+.phasenleiste li.aktuell { background: var(--akzent); }
+
+/* Nächste Schritte */
+.schrittzeile, .neuer-schritt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.neuer-schritt { margin-top: 4px; }
+.neuer-schritt input { flex: 1; }
+.neuer-schritt button { min-width: 44px; padding: 0; font-size: 22px; }
+
+/* Termine */
+.terminliste li + li { border-top: 1px solid var(--linie); }
+
+.terminzeile {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  background: transparent;
+  color: var(--schrift);
+  text-align: left;
+  border-radius: 0;
+}
+
+.terminzeile.vergangen { opacity: .5; }
+
+.termintext { display: flex; flex-direction: column; }
+
+.countdown-text {
+  flex: none;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--schrift-leise);
+}
+.countdown-text.heute, .countdown-text.laeuft { color: var(--akzent); font-weight: 600; }
+.countdown-text.offen { color: var(--warnung); }
+
+.terminformular {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 12px;
+}
+
+.datumsfelder {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* min-width: 0 erlaubt den Spalten, schmaler zu werden als der Inhalt;
+   sonst ragt das zweite Datumsfeld auf dem iPhone über den Rand. */
+.datumsfelder label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.datumsfelder input { width: 100%; min-width: 0; }
+
+/* Safari zeigt leere Datumsfelder sonst sehr niedrig an. */
+input[type="date"] { min-height: 44px; -webkit-appearance: none; appearance: none; }
+
+.terminformular .meldung { margin: 0; }
+
+/* Seitenstand */
+.seitenkarte {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.seitenbalken {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--linie);
+  overflow: hidden;
+}
+
+.seitenbalken .zielbereich {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--gut);
+  opacity: .25;
+}
+
+.seitenbalken .fuellung {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 7px;
+}
+.seitenbalken .fuellung.gut { background: var(--gut); }
+.seitenbalken .fuellung.fehler { background: var(--fehler); }
+
+.seitenkarte p { margin: 6px 0 0; }
+
+/* Abgabe-Checkliste */
+.checkliste li + li { border-top: 1px solid var(--linie); }
+
+.checkzeile {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.checkzeile input { margin-top: 1px; }
+.checkzeile.erledigt > span { color: var(--schrift-leise); }
+.checkzeile a { color: var(--akzent); text-decoration: none; }

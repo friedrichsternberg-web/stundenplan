@@ -84,3 +84,39 @@ function symbol(name) {
 function platzhalter(schritt) {
   return element("p", { klasse: "leise platzhalter" }, "Folgt in " + schritt + ".");
 }
+
+
+/* -------------------------------------------------------------------------
+   Datum anzeigen
+
+   Die Datenbank liefert "2027-07-05", angezeigt wird "Mo., 05.07.2027".
+   Gerechnet wird in Weltzeit (UTC), damit das Datum nicht je nach
+   Zeitzone um einen Tag verrutscht.
+   ------------------------------------------------------------------------- */
+
+function datumAlsUtc(datumText) {
+  const [jahr, monat, tag] = datumText.split("-").map(Number);
+  return new Date(Date.UTC(jahr, monat - 1, tag));
+}
+
+const DATUM_MIT_WOCHENTAG = new Intl.DateTimeFormat("de-DE", {
+  weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
+});
+const DATUM_OHNE_JAHR = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit", month: "2-digit", timeZone: "UTC",
+});
+const DATUM_KURZ = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
+});
+
+/* Ein Tag: "Mo., 05.07.2027". Ein Zeitraum: "13.09.–30.09.2027". */
+function datumAnzeigen(beginn, ende) {
+  if (!beginn) return "";
+  if (!ende || ende === beginn) return DATUM_MIT_WOCHENTAG.format(datumAlsUtc(beginn));
+  const gleichesJahr = beginn.slice(0, 4) === ende.slice(0, 4);
+  const anfang = gleichesJahr
+    // Je nach Browser endet "13.09" mit oder ohne Punkt; danach steht genau einer.
+    ? DATUM_OHNE_JAHR.format(datumAlsUtc(beginn)).replace(/\.?$/, ".")
+    : DATUM_KURZ.format(datumAlsUtc(beginn));
+  return anfang + "–" + DATUM_KURZ.format(datumAlsUtc(ende));
+}
