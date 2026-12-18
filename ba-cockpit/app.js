@@ -92,49 +92,93 @@ function loginAnzeigen(hinweis) {
   geruest = null;
   document.title = "BA-Cockpit";
 
+  // Zwei Wege: Magic Link per Mail oder Passwort. Supabase verschickt
+  // über den eingebauten Mailserver nur wenige Mails pro Stunde. Das
+  // Passwort ist der Weg, wenn dieses Limit erreicht ist.
+  let mitPasswort = false;
+
   const eingabeEmail = element("input", {
     type: "email",
     name: "email",
-    autocomplete: "email",
+    autocomplete: "username",
     inputmode: "email",
     placeholder: "E-Mail",
     required: "",
     "aria-label": "E-Mail",
   });
+  const eingabePasswort = element("input", {
+    type: "password",
+    name: "passwort",
+    autocomplete: "current-password",
+    placeholder: "Passwort",
+    "aria-label": "Passwort",
+    hidden: "",
+  });
   const knopfSenden = element("button", { type: "submit" }, "Link senden");
   const meldungsZeile = element("p", { klasse: "meldung", role: "status" });
+  const knopfWechsel = element("button", { type: "button", klasse: "zweitrangig", beiKlick: wegWechseln }, "Mit Passwort");
 
   if (hinweis) {
     meldungsZeile.textContent = hinweis;
     meldungsZeile.classList.add("fehler");
   }
 
-  async function linkAnfordern(ereignis) {
+  function wegWechseln() {
+    mitPasswort = !mitPasswort;
+    eingabePasswort.hidden = !mitPasswort;
+    eingabePasswort.required = mitPasswort;
+    knopfSenden.textContent = mitPasswort ? "Anmelden" : "Link senden";
+    knopfWechsel.textContent = mitPasswort ? "Mit Link" : "Mit Passwort";
+    meldungsZeile.className = "meldung";
+    meldungsZeile.textContent = "";
+    (mitPasswort && eingabeEmail.value ? eingabePasswort : eingabeEmail).focus();
+  }
+
+  function fehlerZeigen(text) {
+    meldungsZeile.className = "meldung fehler";
+    meldungsZeile.textContent = text;
+  }
+
+  async function absenden(ereignis) {
     // Verhindert, dass der Browser das Formular auf klassische Art abschickt
     // und die Seite neu lädt.
     ereignis.preventDefault();
 
     knopfSenden.disabled = true;
     meldungsZeile.className = "meldung";
-    meldungsZeile.textContent = "Sende …";
+    meldungsZeile.textContent = mitPasswort ? "Melde an …" : "Sende …";
+
+    const email = eingabeEmail.value.trim();
+
+    if (mitPasswort) {
+      // Klappt es, meldet Supabase die neue Anmeldung, und das Gerüst
+      // erscheint von selbst (siehe Start am Ende dieser Datei).
+      const { error: fehler } = await datenbank.auth.signInWithPassword({ email, password: eingabePasswort.value });
+      knopfSenden.disabled = false;
+      if (fehler) {
+        fehlerZeigen(fehler.status === 429
+          ? "Zu viele Versuche. Bitte später erneut."
+          : "E-Mail oder Passwort falsch.");
+      }
+      return;
+    }
 
     // Nach dem Klick auf den Link landet man genau auf dieser Seite wieder.
     const ruecksprungAdresse = window.location.origin + window.location.pathname;
 
     const { error: fehler } = await datenbank.auth.signInWithOtp({
-      email: eingabeEmail.value.trim(),
+      email,
       options: { emailRedirectTo: ruecksprungAdresse },
     });
 
     knopfSenden.disabled = false;
 
     if (fehler) {
-      meldungsZeile.classList.add("fehler");
       // Supabase verschickt über den eingebauten Mailserver nur wenige
       // Mails pro Stunde. Dieser Fall ist häufig genug für eine eigene Meldung.
-      meldungsZeile.textContent = fehler.status === 429
-        ? "Zu viele Versuche. Bitte später erneut."
-        : "Senden fehlgeschlagen: " + fehler.message;
+      fehlerZeigen(fehler.status === 429
+        ? "Mail-Limit erreicht. Mit Passwort anmelden oder in einer Stunde erneut."
+        : "Senden fehlgeschlagen: " + fehler.message);
       return;
     }
 
@@ -145,11 +189,13 @@ function loginAnzeigen(hinweis) {
   seitenkoerper.replaceChildren(
     element("main", { klasse: "login" },
       element("h1", {}, "BA-Cockpit"),
-      element("form", { klasse: "karte formular", beiAbsenden: linkAnfordern },
+      element("form", { klasse: "karte formular", beiAbsenden: absenden },
         eingabeEmail,
+        eingabePasswort,
         knopfSenden,
         meldungsZeile,
       ),
+      knopfWechsel,
     ),
   );
   eingabeEmail.focus();
