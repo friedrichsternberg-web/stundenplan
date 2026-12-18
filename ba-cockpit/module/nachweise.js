@@ -33,15 +33,8 @@ const MODUL_NACHWEISE = {
       ? kontext.unterseite
       : NACHWEIS_REITER[0][0];
 
-    const reiterleiste = element("nav", { klasse: "reiterleiste", "aria-label": "Bereiche" },
-      ...NACHWEIS_REITER.map(([schluessel, anzeige]) =>
-        element("a", Object.assign(
-          { href: "#/nachweise/" + schluessel },
-          schluessel === gewaehlt ? { "aria-current": "page" } : {},
-        ), anzeige)),
-    );
     const listenbereich = element("div", {}, element("p", { klasse: "leise" }, "Lädt …"));
-    bereich.replaceChildren(reiterleiste, listenbereich);
+    bereich.replaceChildren(reiterleiste("nachweise", NACHWEIS_REITER, gewaehlt), listenbereich);
 
     eintragslisteZeigen(listenbereich, kontext, NACHWEIS_LISTEN[gewaehlt]);
   },

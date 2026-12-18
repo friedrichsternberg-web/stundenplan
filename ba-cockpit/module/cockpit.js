@@ -62,8 +62,12 @@ async function cockpitDatenLaden(datenbank) {
 
   if (antworten.some(antwort => antwort.error)) return null;
 
+  // Ob Claude verbunden ist, zeigt sich an eigenen Schlüsseln. Fehlt
+  // diese Angabe, soll das Cockpit trotzdem erscheinen.
+  const claude = await datenbank.from("ba_mcp_tokens").select("art", { count: "exact", head: true });
+
   const [termine, schritte, gliederung, checkpunkte, anhang] = antworten.map(antwort => antwort.data);
-  return { termine, schritte, gliederung, checkpunkte, anhang };
+  return { termine, schritte, gliederung, checkpunkte, anhang, claudeVerbunden: !claude.error && claude.count > 0 };
 }
 
 
@@ -112,6 +116,7 @@ function cockpitZeichnen(bereich, kontext, zustand) {
     termineKarte(werkzeug),
     seitenKarte(werkzeug),
     checklisteKarte(werkzeug),
+    claudeKarte(werkzeug),
   );
 
   if (gemerkt) {
@@ -447,5 +452,44 @@ function checklisteKarte(werkzeug) {
         `${anzahlErledigt}/${zustand.checkpunkte.length}`),
     ),
     element("ul", { klasse: "checkliste" }, ...zeilen),
+  );
+}
+
+
+/* -------------------------------------------------------------------------
+   Karte 6: Verbindung zu Claude
+
+   Über den Connector (supabase/functions/ba-mcp) kann Claude Fragen,
+   Quellen, Termine und mehr eintragen. Nicht verbunden: die Adresse zum
+   Kopieren, die in Claude unter Connectors eingefügt wird. Verbunden:
+   ein Knopf, der alle Schlüssel löscht und Claude damit trennt.
+   ------------------------------------------------------------------------- */
+
+const CLAUDE_CONNECTOR = "https://copydwpdqpnwjvknsakz.supabase.co/functions/v1/ba-mcp";
+
+function claudeKarte(werkzeug) {
+  const { zustand, kontext } = werkzeug;
+
+  async function trennen() {
+    const erfolg = await werkzeug.speichern(
+      kontext.datenbank.from("ba_mcp_tokens").delete().not("token_hash", "is", null));
+    if (!erfolg) return;
+    zustand.claudeVerbunden = false;
+    werkzeug.neuZeichnen();
+  }
+
+  const inhalt = zustand.claudeVerbunden
+    ? element("div", { klasse: "claudezeile" },
+        element("span", { klasse: "leise" }, "Claude kann eintragen."),
+        element("button", { type: "button", klasse: "zweitrangig", beiKlick: trennen }, "Trennen"))
+    : element("div", { klasse: "claudezeile" },
+        element("code", { klasse: "adresse" }, CLAUDE_CONNECTOR),
+        kopierKnopf("Kopieren", () => CLAUDE_CONNECTOR));
+
+  return element("section", { klasse: "karte" },
+    kartenkopf("Claude",
+      element("span", { klasse: "etikett " + (zustand.claudeVerbunden ? "gut" : "") },
+        zustand.claudeVerbunden ? "verbunden" : "nicht verbunden")),
+    inhalt,
   );
 }

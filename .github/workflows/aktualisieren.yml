@@ -127,7 +127,8 @@ jobs:
           sed -i \
             -e "s|href=\"style.css\"|href=\"style.css?v=$VERSION\"|" \
             -e "s|src=\"\([a-z_/-]*\)\.js\"|src=\"\1.js?v=$VERSION\"|g" \
-            veroeffentlichung/ba-cockpit/index.html
+            veroeffentlichung/ba-cockpit/index.html \
+            veroeffentlichung/ba-cockpit/verbinden.html
           grep -q "app.js?v=$VERSION" veroeffentlichung/ba-cockpit/index.html \
             || { echo "ba-cockpit/index.html ohne Versionsnummer"; exit 1; }
           if grep -E 'src="[a-z_/-]+\.js"' veroeffentlichung/ba-cockpit/index.html; then
