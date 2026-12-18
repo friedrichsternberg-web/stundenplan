@@ -1,17 +1,369 @@
 /* =========================================================================
    Modul 4: Literatur-Board
 
-   Wird in Schritt 5 gebaut: Quellen, Zitate, Ampel je Theoriebaustein,
-   Kurzbeleg und Literaturverzeichnis nach HWR-Richtlinie, CSV-Import.
+   Vier Reiter, jeder mit eigener Adresse:
+     #/literatur/quellen      alle Quellen, Zotero-Import
+     #/literatur/zitate       Zitate mit fertigem Kurzbeleg
+     #/literatur/pruefung     Ampel je Theoriebaustein, Alter, Warnungen
+     #/literatur/verzeichnis  Literaturverzeichnis zum Kopieren
+
+   Die Regeln für Kurzbeleg und Verzeichnis stehen in regeln/literatur.js.
    ========================================================================= */
 
 "use strict";
+
+const LITERATUR_REITER = [
+  ["quellen", "Quellen"],
+  ["zitate", "Zitate"],
+  ["pruefung", "Prüfung"],
+  ["verzeichnis", "Verzeichnis"],
+];
+
+const QUELLEN_SPALTEN = "id, erstellt_am, typ, autoren, jahr, titel, herausgeber, sammelwerk, zeitschrift, jahrgang, heft, "
+  + "ort, auflage, seite_von, seite_bis, website_name, doi, url, abrufdatum, status, wissenschaftlich, "
+  + "primaerquelle, standardwerk, kapitel_id, pdf_vorhanden, pdf_dateiname";
 
 const MODUL_LITERATUR = {
   schluessel: "literatur",
   titel: "Literatur",
 
   anzeigen(bereich, kontext) {
-    bereich.replaceChildren(platzhalter("Schritt 5"));
+    const gewaehlt = LITERATUR_REITER.some(([schluessel]) => schluessel === kontext.unterseite)
+      ? kontext.unterseite
+      : LITERATUR_REITER[0][0];
+    const inhalt = element("div", {}, element("p", { klasse: "leise" }, "Lädt …"));
+    bereich.replaceChildren(reiterleiste("literatur", LITERATUR_REITER, gewaehlt), inhalt);
+
+    if (gewaehlt === "quellen") quellenZeigen(inhalt, kontext);
+    if (gewaehlt === "zitate") zitateZeigen(inhalt, kontext);
+    if (gewaehlt === "pruefung") pruefungZeigen(inhalt, kontext);
+    if (gewaehlt === "verzeichnis") verzeichnisZeigen(inhalt, kontext);
   },
 };
+
+
+/* -------------------------------------------------------------------------
+   Gemeinsames Laden
+
+   Quellen, Theoriebausteine, ihre Zuordnung und die Gliederung (für die
+   Auswahl des Kapitels) werden zusammen geladen.
+   ------------------------------------------------------------------------- */
+
+async function literaturLaden(kontext) {
+  const antworten = await Promise.all([
+    kontext.datenbank.from("ba_quellen").select(QUELLEN_SPALTEN).order("erstellt_am"),
+    kontext.datenbank.from("ba_bausteine").select("id, erstellt_am, name, reihenfolge").order("reihenfolge").order("erstellt_am"),
+    kontext.datenbank.from("ba_quellen_bausteine").select("quelle_id, baustein_id"),
+    kontext.datenbank.from("ba_gliederung").select("id, erstellt_am, parent_id, position, titel"),
+  ]);
+  if (antworten.some(antwort => antwort.error)) return null;
+  const [quellen, bausteine, zuordnungen, gliederung] = antworten.map(antwort => antwort.data);
+  for (const quelle of quellen) {
+    quelle.bausteine = zuordnungen.filter(zuordnung => zuordnung.quelle_id === quelle.id).map(zuordnung => zuordnung.baustein_id);
+  }
+  return { quellen, bausteine, zuordnungen, gliederung };
+}
+
+/* "Müller u.a. (2020a)" für Auswahllisten und Zeilen. */
+function quellenKurzname(quelle, zusaetze) {
+  return `${personenKurz(quelle.autoren)} (${jahrMitZusatz(quelle, zusaetze)})`;
+}
+
+const QUELLEN_STATUS_KLASSE = { kernquelle: "gut", ergaenzung: "akzent", aussortiert: "fehlt" };
+
+
+/* -------------------------------------------------------------------------
+   Reiter Quellen
+   ------------------------------------------------------------------------- */
+
+async function quellenZeigen(inhalt, kontext) {
+  const daten = await literaturLaden(kontext);
+  if (!kontext.istNochAktuell()) return;
+  if (!daten) {
+    inhalt.replaceChildren(element("p", { klasse: "karte fehler" }, "Laden fehlgeschlagen."));
+    return;
+  }
+
+  const typIst = (...typen) => werte => typen.includes(werte.typ);
+  const kapitelOptionen = () => gliederungBaum(daten.gliederung)
+    .map(({ punkt, nummer }) => [punkt.id, `${nummer} ${punkt.titel}`]);
+
+  const einstellung = {
+    tabelle: "ba_quellen",
+    spalten: QUELLEN_SPALTEN,
+    titel: "Quellen",
+    leer: "Noch keine Quellen.",
+    laden: async () => daten.quellen,
+    sortieren: quellen => {
+      const rang = status => QUELLEN_STATUS.findIndex(([wert]) => wert === status);
+      return [...quellen].sort((erste, zweite) =>
+        rang(erste.status) - rang(zweite.status)
+        || personenKurz(erste.autoren).localeCompare(personenKurz(zweite.autoren), "de")
+        || (erste.jahr || 0) - (zweite.jahr || 0));
+    },
+    neu: () => ({ typ: "buch", status: "ergaenzung", wissenschaftlich: true, primaerquelle: true, autoren: [], herausgeber: [], bausteine: [] }),
+    zeile: quelle => {
+      const zusaetze = jahresZusaetze(daten.quellen);
+      const warnungen = quellenWarnungen(quelle);
+      return {
+        titel: quelle.titel,
+        details: [
+          [quellenKurzname(quelle, zusaetze), bezeichnungVon(QUELLEN_TYPEN, quelle.typ)].join(" · "),
+          warnungen.length ? "⚠ " + warnungen.join(", ") : "",
+        ],
+        marken: [{ text: bezeichnungVon(QUELLEN_STATUS, quelle.status), klasse: QUELLEN_STATUS_KLASSE[quelle.status] }],
+        titelKlasse: quelle.status === "aussortiert" ? "leise" : "",
+      };
+    },
+    kopfZusatz: (quellen, werkzeug) => zoteroKnopf(kontext, werkzeug, daten),
+    pruefen: werte => {
+      if (werte.jahr !== null && (!Number.isInteger(werte.jahr) || werte.jahr < 1500 || werte.jahr > 2100)) return "Jahr ungültig.";
+      for (const feld of ["seite_von", "seite_bis"]) {
+        if (werte[feld] !== null && (!Number.isInteger(werte[feld]) || werte[feld] < 1)) return "Seite ungültig.";
+      }
+      if (werte.seite_von && werte.seite_bis && werte.seite_bis < werte.seite_von) return "Seite bis liegt vor Seite von.";
+      return null;
+    },
+    // Die Theoriebausteine stehen in einer eigenen Tabelle: erst alle
+    // Zuordnungen der Quelle löschen, dann die gewählten neu anlegen.
+    nachSpeichern: async (quelle, werte) => {
+      const gewaehlt = werte.bausteine || [];
+      const { error: fehlerLoeschen } = await kontext.datenbank.from("ba_quellen_bausteine").delete().eq("quelle_id", quelle.id);
+      if (fehlerLoeschen) return false;
+      if (gewaehlt.length) {
+        const { error: fehlerAnlegen } = await kontext.datenbank.from("ba_quellen_bausteine")
+          .insert(gewaehlt.map(baustein_id => ({ quelle_id: quelle.id, baustein_id })));
+        if (fehlerAnlegen) return false;
+      }
+      quelle.bausteine = gewaehlt;
+      return true;
+    },
+    felder: [
+      { name: "typ", beschriftung: "Typ", art: "auswahl", optionen: QUELLEN_TYPEN },
+      { name: "autoren", beschriftung: "Autoren", art: "personen", platzhalter: "Nachname, Vorname; Nachname, Vorname" },
+      { name: "jahr", beschriftung: "Jahr", art: "zahl" },
+      { name: "titel", beschriftung: "Titel", art: "text", pflicht: true },
+      { name: "herausgeber", beschriftung: "Herausgeber", art: "personen", platzhalter: "Nachname, Vorname", sichtbar: typIst("sammelwerksbeitrag") },
+      { name: "sammelwerk", beschriftung: "Sammelwerk", art: "text", sichtbar: typIst("sammelwerksbeitrag") },
+      { name: "zeitschrift", beschriftung: "Zeitschrift", art: "text", sichtbar: typIst("zeitschriftenartikel") },
+      { name: "jahrgang", beschriftung: "Jahrgang", art: "text", sichtbar: typIst("zeitschriftenartikel") },
+      { name: "heft", beschriftung: "Heft", art: "text", sichtbar: typIst("zeitschriftenartikel") },
+      { name: "ort", beschriftung: "Ort", art: "text", sichtbar: werte => !["zeitschriftenartikel", "internetquelle"].includes(werte.typ) },
+      { name: "auflage", beschriftung: "Auflage", art: "text", platzhalter: "z. B. 3. Aufl.", sichtbar: typIst("buch", "sammelwerksbeitrag", "dissertation") },
+      { name: "seite_von", beschriftung: "Seite von", art: "zahl", sichtbar: typIst("zeitschriftenartikel", "sammelwerksbeitrag") },
+      { name: "seite_bis", beschriftung: "Seite bis", art: "zahl", sichtbar: typIst("zeitschriftenartikel", "sammelwerksbeitrag") },
+      { name: "website_name", beschriftung: "Website", art: "text", sichtbar: typIst("internetquelle", "datenquelle") },
+      { name: "url", beschriftung: "URL", art: "text", sichtbar: typIst("internetquelle", "datenquelle", "unternehmensintern") },
+      { name: "abrufdatum", beschriftung: "Abgerufen am", art: "datum", sichtbar: typIst("internetquelle", "datenquelle") },
+      { name: "doi", beschriftung: "DOI", art: "text", sichtbar: werte => werte.typ !== "internetquelle" },
+      { name: "status", beschriftung: "Status", art: "auswahl", optionen: QUELLEN_STATUS },
+      { name: "bausteine", beschriftung: "Theoriebausteine", art: "mehrfach", speichern: false,
+        optionen: () => daten.bausteine.map(baustein => [baustein.id, baustein.name]) },
+      { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: kapitelOptionen },
+      { name: "wissenschaftlich", beschriftung: "Wissenschaftlich", art: "haken" },
+      { name: "primaerquelle", beschriftung: "Primärquelle", art: "haken" },
+      { name: "standardwerk", beschriftung: "Standardwerk", art: "haken" },
+      { name: "pdf_vorhanden", beschriftung: "PDF vorhanden", art: "haken" },
+      { name: "pdf_dateiname", beschriftung: "Dateiname", art: "text", sichtbar: werte => werte.pdf_vorhanden },
+    ],
+  };
+
+  eintragslisteZeigen(inhalt, kontext, einstellung);
+}
+
+/* Knopf "Import": liest eine Zotero-CSV-Datei und legt alle Quellen an.
+   Ein verstecktes Dateifeld öffnet die Dateiauswahl des Geräts. */
+function zoteroKnopf(kontext, werkzeug, daten) {
+  const dateifeld = element("input", { type: "file", accept: ".csv,text/csv", hidden: "" });
+  const knopf = element("button", {
+    type: "button",
+    klasse: "zweitrangig klein-knopf",
+    title: "Zotero-CSV importieren",
+    beiKlick: () => dateifeld.click(),
+  }, "Import");
+
+  dateifeld.addEventListener("change", async () => {
+    const datei = dateifeld.files[0];
+    if (!datei) return;
+    const neue = zoteroImport(await datei.text());
+    if (!neue.length) {
+      kontext.hinweisZeigen("Keine Quellen in der Datei.");
+      return;
+    }
+    knopf.disabled = true;
+    knopf.textContent = "…";
+    const { data: angelegt, error: fehler } = await kontext.datenbank.from("ba_quellen").insert(neue).select(QUELLEN_SPALTEN);
+    if (fehler) {
+      knopf.disabled = false;
+      knopf.textContent = "Import";
+      kontext.hinweisZeigen("Import fehlgeschlagen.");
+      return;
+    }
+    for (const quelle of angelegt) quelle.bausteine = [];
+    werkzeug.zustand.eintraege.push(...angelegt);
+    werkzeug.neuZeichnen();
+    kontext.hinweisZeigen(`${angelegt.length} Quellen importiert.`, "gut");
+  });
+
+  return element("span", {}, knopf, dateifeld);
+}
+
+
+/* -------------------------------------------------------------------------
+   Reiter Zitate
+   ------------------------------------------------------------------------- */
+
+async function zitateZeigen(inhalt, kontext) {
+  const daten = await literaturLaden(kontext);
+  if (!kontext.istNochAktuell()) return;
+  if (!daten) {
+    inhalt.replaceChildren(element("p", { klasse: "karte fehler" }, "Laden fehlgeschlagen."));
+    return;
+  }
+  const zusaetze = jahresZusaetze(daten.quellen);
+  const quelleVon = zitat => daten.quellen.find(quelle => quelle.id === zitat.quelle_id);
+  const belegVon = zitat => {
+    const quelle = quelleVon(zitat);
+    return quelle ? kurzbeleg(quelle, zusaetze, zitat.seite_von, zitat.seite_bis, zitat.woertlich) : "";
+  };
+
+  eintragslisteZeigen(inhalt, kontext, {
+    tabelle: "ba_zitate",
+    spalten: "id, erstellt_am, quelle_id, seite_von, seite_bis, inhalt, woertlich, geprueft",
+    titel: "Zitate",
+    leer: daten.quellen.length ? "Noch keine Zitate." : "Zuerst eine Quelle anlegen.",
+    sortieren: zitate => [...zitate].sort((erstes, zweites) => belegVon(erstes).replace(/^Vgl\. /, "")
+      .localeCompare(belegVon(zweites).replace(/^Vgl\. /, ""), "de", { numeric: true })),
+    neu: () => ({ woertlich: false, geprueft: false }),
+    zeile: zitat => ({
+      titel: zitat.inhalt,
+      details: [belegVon(zitat)],
+      marken: [
+        zitat.woertlich ? { text: "wörtlich", klasse: "akzent" } : null,
+        { text: "geprüft", klasse: zitat.geprueft ? "gut" : "fehlt" },
+      ].filter(Boolean),
+    }),
+    pruefen: werte => {
+      for (const feld of ["seite_von", "seite_bis"]) {
+        if (werte[feld] !== null && (!Number.isInteger(werte[feld]) || werte[feld] < 1)) return "Seite ungültig.";
+      }
+      if (werte.seite_von && werte.seite_bis && werte.seite_bis < werte.seite_von) return "Seite bis liegt vor Seite von.";
+      return null;
+    },
+    zusatzKnoepfe: zitat => [kopierKnopf("Beleg kopieren", () => belegVon(zitat))],
+    felder: [
+      { name: "quelle_id", beschriftung: "Quelle", art: "auswahl", pflicht: true,
+        optionen: () => daten.quellen
+          .filter(quelle => quelle.status !== "aussortiert")
+          .map(quelle => [quelle.id, `${quellenKurzname(quelle, zusaetze)}: ${quelle.titel}`.slice(0, 80)]) },
+      { name: "seite_von", beschriftung: "Seite von", art: "zahl" },
+      { name: "seite_bis", beschriftung: "Seite bis", art: "zahl" },
+      { name: "inhalt", beschriftung: "Inhalt", art: "mehrzeilig", pflicht: true, platzhalter: "In eigenen Stichworten" },
+      { name: "woertlich", beschriftung: "Wörtlich", art: "haken" },
+      { name: "geprueft", beschriftung: "Im Original geprüft", art: "haken" },
+    ],
+  });
+}
+
+
+
+/* -------------------------------------------------------------------------
+   Reiter Prüfung
+
+   Oben die Theoriebausteine mit Ampel (sie lassen sich hier ergänzen und
+   umbenennen), darunter Durchschnittsalter und Warnungen.
+   ------------------------------------------------------------------------- */
+
+async function pruefungZeigen(inhalt, kontext) {
+  const daten = await literaturLaden(kontext);
+  if (!kontext.istNochAktuell()) return;
+  if (!daten) {
+    inhalt.replaceChildren(element("p", { klasse: "karte fehler" }, "Laden fehlgeschlagen."));
+    return;
+  }
+
+  const bausteinBereich = element("div");
+  const aktuellesJahr = Number(heuteAlsText().slice(0, 4));
+  const alter = durchschnittsalter(daten.quellen, aktuellesJahr);
+  const mitWarnung = daten.quellen
+    .map(quelle => ({ quelle, warnungen: quellenWarnungen(quelle) }))
+    .filter(eintrag => eintrag.warnungen.length);
+  const zusaetze = jahresZusaetze(daten.quellen);
+
+  const alterKarte = element("section", { klasse: "karte" },
+    kartenkopf("Durchschnittsalter"),
+    element("p", { klasse: "grosse-zahl" + (alter !== null && alter > HOECHSTES_DURCHSCHNITTSALTER ? " warnung" : "") },
+      alter === null ? "–" : String(alter).replace(".", ","),
+      element("span", { klasse: "einheit" }, " Jahre")),
+    element("p", { klasse: "leise klein" },
+      alter !== null && alter > HOECHSTES_DURCHSCHNITTSALTER
+        ? `Über ${HOECHSTES_DURCHSCHNITTSALTER} Jahre. Neuere Quellen ergänzen.`
+        : "Ohne Standardwerke"),
+  );
+
+  const warnKarte = element("section", { klasse: "karte" },
+    kartenkopf("Warnungen", element("span", { klasse: mitWarnung.length ? "warnung" : "gut" }, String(mitWarnung.length))),
+    mitWarnung.length
+      ? element("ul", { klasse: "eintragsliste" },
+          ...mitWarnung.map(({ quelle, warnungen }) => element("li", {},
+            element("a", { klasse: "eintragszeile", href: "#/literatur/quellen" },
+              element("span", { klasse: "eintragstext" },
+                element("span", {}, quelle.titel),
+                element("span", { klasse: "leise klein" }, quellenKurzname(quelle, zusaetze)),
+              ),
+              element("span", { klasse: "etiketten" },
+                ...warnungen.map(warnung => element("span", { klasse: "etikett warnung" }, warnung))),
+            ))))
+      : element("p", { klasse: "leise" }, "Keine."),
+  );
+
+  inhalt.replaceChildren(bausteinBereich, alterKarte, warnKarte);
+
+  const AMPEL_KLASSE = { gruen: "gut", gelb: "warnung", rot: "fehler" };
+  eintragslisteZeigen(bausteinBereich, kontext, {
+    tabelle: "ba_bausteine",
+    spalten: "id, erstellt_am, name, reihenfolge",
+    titel: "Theoriebausteine",
+    leer: "Noch keine Bausteine.",
+    laden: async () => daten.bausteine,
+    // Neue Bausteine (Reihenfolge 0) stehen unten.
+    sortieren: bausteine => [...bausteine].sort((erster, zweiter) =>
+      (erster.reihenfolge || 999) - (zweiter.reihenfolge || 999)
+      || (erster.erstellt_am || "").localeCompare(zweiter.erstellt_am || "")),
+    zeile: baustein => {
+      const [ergebnis] = bausteinAmpeln([baustein], daten.quellen, daten.zuordnungen);
+      return {
+        titel: baustein.name,
+        marken: [{ text: `${ergebnis.anzahl} Kern`, klasse: "ampel " + AMPEL_KLASSE[ergebnis.ampel] }],
+      };
+    },
+    felder: [{ name: "name", beschriftung: "Name", art: "text", pflicht: true }],
+  });
+}
+
+
+/* -------------------------------------------------------------------------
+   Reiter Verzeichnis
+   ------------------------------------------------------------------------- */
+
+async function verzeichnisZeigen(inhalt, kontext) {
+  const daten = await literaturLaden(kontext);
+  if (!kontext.istNochAktuell()) return;
+  if (!daten) {
+    inhalt.replaceChildren(element("p", { klasse: "karte fehler" }, "Laden fehlgeschlagen."));
+    return;
+  }
+  const eintraege = literaturverzeichnis(daten.quellen);
+
+  inhalt.replaceChildren(element("section", { klasse: "karte" },
+    kartenkopf("Literaturverzeichnis",
+      eintraege.length
+        ? kopierKnopf("Kopieren",
+            () => eintraege.join("\n"),
+            () => eintraege.map(eintrag => `<p style="margin:0 0 6pt;padding-left:1.25cm;text-indent:-1.25cm">${htmlSicher(eintrag)}</p>`).join(""))
+        : null),
+    eintraege.length
+      ? element("ol", { klasse: "verzeichnis" }, ...eintraege.map(eintrag => element("li", {}, eintrag)))
+      : element("p", { klasse: "leise" }, "Noch keine Quellen."),
+  ));
+}

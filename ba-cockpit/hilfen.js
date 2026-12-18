@@ -48,6 +48,20 @@ function kartenkopf(titel, zusatz) {
 }
 
 
+/* Reiter innerhalb eines Moduls, etwa Fragen, KI, Gespräche, Anhang.
+   Jeder Reiter ist ein Link auf #/modul/reiter, damit Zurück-Taste und
+   Neuladen funktionieren. */
+function reiterleiste(modul, reiter, gewaehlt) {
+  return element("nav", { klasse: "reiterleiste", "aria-label": "Bereiche" },
+    ...reiter.map(([schluessel, anzeige]) =>
+      element("a", Object.assign(
+        { href: `#/${modul}/${schluessel}` },
+        schluessel === gewaehlt ? { "aria-current": "page" } : {},
+      ), anzeige)),
+  );
+}
+
+
 /* -------------------------------------------------------------------------
    Symbole
 
@@ -128,4 +142,29 @@ function datumAnzeigen(beginn, ende) {
     ? DATUM_OHNE_JAHR.format(datumAlsUtc(beginn)).replace(/\.?$/, ".")
     : DATUM_KURZ.format(datumAlsUtc(beginn));
   return anfang + "–" + DATUM_KURZ.format(datumAlsUtc(ende));
+}
+
+
+/* Ein Knopf, der Text in die Zwischenablage legt und kurz "Kopiert" zeigt. */
+function kopierKnopf(beschriftung, textLiefern, htmlLiefern) {
+  const knopf = element("button", { type: "button", klasse: "zweitrangig" }, beschriftung);
+  knopf.addEventListener("click", () => {
+    const text = textLiefern();
+    let kopieren;
+    try {
+      kopieren = htmlLiefern && window.ClipboardItem && navigator.clipboard.write
+        ? navigator.clipboard.write([new ClipboardItem({
+            "text/html": new Blob([htmlLiefern()], { type: "text/html" }),
+            "text/plain": new Blob([text], { type: "text/plain" }),
+          })])
+        : navigator.clipboard.writeText(text);
+    } catch (fehler) {
+      kopieren = Promise.reject(fehler);
+    }
+    kopieren
+      .then(() => { knopf.textContent = "Kopiert"; })
+      .catch(() => { knopf.textContent = "Fehlgeschlagen"; })
+      .finally(() => setTimeout(() => { knopf.textContent = beschriftung; }, 2000));
+  });
+  return knopf;
 }

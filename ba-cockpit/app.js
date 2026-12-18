@@ -310,11 +310,18 @@ function modulAusAdresseAnzeigen() {
 }
 
 
-/* Zeigt oben einen roten Hinweis, etwa wenn Speichern fehlgeschlagen ist. */
-function hinweisZeigen(text) {
+/* Zeigt oben einen Hinweis: rot, etwa wenn Speichern fehlgeschlagen ist,
+   oder grün mit art "gut", etwa nach einem Import. Ein grüner Hinweis
+   verschwindet nach ein paar Sekunden von selbst. */
+let hinweisZeitgeber = null;
+function hinweisZeigen(text, art) {
   if (!geruest) return;
-  geruest.hinweisLeiste.textContent = text;
-  geruest.hinweisLeiste.hidden = false;
+  const leiste = geruest.hinweisLeiste;
+  leiste.textContent = text;
+  leiste.classList.toggle("gut", art === "gut");
+  leiste.hidden = false;
+  clearTimeout(hinweisZeitgeber);
+  if (art === "gut") hinweisZeitgeber = setTimeout(() => { leiste.hidden = true; }, 4000);
 }
 
 window.addEventListener("hashchange", modulAusAdresseAnzeigen);
