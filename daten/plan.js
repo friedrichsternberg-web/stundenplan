@@ -17,7 +17,7 @@ const STUNDENPLAN = {
   "WPF - Qualitative Methoden in der Organisations- u"
  ],
  "nichtBelegteGruppen": [],
- "geprueftAm": "2026-12-18T20:34",
+ "geprueftAm": "2026-12-19T00:06",
  "fensterVon": "2027-02-01T00:00",
  "fensterBis": "2027-04-26T00:00",
  "termine": [
@@ -53,18 +53,6 @@ const STUNDENPLAN = {
    "raum": "CL: 6B.464",
    "anmerkung": "",
    "gruppe": ""
-  },
-  {
-   "id": "sked.de1191507",
-   "start": "2027-02-02T08:00",
-   "ende": "2027-02-02T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
   },
   {
    "id": "sked.de1225087",
@@ -105,8 +93,19 @@ const STUNDENPLAN = {
    "ende": "2027-02-02T13:15",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "Druffel",
    "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229037",
+   "start": "2027-02-02T08:30",
+   "ende": "2027-02-02T13:15",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -331,18 +330,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1191508",
-   "start": "2027-02-09T08:00",
-   "ende": "2027-02-09T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
-  },
-  {
    "id": "sked.de1225088",
    "start": "2027-02-09T08:00",
    "ende": "2027-02-09T13:00",
@@ -392,8 +379,19 @@ const STUNDENPLAN = {
    "ende": "2027-02-09T13:15",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "Druffel",
    "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229038",
+   "start": "2027-02-09T08:30",
+   "ende": "2027-02-09T13:15",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -541,18 +539,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1191509",
-   "start": "2027-02-16T08:00",
-   "ende": "2027-02-16T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
-  },
-  {
    "id": "sked.de1225089",
    "start": "2027-02-16T08:00",
    "ende": "2027-02-16T13:15",
@@ -591,8 +577,19 @@ const STUNDENPLAN = {
    "ende": "2027-02-16T13:15",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "Zorn",
    "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229039",
+   "start": "2027-02-16T08:30",
+   "ende": "2027-02-16T13:15",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -641,6 +638,17 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
+   "id": "sked.de1229021",
+   "start": "2027-02-16T14:00",
+   "ende": "2027-02-16T15:30",
+   "art": "SU",
+   "titel": "11 - Markt / Staat / Globalisierung",
+   "dozent": "Gruppe 1, Yollu-Tok",
+   "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
    "id": "sked.de1227878",
    "start": "2027-02-16T15:45",
    "ende": "2027-02-16T17:15",
@@ -648,6 +656,28 @@ const STUNDENPLAN = {
    "titel": "11 - Markt / Staat / Globalisierung",
    "dozent": "Gruppe 2, Knobloch",
    "raum": "CL: 6B.467",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229023",
+   "start": "2027-02-16T15:45",
+   "ende": "2027-02-16T17:15",
+   "art": "SU",
+   "titel": "11 - Markt / Staat / Globalisierung",
+   "dozent": "Gruppe 1, Yollu-Tok",
+   "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229025",
+   "start": "2027-02-16T17:30",
+   "ende": "2027-02-16T19:00",
+   "art": "SU",
+   "titel": "11 - Markt / Staat / Globalisierung",
+   "dozent": "Gruppe 1, Yollu-Tok",
+   "raum": "CL: 6B.374",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -795,18 +825,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1191510",
-   "start": "2027-02-23T08:00",
-   "ende": "2027-02-23T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
-  },
-  {
    "id": "sked.de1225082",
    "start": "2027-02-23T08:00",
    "ende": "2027-02-23T13:15",
@@ -845,8 +863,19 @@ const STUNDENPLAN = {
    "ende": "2027-02-23T13:15",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "Zorn",
    "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229040",
+   "start": "2027-02-23T08:30",
+   "ende": "2027-02-23T13:15",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -1049,18 +1078,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1191511",
-   "start": "2027-03-02T08:00",
-   "ende": "2027-03-02T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
-  },
-  {
    "id": "sked.de1225102",
    "start": "2027-03-02T08:00",
    "ende": "2027-03-02T13:00",
@@ -1121,8 +1138,19 @@ const STUNDENPLAN = {
    "ende": "2027-03-02T13:15",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "Zorn",
    "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229041",
+   "start": "2027-03-02T08:30",
+   "ende": "2027-03-02T13:15",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -1171,17 +1199,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1228754",
-   "start": "2027-03-04T08:00",
-   "ende": "2027-03-04T09:30",
-   "art": "SU",
-   "titel": "11 - Markt / Staat / Globalisierung",
-   "dozent": "Gruppe 1, Yollu-Tok",
-   "raum": "CL: 6B.374",
-   "anmerkung": "",
-   "gruppe": ""
-  },
-  {
    "id": "sked.de1227848",
    "start": "2027-03-04T09:45",
    "ende": "2027-03-04T11:15",
@@ -1193,17 +1210,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1228756",
-   "start": "2027-03-04T09:45",
-   "ende": "2027-03-04T11:15",
-   "art": "SU",
-   "titel": "11 - Markt / Staat / Globalisierung",
-   "dozent": "Gruppe 1, Yollu-Tok",
-   "raum": "CL: 6B.374",
-   "anmerkung": "",
-   "gruppe": ""
-  },
-  {
    "id": "sked.de1227850",
    "start": "2027-03-04T11:30",
    "ende": "2027-03-04T13:00",
@@ -1211,17 +1217,6 @@ const STUNDENPLAN = {
    "titel": "11 - Markt / Staat / Globalisierung",
    "dozent": "Gruppe 2, Knobloch",
    "raum": "CL: 6B.467",
-   "anmerkung": "",
-   "gruppe": ""
-  },
-  {
-   "id": "sked.de1228758",
-   "start": "2027-03-04T11:30",
-   "ende": "2027-03-04T13:00",
-   "art": "SU",
-   "titel": "11 - Markt / Staat / Globalisierung",
-   "dozent": "Gruppe 1, Yollu-Tok",
-   "raum": "CL: 6B.374",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -1257,18 +1252,6 @@ const STUNDENPLAN = {
    "raum": "CL: 6B.464",
    "anmerkung": "",
    "gruppe": ""
-  },
-  {
-   "id": "sked.de1191512",
-   "start": "2027-03-09T08:00",
-   "ende": "2027-03-09T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
   },
   {
    "id": "sked.de1225103",
@@ -1331,8 +1314,19 @@ const STUNDENPLAN = {
    "ende": "2027-03-09T13:15",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "Zorn",
    "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229042",
+   "start": "2027-03-09T08:30",
+   "ende": "2027-03-09T13:00",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -1491,18 +1485,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1191513",
-   "start": "2027-03-16T08:00",
-   "ende": "2027-03-16T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
-  },
-  {
    "id": "sked.de1225104",
    "start": "2027-03-16T08:00",
    "ende": "2027-03-16T13:00",
@@ -1563,8 +1545,19 @@ const STUNDENPLAN = {
    "ende": "2027-03-16T13:15",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "WagnerL",
    "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229043",
+   "start": "2027-03-16T08:30",
+   "ende": "2027-03-16T13:00",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -1668,18 +1661,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1191514",
-   "start": "2027-03-23T08:00",
-   "ende": "2027-03-23T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
-  },
-  {
    "id": "sked.de1225093",
    "start": "2027-03-23T08:00",
    "ende": "2027-03-23T13:15",
@@ -1718,8 +1699,19 @@ const STUNDENPLAN = {
    "ende": "2027-03-23T13:00",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "WagnerL",
    "raum": "CL: 6B.374",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
+   "id": "sked.de1229044",
+   "start": "2027-03-23T08:30",
+   "ende": "2027-03-23T13:00",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
    "anmerkung": "",
    "gruppe": ""
   },
@@ -1801,18 +1793,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1191515",
-   "start": "2027-03-30T08:00",
-   "ende": "2027-03-30T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
-  },
-  {
    "id": "sked.de1225105",
    "start": "2027-03-30T08:00",
    "ende": "2027-03-30T13:00",
@@ -1835,14 +1815,25 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
+   "id": "sked.de1229045",
+   "start": "2027-03-30T08:30",
+   "ende": "2027-03-30T13:00",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
    "id": "sked.de1227221",
    "start": "2027-03-30T08:45",
    "ende": "2027-03-30T13:00",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
-   "raum": "CL: 6B.374",
-   "anmerkung": "",
+   "dozent": "WagnerL",
+   "raum": "",
+   "anmerkung": "Exkursion",
    "gruppe": ""
   },
   {
@@ -2000,18 +1991,6 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
-   "id": "sked.de1191516",
-   "start": "2027-04-06T08:00",
-   "ende": "2027-04-06T13:00",
-   "art": "SI",
-   "titel": "WPF - Supply Chain Management",
-   "dozent": "",
-   "raum": "",
-   "anmerkung": "",
-   "gruppe": "",
-   "korrektur": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. Wird automatisch ersetzt, sobald die HWR das Fach eintraegt."
-  },
-  {
    "id": "sked.de1225106",
    "start": "2027-04-06T08:00",
    "ende": "2027-04-06T13:00",
@@ -2067,12 +2046,23 @@ const STUNDENPLAN = {
    "gruppe": ""
   },
   {
+   "id": "sked.de1229046",
+   "start": "2027-04-06T08:30",
+   "ende": "2027-04-06T13:00",
+   "art": "SI",
+   "titel": "WPF - Supply Chain Management",
+   "dozent": "Wringe",
+   "raum": "CL: 6B.375",
+   "anmerkung": "",
+   "gruppe": ""
+  },
+  {
    "id": "sked.de1227222",
    "start": "2027-04-06T08:45",
    "ende": "2027-04-06T13:00",
    "art": "SI",
    "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
-   "dozent": "",
+   "dozent": "Zorn",
    "raum": "CL: 6B.374",
    "anmerkung": "",
    "gruppe": ""
@@ -2178,6 +2168,472 @@ const STUNDENPLAN = {
   }
  ],
  "aenderungen": [
+  {
+   "erkanntAm": "2026-12-19T00:06",
+   "anzahl": 26,
+   "eintraege": [
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229037",
+      "start": "2027-02-02T08:30",
+      "ende": "2027-02-02T13:15",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227213",
+      "start": "2027-02-02T08:30",
+      "ende": "2027-02-02T13:15",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "Druffel",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "Druffel"
+      }
+     ]
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229038",
+      "start": "2027-02-09T08:30",
+      "ende": "2027-02-09T13:15",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227214",
+      "start": "2027-02-09T08:30",
+      "ende": "2027-02-09T13:15",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "Druffel",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "Druffel"
+      }
+     ]
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229039",
+      "start": "2027-02-16T08:30",
+      "ende": "2027-02-16T13:15",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227215",
+      "start": "2027-02-16T08:30",
+      "ende": "2027-02-16T13:15",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "Zorn",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "Zorn"
+      }
+     ]
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229021",
+      "start": "2027-02-16T14:00",
+      "ende": "2027-02-16T15:30",
+      "art": "SU",
+      "titel": "11 - Markt / Staat / Globalisierung",
+      "dozent": "Gruppe 1, Yollu-Tok",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229023",
+      "start": "2027-02-16T15:45",
+      "ende": "2027-02-16T17:15",
+      "art": "SU",
+      "titel": "11 - Markt / Staat / Globalisierung",
+      "dozent": "Gruppe 1, Yollu-Tok",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229025",
+      "start": "2027-02-16T17:30",
+      "ende": "2027-02-16T19:00",
+      "art": "SU",
+      "titel": "11 - Markt / Staat / Globalisierung",
+      "dozent": "Gruppe 1, Yollu-Tok",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229040",
+      "start": "2027-02-23T08:30",
+      "ende": "2027-02-23T13:15",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227216",
+      "start": "2027-02-23T08:30",
+      "ende": "2027-02-23T13:15",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "Zorn",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "Zorn"
+      }
+     ]
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229041",
+      "start": "2027-03-02T08:30",
+      "ende": "2027-03-02T13:15",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227217",
+      "start": "2027-03-02T08:30",
+      "ende": "2027-03-02T13:15",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "Zorn",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "Zorn"
+      }
+     ]
+    },
+    {
+     "typ": "entfallen",
+     "termin": {
+      "id": "sked.de1228754",
+      "start": "2027-03-04T08:00",
+      "ende": "2027-03-04T09:30",
+      "art": "SU",
+      "titel": "11 - Markt / Staat / Globalisierung",
+      "dozent": "Gruppe 1, Yollu-Tok",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "entfallen",
+     "termin": {
+      "id": "sked.de1228756",
+      "start": "2027-03-04T09:45",
+      "ende": "2027-03-04T11:15",
+      "art": "SU",
+      "titel": "11 - Markt / Staat / Globalisierung",
+      "dozent": "Gruppe 1, Yollu-Tok",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "entfallen",
+     "termin": {
+      "id": "sked.de1228758",
+      "start": "2027-03-04T11:30",
+      "ende": "2027-03-04T13:00",
+      "art": "SU",
+      "titel": "11 - Markt / Staat / Globalisierung",
+      "dozent": "Gruppe 1, Yollu-Tok",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229042",
+      "start": "2027-03-09T08:30",
+      "ende": "2027-03-09T13:00",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227218",
+      "start": "2027-03-09T08:30",
+      "ende": "2027-03-09T13:15",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "Zorn",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "Zorn"
+      }
+     ]
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229043",
+      "start": "2027-03-16T08:30",
+      "ende": "2027-03-16T13:00",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227219",
+      "start": "2027-03-16T08:30",
+      "ende": "2027-03-16T13:15",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "WagnerL",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "WagnerL"
+      }
+     ]
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229044",
+      "start": "2027-03-23T08:30",
+      "ende": "2027-03-23T13:00",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227220",
+      "start": "2027-03-23T08:30",
+      "ende": "2027-03-23T13:00",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "WagnerL",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "WagnerL"
+      }
+     ]
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229045",
+      "start": "2027-03-30T08:30",
+      "ende": "2027-03-30T13:00",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227221",
+      "start": "2027-03-30T08:45",
+      "ende": "2027-03-30T13:00",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "WagnerL",
+      "raum": "",
+      "anmerkung": "Exkursion",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "WagnerL"
+      },
+      {
+       "feld": "Raum",
+       "vorher": "CL: 6B.374",
+       "nachher": ""
+      },
+      {
+       "feld": "Anmerkung",
+       "vorher": "",
+       "nachher": "Exkursion"
+      }
+     ]
+    },
+    {
+     "typ": "neu",
+     "termin": {
+      "id": "sked.de1229046",
+      "start": "2027-04-06T08:30",
+      "ende": "2027-04-06T13:00",
+      "art": "SI",
+      "titel": "WPF - Supply Chain Management",
+      "dozent": "Wringe",
+      "raum": "CL: 6B.375",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": []
+    },
+    {
+     "typ": "geaendert",
+     "termin": {
+      "id": "sked.de1227222",
+      "start": "2027-04-06T08:45",
+      "ende": "2027-04-06T13:00",
+      "art": "SI",
+      "titel": "WPF - Ethik in Wirtschaft und Gesellschaft",
+      "dozent": "Zorn",
+      "raum": "CL: 6B.374",
+      "anmerkung": "",
+      "gruppe": ""
+     },
+     "felder": [
+      {
+       "feld": "Dozent",
+       "vorher": "",
+       "nachher": "Zorn"
+      }
+     ]
+    }
+   ]
+  },
   {
    "erkanntAm": "2026-10-29T00:38",
    "anzahl": 1,
