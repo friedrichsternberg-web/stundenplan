@@ -41,6 +41,11 @@
 import "./vorkommen.js";
 // deno-lint-ignore no-explicit-any
 const VORKOMMEN = (globalThis as any).ErinnerungVorkommen;
+/* gruppen.js ebenso (seit 18.12.2026): die in der App gewaehlte Gruppe bei
+   parallel gelesenen Modulen. Termine der anderen Gruppe sieht Claude nicht. */
+import "./gruppen.js";
+// deno-lint-ignore no-explicit-any
+const GRUPPEN = (globalThis as any).Kursgruppen;
 
 const BASIS = "https://copydwpdqpnwjvknsakz.supabase.co/functions/v1/planer-mcp";
 const VERBINDEN_SEITE = "https://friedrichsternberg-web.github.io/stundenplan/verbinden.html";
@@ -308,7 +313,9 @@ async function termineZwischen(raum: string, von: string, bis: string) {
   const eintraege = (await raumLesen(raum)).inhalt?.eintraege || {};
   const modulnotizen = lebendig(eintraege).filter(([, e]) => e.art === "modulnotiz");
   const zeilen: { start: string; text: string }[] = [];
+  const wahl = GRUPPEN ? GRUPPEN.wahlAusRaum(eintraege) : {};
   for (const t of await plan()) {
+    if (GRUPPEN && GRUPPEN.fremd(t, wahl)) continue;
     const tag = t.start.slice(0, 10);
     if (tag < von || tag > bis) continue;
     const kurz = eintraege[t.id];

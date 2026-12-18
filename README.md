@@ -1514,6 +1514,8 @@ Originalplan. Steht das Fach im Plan, kann der Eintrag weg. Geprüft in
 | `abgleich.py` | holt den Plan, vergleicht, benachrichtigt |
 | `index.html` · `style.css` · `app.js` | das Dashboard |
 | `sync.js` | der Geräteabgleich: Netz, Zusammenführen, Grabsteine |
+| `gruppen.js` | deine Gruppe bei parallel gelesenen Modulen, für App und Server |
+| `supabase/functions/kalender/` | Quelltext des Kalender-Abos (ohne Geheimnisse) |
 | Edge Function `kalender` | liefert eigene Termine als Kalender-Abo |
 | `melden.js` | Benachrichtigungen an- und abmelden |
 | `sw.js` | nimmt Benachrichtigungen entgegen (sonst nichts) |
@@ -1567,8 +1569,40 @@ Pflichtmodule außer Personalmanagement, davon Management nur in der Gruppe
 TM+SP, plus die Wahlpflichtfächer *Nachhaltiges Wirtschaften (Do)* und
 *Social Innovation*.
 
-Der Gruppenfilter ist bewusst **nicht** im Dashboard umschaltbar: parallele
-Gruppen heißen gleich und stünden dort als ein einziger Eintrag.
+### Deine Gruppe (seit 18.12.2026)
+
+Im Fächerfilter stünden parallele Gruppen als ein einziger Eintrag, weil
+sie gleich heißen. Deshalb gibt es unter ⚙ → **Fächer** für jedes Modul,
+das in mehreren Gruppen läuft, eine eigene Zeile **Deine Gruppe:**
+„Beide · Gruppe 1 · Yollu-Tok · Gruppe 2 · Knobloch“. Die Module erkennt
+die App selbst am Dozentenfeld („Gruppe 1“, „Gruppe 2“ oder Kürzel wie
+„TM+SP“). Im nächsten Semester muss dafür nichts eingestellt werden.
+
+Anders als der Fächerfilter gilt die Wahl **überall**: Sie ist der
+abgeglichene Eintrag `einstellung-gruppen` im Raum, wie der Schalter der
+Abendübersicht. Damit wirkt sie auf
+
+| Wo | Wie |
+|---|---|
+| App, alle Geräte | `fremdeGruppe()` blendet die andere Gruppe aus |
+| Kalender-Abo | Funktion `kalender` lässt deren Termine weg |
+| Abendübersicht | Funktion `erinnern` filtert je Raum |
+| Meldungen bei Planänderungen | `abgleich.py` gibt jede Änderung mit Modul und Dozent mit, `stundenplan-melden` streicht je Raum, was die andere Gruppe betrifft. Bleibt nichts übrig, kommt keine Meldung. |
+| Claude | `planer-mcp` zeigt Termine der anderen Gruppe nicht |
+
+Die Regel steht einmal in `gruppen.js`, die App und alle vier Funktionen
+benutzen dieselbe Datei. Beim Aufspielen einer dieser Funktionen muss
+`gruppen.js` deshalb als zweite Datei daneben liegen, bei `erinnern` und
+`planer-mcp` zusätzlich `vorkommen.js`. Ein Termin ohne Gruppenangabe
+(gemeinsame Vorlesung, Klausur) bleibt immer sichtbar, und ohne Wahl ist
+alles wie vorher.
+
+Am 18.12.2026 aufgespielt: `kalender`, `erinnern`, `stundenplan-melden`.
+`planer-mcp` ist im Repository geändert, aber noch nicht aufgespielt. Bis
+dahin sieht Claude beide Gruppen.
+
+Die feste Liste `NICHT_BELEGTE_GRUPPEN` in `abgleich.py` bleibt daneben
+bestehen, für eine Gruppe, die für immer heraus soll.
 
 Änderungen an nicht belegten Fächern werden **trotzdem vollständig
 aufgezeichnet**: im Änderungsverlauf und im Protokoll, dort mit `(stumm)`
