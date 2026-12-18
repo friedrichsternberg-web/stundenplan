@@ -78,11 +78,46 @@ const GEBAUTE_VERSION = "entwicklung";
 let NICHT_BELEGTE_FAECHER = [];
 
 /* Kursgruppen, die du nicht besuchst – erkennbar am Dozentenfeld, etwa
-   "TM+HD" beim Modul Management. Anders als bei den Fächern kannst du das
-   nicht im Filterfenster umstellen: parallele Gruppen heißen gleich, im
-   Filter stünden sie als ein einziger Eintrag. Geändert wird das deshalb in
-   abgleich.py, von wo die Liste über daten/plan.js hereinkommt. */
+   "TM+HD" beim Modul Management. Diese feste Liste kommt aus abgleich.py
+   über daten/plan.js herein. Im Fächerfilter stünden parallele Gruppen als
+   ein einziger Eintrag, weil sie gleich heißen; gewählt wird deshalb seit
+   18.12.2026 eigens unter ⚙ → Fächer → „Deine Gruppe“ (gruppenWahl unten). */
 let NICHT_BELEGTE_GRUPPEN = [];
+
+/* Deine Gruppe bei Modulen, die parallel laufen, gewählt in ⚙ → Fächer.
+   Anders als NICHT_BELEGTE_GRUPPEN ein abgeglichener Eintrag: er gilt auf
+   allen Geräten und auch auf dem Server (Kalender-Abo, Abendübersicht,
+   Meldungen bei Planänderungen, Claude). Siehe Kopf von gruppen.js.
+   wahl: { "<Modultitel>": "Gruppe 1" }, leer heißt: alle Gruppen. */
+const SPEICHER_GRUPPEN = "stundenplan.gruppen";
+let gruppenWahl = { wahl: {}, geaendert: 0 };
+
+function gruppenLaden() {
+  try {
+    const roh = JSON.parse(localStorage.getItem(SPEICHER_GRUPPEN) || "null");
+    if (roh && typeof roh === "object" && typeof roh.wahl === "string") {
+      return { wahl: Kursgruppen.wahlLesen(roh), geaendert: Number(roh.geaendert) || 0 };
+    }
+  } catch (fehler) { /* dann ohne Wahl */ }
+  return { wahl: {}, geaendert: 0 };
+}
+
+function gruppenSpeichern() {
+  try {
+    localStorage.setItem(SPEICHER_GRUPPEN, JSON.stringify({
+      wahl: Kursgruppen.wahlText(gruppenWahl.wahl), geaendert: gruppenWahl.geaendert }));
+  } catch (fehler) { /* dann gilt es bis zum Neuladen */ }
+}
+
+/* titel: das Modul, gruppe: "Gruppe 1" usw., oder "" für alle Gruppen. */
+function gruppeSetzen(titel, gruppe) {
+  const wahl = Object.assign({}, gruppenWahl.wahl);
+  if (gruppe) wahl[titel] = gruppe;
+  else delete wahl[titel];
+  gruppenWahl = { wahl: wahl, geaendert: Abgleich.jetzt() };
+  gruppenSpeichern();
+  Abgleich.anstossen();
+}
 
 /* Unter diesem Schlüssel merkt sich der Browser deine Auswahl.
 
@@ -416,7 +451,17 @@ function filterSpeichern() {
    "23 Termine" bei einem Modul, von dem du nur 12 besuchst. */
 function fremdeGruppe(termin) {
   const dozent = termin.dozent || "";
-  return NICHT_BELEGTE_GRUPPEN.some(gruppe => dozent.indexOf(gruppe) >= 0);
+  return NICHT_BELEGTE_GRUPPEN.some(gruppe => dozent.indexOf(gruppe) >= 0)
+      || Kursgruppen.fremd(termin, gruppenWahl.wahl);
+}
+
+/* Die Module, bei denen du eine Gruppe wählen kannst: parallel gelesen,
+   belegt, und nicht schon über NICHT_BELEGTE_GRUPPEN entschieden. */
+function waehlbareGruppen() {
+  const belegbar = STUNDENPLAN.termine.filter(t =>
+    NICHT_BELEGTE_FAECHER.indexOf(t.titel) < 0
+    && !NICHT_BELEGTE_GRUPPEN.some(g => (t.dozent || "").indexOf(g) >= 0));
+  return Kursgruppen.paralleleModule(belegbar);
 }
 
 /* Alle Termine, die dich überhaupt betreffen – vor dem Fächerfilter. */
@@ -476,7 +521,26 @@ function faecherBereichZeichnen() {
         ? `Alle ${faecher.length} Fächer im Plan.`
         : `${belegt} von ${faecher.length} Fächern im Plan.`}
     </p>
-    <button type="button" class="knopf-schlicht" id="faecherOeffnen">Fächer auswählen</button>`;
+    <button type="button" class="knopf-schlicht" id="faecherOeffnen">Fächer auswählen</button>
+    ${waehlbareGruppen().map(modul => {
+      const gewaehlt = gruppenWahl.wahl[modul.titel] || "";
+      const knopf = (wert, text) => `
+        <button type="button" data-gruppe-titel="${sicher(modul.titel)}" data-gruppe="${sicher(wert)}"
+                class="${gewaehlt === wert ? "schalter-aktiv" : ""}"
+                aria-pressed="${gewaehlt === wert ? "true" : "false"}">${sicher(text)}</button>`;
+      return `
+        <p class="filter-hinweis gruppen-titel">Deine Gruppe: ${sicher(kurzerModulTitel(modul.titel))}</p>
+        <div class="schalter" role="group" aria-label="Gruppe ${sicher(modul.titel)}">
+          ${knopf("", "Beide")}
+          ${modul.gruppen.map(g => knopf(g.gruppe,
+              g.gruppe + (g.dozent ? " · " + g.dozent : ""))).join("")}
+        </div>`;
+    }).join("")}`;
+}
+
+// "11 - Markt / Staat / Globalisierung" -> "Markt / Staat / Globalisierung"
+function kurzerModulTitel(titel) {
+  return String(titel || "").replace(/^\d+\s*-\s*/, "").trim();
 }
 
 
@@ -7261,6 +7325,14 @@ function abgleichSammeln() {
     };
   }
 
+  if (gruppenWahl.geaendert) {
+    eintraege[Kursgruppen.KENNUNG] = {
+      art: "einstellung",
+      wahl: Kursgruppen.wahlText(gruppenWahl.wahl),
+      geaendert: gruppenWahl.geaendert,
+    };
+  }
+
   if (abend.geaendert) {
     eintraege[ABEND_KENNUNG] = {
       art: "einstellung",
@@ -7304,6 +7376,7 @@ function abgleichUebernehmen(nutzlast) {
   const neueUnbekannte = {};
   let neueUniplan = null;
   let neuerAbend = null;
+  let neueGruppen = null;
   const neuerEinkauf = [];
   const neueModulnotizen = [];
   const neuesGedaechtnis = [];
@@ -7347,6 +7420,10 @@ function abgleichUebernehmen(nutzlast) {
     }
     if (eintrag.art === "einstellung" && kennung === ABEND_KENNUNG) {
       neuerAbend = abendGeraderuecken(eintrag);
+      continue;
+    }
+    if (eintrag.art === "einstellung" && kennung === Kursgruppen.KENNUNG) {
+      neueGruppen = { wahl: Kursgruppen.wahlLesen(eintrag), geaendert: zeitpunkt };
       continue;
     }
 
@@ -7461,6 +7538,10 @@ function abgleichUebernehmen(nutzlast) {
     abend = neuerAbend;
     try { localStorage.setItem(SPEICHER_ABEND, JSON.stringify(abend)); }
     catch (fehler) { /* siehe unten */ }
+  }
+  if (neueGruppen) {
+    gruppenWahl = neueGruppen;
+    gruppenSpeichern();
   }
 
   /* Direkt in den Speicher, nicht über notizenSpeichern() – das würde
@@ -8751,6 +8832,14 @@ function knoepfeVerbinden() {
   }
 
   document.getElementById("faecherBereich").addEventListener("click", ereignis => {
+    const gruppenKnopf = ereignis.target && ereignis.target.closest
+      && ereignis.target.closest("[data-gruppe-titel]");
+    if (gruppenKnopf) {
+      gruppeSetzen(gruppenKnopf.dataset.gruppeTitel, gruppenKnopf.dataset.gruppe);
+      faecherBereichZeichnen();
+      allesZeichnen();
+      return;
+    }
     if (!ereignis.target || ereignis.target.id !== "faecherOeffnen") return;
     filterZeichnen();
     fenster.hidden = false;
@@ -8976,6 +9065,7 @@ function starten() {
   if (training) trainingZustand = "ok";
   uniplan = uniplanLaden();
   abend = abendLaden();
+  gruppenWahl = gruppenLaden();
 
   /* Das Thema steht schon am <html>, gesetzt vom kurzen Skript im Kopf der
      index.html. Hier wird es nur noch in die Variable geholt, damit der

@@ -18,6 +18,10 @@ echo "== Fehlendes Wahlpflichtfach und Semesterwechsel =="
 python3 tests/test_nachtrag.py
 
 echo
+echo "== Kursgruppen (gruppen.js) =="
+node tests/test_gruppen.js
+
+echo
 echo "== Abruf bei der HWR: Wiederholen bei Aussetzern =="
 python3 tests/test_abruf.py
 

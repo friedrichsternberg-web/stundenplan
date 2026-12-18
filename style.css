@@ -4632,3 +4632,8 @@ button:active:not(:disabled),
   .monat-streifen-weiter-rechts { margin-right: 0; }
   .monat-mehr { font-size: 11px; }
 }
+
+/* Gruppenwahl in ⚙ → Fächer (seit 18.12.2026): unter dem Knopf, je Modul
+   eine Zeile Knöpfe. Lange Dozentennamen dürfen umbrechen. */
+#faecherBereich .gruppen-titel { margin: 14px 0 6px; }
+#faecherBereich .schalter button { flex: 1 1 0; white-space: normal; line-height: 1.25; }

@@ -80,9 +80,11 @@ NICHT_BELEGTE_FAECHER = [
 # Verglichen wird, ob der Text irgendwo darin vorkommt.
 #
 # Semester 6: "11 - Markt / Staat / Globalisierung" laeuft als "Gruppe 1,
-# Yollu-Tok" und "Gruppe 2, Knobloch". Welche es wird, steht noch nicht fest -
-# bis dahin sind beide sichtbar. Dann die andere hier eintragen, also
-# "Gruppe 1" oder "Gruppe 2".
+# Yollu-Tok" und "Gruppe 2, Knobloch". Die Gruppe waehlt Friedrich seit
+# 18.12.2026 in der App (⚙ -> Faecher -> "Deine Gruppe"). Die Wahl gilt auf
+# allen Geraeten, im Kalender-Abo, in der Abenduebersicht und bei den
+# Meldungen (siehe gruppen.js). Diese Liste bleibt fuer den Fall, dass eine
+# Gruppe fest und fuer immer heraus soll.
 NICHT_BELEGTE_GRUPPEN = []
 
 # Ein belegtes Wahlpflichtfach, das im HWR-Plan noch fehlt.
@@ -673,10 +675,10 @@ def ueber_aenderungen_benachrichtigen(aenderungen):
     # kommt die Mitteilung schon ueber macOS -, und sie bliebe einfach
     # liegen. Aufgefallen am 14.09.: eine Meldung vom 11.09. lag noch da.
     if LAEUFT_AUF_SERVER:
-        meldung_hinterlegen(untertitel, saetze)
+        meldung_hinterlegen(untertitel, saetze, aenderungen)
 
 
-def meldung_hinterlegen(untertitel, saetze):
+def meldung_hinterlegen(untertitel, saetze, aenderungen=()):
     """
     Legt die Meldung fuer die GitHub-Automatik ab, die sie danach als
     Push-Benachrichtigung aufs Handy schickt.
@@ -703,6 +705,18 @@ def meldung_hinterlegen(untertitel, saetze):
         # Gleiche Marke heisst: eine neue Meldung ersetzt die vorige, statt
         # sich danebenzulegen. Siehe sw.js.
         "marke": "stundenplan",
+        # Jede Aenderung einzeln, mit Modul und Dozent. Daran sortiert die
+        # Supabase-Funktion aus, was eine Gruppe betrifft, die du in der App
+        # abgewaehlt hast (siehe gruppen.js). Titel und Text oben bleiben
+        # fuer den Fall, dass sie das nicht kann oder nichts gewaehlt ist.
+        "aenderungen": [
+            {
+                "titel": a["termin"].get("titel", ""),
+                "dozent": a["termin"].get("dozent", ""),
+                "satz": aenderung_als_satz(a),
+            }
+            for a in aenderungen
+        ],
     }
     try:
         with open(ziel, "w", encoding="utf-8") as datei:
