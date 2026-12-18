@@ -54,6 +54,14 @@ echo "== Notizbuch: freie Notizen und Verknuepfungen =="
 osascript -l JavaScript tests/test_zettel.js
 
 echo
+echo "== BA-Cockpit: Countdown, Phase, Seiten, Anhang =="
+osascript -l JavaScript tests/test_ba_cockpit_regeln.js
+
+echo
+echo "== BA-Cockpit: Fragen und KI-Verzeichnis =="
+osascript -l JavaScript tests/test_ba_nachweise_regeln.js
+
+echo
 echo "== Kalender-Feed fuer die Apple Kalender App =="
 python3 tests/test_kalenderfeed.py
 

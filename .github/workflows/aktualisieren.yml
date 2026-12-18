@@ -113,6 +113,27 @@ jobs:
             veroeffentlichung/app.js
           echo "const SEITEN_VERSION = \"$VERSION\";" > veroeffentlichung/version.js
 
+          # BA-Cockpit: eigene App im Unterordner ba-cockpit/. Erst den
+          # alten Stand loeschen, damit entfernte Dateien nicht liegen
+          # bleiben. Die SQL-Dateien im Ordner datenbank/ braucht der
+          # Browser nicht, sie bleiben draussen. Auch hier bekommen
+          # style.css und alle eigenen Skripte die Versionsnummer, aus
+          # demselben Grund wie oben. Das Muster trifft nur Pfade wie
+          # "app.js" oder "module/cockpit.js", nicht die Supabase-Adresse
+          # mit "https:".
+          rm -rf veroeffentlichung/ba-cockpit
+          cp -r ba-cockpit veroeffentlichung/
+          rm -rf veroeffentlichung/ba-cockpit/datenbank
+          sed -i \
+            -e "s|href=\"style.css\"|href=\"style.css?v=$VERSION\"|" \
+            -e "s|src=\"\([a-z_/-]*\)\.js\"|src=\"\1.js?v=$VERSION\"|g" \
+            veroeffentlichung/ba-cockpit/index.html
+          grep -q "app.js?v=$VERSION" veroeffentlichung/ba-cockpit/index.html \
+            || { echo "ba-cockpit/index.html ohne Versionsnummer"; exit 1; }
+          if grep -E 'src="[a-z_/-]+\.js"' veroeffentlichung/ba-cockpit/index.html; then
+            echo "ba-cockpit: Skript ohne Versionsnummer"; exit 1
+          fi
+
           echo "Version der Anzeige-Dateien: $VERSION"
           grep -o 'v=[0-9a-f]*' veroeffentlichung/index.html
           grep -o 'GEBAUTE_VERSION = "[0-9a-f]*"' veroeffentlichung/app.js

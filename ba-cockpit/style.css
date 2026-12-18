@@ -1,0 +1,656 @@
+/* =========================================================================
+   BA-Cockpit – Gestaltung
+
+   Mobile first: Die Grundregeln gelten für das iPhone, mit der
+   Navigation als Leiste am unteren Rand. Ab 768 Pixel Breite (Tablet,
+   Laptop) wandert die Navigation als Seitenleiste nach links.
+   Farben und Rundungen entsprechen dem Planer, damit beide Apps
+   zusammenpassen.
+   ========================================================================= */
+
+:root {
+  --hintergrund: #f4f5f7;
+  --flaeche: #ffffff;
+  --linie: #dcdfe4;
+  --schrift: #1c1f23;
+  --schrift-leise: #6b7280;
+  --akzent: #2f6fed;
+  --akzent-schrift: #ffffff;
+  --gut: #1f9d55;
+  --warnung: #c77700;
+  --fehler: #d13c3c;
+  --schatten: 0 1px 3px rgba(0, 0, 0, .08);
+  --rundung: 10px;
+  /* Höhe der Navigationsleiste auf dem iPhone, ohne den Home-Balken. */
+  --leistenhoehe: 56px;
+}
+
+/* Dunkle Farben, wenn das iPhone oder der Laptop auf Dunkelmodus steht. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hintergrund: #16181c;
+    --flaeche: #1f2227;
+    --linie: #33373e;
+    --schrift: #e8eaed;
+    --schrift-leise: #9aa0a8;
+    --akzent: #5b8ef5;
+    --schatten: none;
+  }
+}
+
+* { box-sizing: border-box; }
+
+/* Wenn der Browser ein Feld oder einen Knopf ins Bild scrollt, soll er
+   nicht unter der festen Kopfzeile oder der Navigationsleiste landen. */
+html {
+  scroll-padding-top: calc(env(safe-area-inset-top) + 72px);
+  scroll-padding-bottom: calc(var(--leistenhoehe) + env(safe-area-inset-bottom) + 16px);
+}
+
+body {
+  margin: 0;
+  background: var(--hintergrund);
+  color: var(--schrift);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+  /* Links und rechts Platz lassen, falls das iPhone quer liegt und
+     die Notch seitlich ist. Oben und unten regeln Kopf und Leiste das. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* Verhindert, dass iOS die Schrift beim Drehen ungefragt vergrößert. */
+  -webkit-text-size-adjust: 100%;
+}
+
+h1 {
+  font-size: 28px;
+  margin: 0;
+}
+
+.leise { color: var(--schrift-leise); }
+
+.ladehinweis { padding: calc(env(safe-area-inset-top) + 24px) 16px; }
+
+.karte {
+  background: var(--flaeche);
+  border-radius: var(--rundung);
+  box-shadow: var(--schatten);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+/* Eingabefelder und Knöpfe sind mindestens 44 Pixel hoch, die
+   Mindestgröße, die Apple für Fingerbedienung empfiehlt. Die Schrift
+   ist 17 Pixel groß, weil Safari bei weniger als 16 Pixeln beim
+   Antippen ungefragt hineinzoomt. */
+input, button, select, textarea {
+  font: inherit;
+  min-height: 44px;
+  border-radius: var(--rundung);
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--linie);
+  background: var(--flaeche);
+  color: var(--schrift);
+}
+
+button {
+  padding: 10px 16px;
+  border: none;
+  background: var(--akzent);
+  color: var(--akzent-schrift);
+  cursor: pointer;
+}
+
+button:disabled { opacity: .5; cursor: default; }
+
+button.zweitrangig {
+  background: transparent;
+  color: var(--akzent);
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.formular {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.meldung { margin: 12px 0 0; }
+/* Eine leere Meldung soll keinen Platz belegen. */
+.formular .meldung { margin: 0; }
+.meldung:empty { display: none; }
+.meldung.gut { color: var(--gut); }
+.meldung.fehler { color: var(--fehler); }
+
+.zeile {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.platzhalter { margin: 8px 0; }
+
+
+/* -------------------------------------------------------------------------
+   Login
+   ------------------------------------------------------------------------- */
+
+.login {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 24px) 16px 24px;
+}
+
+.login h1 { margin: 8px 0 24px; }
+
+
+/* -------------------------------------------------------------------------
+   Gerüst nach dem Login: Kopfzeile, Hinweisleiste, Modulbereich, Navigation
+   ------------------------------------------------------------------------- */
+
+.kopf {
+  /* Bleibt beim Scrollen oben stehen. */
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 8px;
+  background: var(--hintergrund);
+}
+
+.hinweisleiste {
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border-radius: var(--rundung);
+  background: var(--fehler);
+  color: #ffffff;
+}
+
+.modulbereich {
+  max-width: 720px;
+  padding: 8px 16px;
+  /* Unten so viel Platz, dass nichts hinter der Navigationsleiste
+     und dem Home-Balken des iPhones verschwindet. */
+  padding-bottom: calc(var(--leistenhoehe) + env(safe-area-inset-bottom) + 24px);
+}
+
+.navigation {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  background: var(--flaeche);
+  border-top: 1px solid var(--linie);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Der Name der App steht nur in der Seitenleiste am Laptop. */
+.navigation .marke { display: none; }
+
+.navigation a {
+  flex: 1;
+  min-height: var(--leistenhoehe);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--schrift-leise);
+  text-decoration: none;
+  /* Kein grauer Kasten beim Antippen auf dem iPhone. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.navigation a[aria-current="page"] { color: var(--akzent); }
+
+.navigation svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+
+/* -------------------------------------------------------------------------
+   Breite Bildschirme: Navigation als Seitenleiste links
+   ------------------------------------------------------------------------- */
+
+@media (min-width: 768px) {
+  /* Hier gibt es unten keine Leiste. */
+  html { scroll-padding-bottom: 16px; }
+
+  .app {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: auto auto 1fr;
+    min-height: 100vh;
+  }
+
+  .navigation {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    grid-column: 1;
+    grid-row: 1 / 4;
+    flex-direction: column;
+    gap: 4px;
+    padding: 24px 12px;
+    border-top: none;
+    border-right: 1px solid var(--linie);
+  }
+
+  .navigation .marke {
+    display: block;
+    font-weight: 600;
+    padding: 0 12px 16px;
+  }
+
+  .navigation a {
+    flex: none;
+    min-height: 44px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 12px;
+    font-size: 16px;
+    border-radius: var(--rundung);
+  }
+
+  .navigation a:hover { background: var(--hintergrund); }
+  .navigation a[aria-current="page"] { background: var(--hintergrund); }
+
+  .navigation svg { width: 22px; height: 22px; }
+
+  .kopf, .hinweisleiste, .modulbereich { grid-column: 2; }
+  .kopf { grid-row: 1; }
+  .hinweisleiste { grid-row: 2; }
+  .modulbereich { grid-row: 3; }
+  /* Kopf so breit wie der Inhalt, damit "Abmelden" nicht am
+     äußersten Rand steht. */
+  .kopf { padding: 24px 32px 8px; max-width: 720px; }
+  .hinweisleiste { margin: 0 32px 12px; }
+  .modulbereich { padding: 8px 32px 32px; }
+}
+
+
+/* -------------------------------------------------------------------------
+   Bausteine, die mehrere Module nutzen
+   ------------------------------------------------------------------------- */
+
+.klein { font-size: 14px; }
+.gut { color: var(--gut); }
+.fehler { color: var(--fehler); }
+
+/* Text, den nur Bildschirmleser vorlesen, der aber nicht zu sehen ist. */
+.nur-vorlesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.kartenkopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.kartenkopf h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--schrift-leise);
+}
+
+.symbolknopf {
+  min-width: 44px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  background: transparent;
+  color: var(--akzent);
+}
+
+button.gefahr { color: var(--fehler); }
+
+/* Listen ohne Punkte und Nummern; die Gestaltung übernehmen die Karten. */
+ul, ol { list-style: none; margin: 0; padding: 0; }
+
+input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--akzent);
+}
+
+/* Eingabefeld ohne Rahmen, das wie normaler Text aussieht, bis man
+   hineintippt. */
+input.still {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 4px;
+}
+input.still:focus { border-color: var(--linie); background: var(--flaeche); }
+
+.knopfzeile {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+
+/* -------------------------------------------------------------------------
+   Cockpit
+   ------------------------------------------------------------------------- */
+
+.abgabe .phase {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--akzent);
+}
+
+.countdown {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.grosse-zahl {
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.1;
+  /* Ziffern gleich breit, damit die Zahl beim Herunterzählen nicht springt. */
+  font-variant-numeric: tabular-nums;
+}
+
+.einheit { font-size: 20px; color: var(--schrift-leise); }
+
+.abgabe p { margin: 0 0 4px; }
+
+.hinweistext {
+  font-size: 14px;
+  color: var(--warnung);
+}
+
+.phasenleiste {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.phasenleiste li {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--linie);
+}
+
+.phasenleiste li.erreicht { background: var(--akzent); opacity: .4; }
+.phasenleiste li.aktuell { background: var(--akzent); }
+
+/* Nächste Schritte */
+.schrittzeile, .neuer-schritt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.neuer-schritt { margin-top: 4px; }
+.neuer-schritt input { flex: 1; }
+.neuer-schritt button { min-width: 44px; padding: 0; font-size: 22px; }
+
+/* Termine */
+.terminliste li + li { border-top: 1px solid var(--linie); }
+
+.terminzeile {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  background: transparent;
+  color: var(--schrift);
+  text-align: left;
+  border-radius: 0;
+}
+
+.terminzeile.vergangen { opacity: .5; }
+
+.termintext { display: flex; flex-direction: column; }
+
+.countdown-text {
+  flex: none;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--schrift-leise);
+}
+.countdown-text.heute, .countdown-text.laeuft { color: var(--akzent); font-weight: 600; }
+.countdown-text.offen { color: var(--warnung); }
+
+.terminformular {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 12px;
+}
+
+.datumsfelder {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* min-width: 0 erlaubt den Spalten, schmaler zu werden als der Inhalt;
+   sonst ragt das zweite Datumsfeld auf dem iPhone über den Rand. */
+.datumsfelder label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.datumsfelder input { width: 100%; min-width: 0; }
+
+/* Safari zeigt leere Datumsfelder sonst sehr niedrig an. */
+input[type="date"] { min-height: 44px; -webkit-appearance: none; appearance: none; }
+
+.terminformular .meldung { margin: 0; }
+
+/* Seitenstand */
+.seitenkarte {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.seitenbalken {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--linie);
+  overflow: hidden;
+}
+
+.seitenbalken .zielbereich {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--gut);
+  opacity: .25;
+}
+
+.seitenbalken .fuellung {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 7px;
+}
+.seitenbalken .fuellung.gut { background: var(--gut); }
+.seitenbalken .fuellung.fehler { background: var(--fehler); }
+
+.seitenkarte p { margin: 6px 0 0; }
+
+/* Abgabe-Checkliste */
+.checkliste li + li { border-top: 1px solid var(--linie); }
+
+.checkzeile {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.checkzeile input { margin-top: 1px; }
+.checkzeile.erledigt > span { color: var(--schrift-leise); }
+.checkzeile a { color: var(--akzent); text-decoration: none; }
+
+
+/* -------------------------------------------------------------------------
+   Gemeinsam: Auswahlfelder und mehrzeilige Felder
+   ------------------------------------------------------------------------- */
+
+/* Mehrzeilige Felder lassen sich nur in der Höhe ziehen, nicht in der
+   Breite, damit sie nicht über die Karte hinausragen. */
+textarea { resize: vertical; line-height: 1.4; }
+
+/* Safari zeichnet Auswahlfelder sonst grau und abgerundet. Der Pfeil
+   rechts ist eine kleine eingebettete Grafik. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+
+/* -------------------------------------------------------------------------
+   Reiterleiste innerhalb eines Moduls
+
+   Ein durchgehender Streifen, der gewählte Reiter ist hervorgehoben.
+   Längere Wörter wie "Gespräche" bekommen etwas mehr Platz, damit auch
+   auf kleinen iPhones nichts abgeschnitten wird.
+   ------------------------------------------------------------------------- */
+
+.reiterleiste {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 16px;
+  border-radius: var(--rundung);
+  background: var(--linie);
+}
+
+.reiterleiste a {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 4px;
+  border-radius: calc(var(--rundung) - 2px);
+  color: var(--schrift);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.reiterleiste a[aria-current="page"] {
+  background: var(--flaeche);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+}
+
+
+/* -------------------------------------------------------------------------
+   Baustein Eintragsliste
+   ------------------------------------------------------------------------- */
+
+.kopfzusatz { display: flex; align-items: center; gap: 12px; }
+
+button.klein-knopf { min-height: 36px; font-size: 15px; }
+
+.eintragsliste li + li { border-top: 1px solid var(--linie); }
+
+.eintragszeile {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  background: transparent;
+  color: var(--schrift);
+  text-align: left;
+  border-radius: 0;
+}
+
+/* overflow-wrap bricht lange Dateinamen um, statt die Karte zu sprengen. */
+.eintragstext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.etiketten {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 50%;
+}
+
+.etikett {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  color: var(--schrift-leise);
+}
+.etikett.gut { color: var(--gut); }
+.etikett.warnung { color: var(--warnung); }
+.etikett.akzent { color: var(--akzent); }
+.etikett.fehlt { opacity: .5; }
+
+/* Zeile mit Haken links, etwa "abgelegt" im Anhang. */
+.hakenzeile { display: flex; align-items: center; gap: 12px; }
+.hakenzeile.erledigt .eintragstext > span:first-child { color: var(--schrift-leise); }
+
+.eintragsformular {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0 12px;
+}
+.eintragsformular .meldung { margin: 0; }
+.eintragsformular .checkzeile { padding: 4px 0; }
+
+.formularfeld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

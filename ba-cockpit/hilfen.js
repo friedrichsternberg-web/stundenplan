@@ -1,0 +1,131 @@
+/* =========================================================================
+   BA-Cockpit – Hilfsfunktionen, die alle Module benutzen
+
+   Diese Datei wird als erste geladen. Alles, was hier steht, können die
+   Moduldateien und app.js direkt verwenden.
+   ========================================================================= */
+
+"use strict";
+
+/* Ordnet die Kurznamen in element() den Ereignissen des Browsers zu. */
+const EREIGNIS_NAMEN = {
+  beiKlick: "click",
+  beiAbsenden: "submit",
+  beiAenderung: "change",
+  beiEingabe: "input",
+};
+
+/* Baut ein Seitenelement samt Inhalt, zum Beispiel
+   element("p", { klasse: "leise" }, "Text").
+
+   Texte werden immer als reiner Text eingesetzt, nie als HTML. So kann
+   ein Eintrag mit spitzen Klammern die Seite nicht verändern. */
+function element(tagName, eigenschaften = {}, ...kinder) {
+  const neuesElement = document.createElement(tagName);
+  for (const [name, wert] of Object.entries(eigenschaften)) {
+    if (name in EREIGNIS_NAMEN) {
+      neuesElement.addEventListener(EREIGNIS_NAMEN[name], wert);
+    } else if (name === "klasse") {
+      neuesElement.className = wert;
+    } else {
+      neuesElement.setAttribute(name, wert);
+    }
+  }
+  for (const kind of kinder) {
+    if (kind === null || kind === undefined || kind === false) continue;
+    neuesElement.append(typeof kind === "string" ? document.createTextNode(kind) : kind);
+  }
+  return neuesElement;
+}
+
+
+/* Überschrift einer Karte, rechts daneben optional ein Zusatz. */
+function kartenkopf(titel, zusatz) {
+  return element("div", { klasse: "kartenkopf" },
+    element("h2", {}, titel),
+    zusatz || null,
+  );
+}
+
+
+/* -------------------------------------------------------------------------
+   Symbole
+
+   Einfache Strichzeichnungen im Format 24 × 24. Jedes Symbol besteht aus
+   einem oder mehreren Linienzügen. Die Farbe kommt aus dem CSS
+   (currentColor), deshalb passen sie sich Dunkelmodus und aktivem
+   Reiter von selbst an.
+   ------------------------------------------------------------------------- */
+
+const SYMBOL_LINIEN = {
+  // Tacho
+  cockpit: ["M3.5 17a8.5 8.5 0 1 1 17 0", "M12 17l4.5-5.5", "M12 17h.01"],
+  // Aufgeschlagenes Buch
+  literatur: [
+    "M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2",
+    "M12 6.5c1.5-1.5 4-2 8-2v14c-4 0-6.5.5-8 2",
+    "M12 6.5v14",
+  ],
+  // Stift
+  schreiben: ["M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16z", "M14 6l4 4"],
+  // Ordner mit Haken
+  nachweise: [
+    "M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z",
+    "M9 13l2 2 4-4",
+  ],
+};
+
+function symbol(name) {
+  const SVG_NAMENSRAUM = "http://www.w3.org/2000/svg";
+  const grafik = document.createElementNS(SVG_NAMENSRAUM, "svg");
+  grafik.setAttribute("viewBox", "0 0 24 24");
+  grafik.setAttribute("aria-hidden", "true");
+  for (const linienzug of SYMBOL_LINIEN[name]) {
+    const pfad = document.createElementNS(SVG_NAMENSRAUM, "path");
+    pfad.setAttribute("d", linienzug);
+    grafik.append(pfad);
+  }
+  return grafik;
+}
+
+
+/* Platzhalter für Module, die noch nicht gebaut sind. */
+function platzhalter(schritt) {
+  return element("p", { klasse: "leise platzhalter" }, "Folgt in " + schritt + ".");
+}
+
+
+/* -------------------------------------------------------------------------
+   Datum anzeigen
+
+   Die Datenbank liefert "2027-07-05", angezeigt wird "Mo., 05.07.2027".
+   Gerechnet wird in Weltzeit (UTC), damit das Datum nicht je nach
+   Zeitzone um einen Tag verrutscht.
+   ------------------------------------------------------------------------- */
+
+function datumAlsUtc(datumText) {
+  const [jahr, monat, tag] = datumText.split("-").map(Number);
+  return new Date(Date.UTC(jahr, monat - 1, tag));
+}
+
+const DATUM_MIT_WOCHENTAG = new Intl.DateTimeFormat("de-DE", {
+  weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
+});
+const DATUM_OHNE_JAHR = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit", month: "2-digit", timeZone: "UTC",
+});
+const DATUM_KURZ = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
+});
+
+/* Ein Tag: "Mo., 05.07.2027". Ein Zeitraum: "13.09.–30.09.2027". */
+function datumAnzeigen(beginn, ende) {
+  if (!beginn) return "";
+  if (!ende || ende === beginn) return DATUM_MIT_WOCHENTAG.format(datumAlsUtc(beginn));
+  const gleichesJahr = beginn.slice(0, 4) === ende.slice(0, 4);
+  const anfang = gleichesJahr
+    // Je nach Browser endet "13.09" mit oder ohne Punkt; danach steht genau einer.
+    ? DATUM_OHNE_JAHR.format(datumAlsUtc(beginn)).replace(/\.?$/, ".")
+    : DATUM_KURZ.format(datumAlsUtc(beginn));
+  return anfang + "–" + DATUM_KURZ.format(datumAlsUtc(ende));
+}
