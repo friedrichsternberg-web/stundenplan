@@ -112,6 +112,22 @@ jobs:
             veroeffentlichung/app.js
           echo "const SEITEN_VERSION = \"$VERSION\";" > veroeffentlichung/version.js
 
+          # BA-Cockpit: eigene App im Unterordner ba-cockpit/. Erst den
+          # alten Stand loeschen, damit entfernte Dateien nicht liegen
+          # bleiben. Die SQL-Dateien im Ordner datenbank/ braucht der
+          # Browser nicht, sie bleiben draussen. Auch hier bekommen
+          # app.js und style.css die Versionsnummer, aus demselben Grund
+          # wie oben.
+          rm -rf veroeffentlichung/ba-cockpit
+          cp -r ba-cockpit veroeffentlichung/
+          rm -rf veroeffentlichung/ba-cockpit/datenbank
+          sed -i \
+            -e "s|href=\"style.css\"|href=\"style.css?v=$VERSION\"|" \
+            -e "s|src=\"app.js\"|src=\"app.js?v=$VERSION\"|" \
+            veroeffentlichung/ba-cockpit/index.html
+          grep -q "app.js?v=$VERSION" veroeffentlichung/ba-cockpit/index.html \
+            || { echo "ba-cockpit/index.html ohne Versionsnummer"; exit 1; }
+
           echo "Version der Anzeige-Dateien: $VERSION"
           grep -o 'v=[0-9a-f]*' veroeffentlichung/index.html
           grep -o 'GEBAUTE_VERSION = "[0-9a-f]*"' veroeffentlichung/app.js

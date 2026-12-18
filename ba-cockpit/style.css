@@ -1,0 +1,127 @@
+/* =========================================================================
+   BA-Cockpit – Gestaltung
+
+   Mobile first: Die Grundregeln gelten für das iPhone. Breitere
+   Bildschirme bekommen nur mehr Rand, kein anderes Layout.
+   Farben und Rundungen entsprechen dem Planer, damit beide Apps
+   zusammenpassen.
+   ========================================================================= */
+
+:root {
+  --hintergrund: #f4f5f7;
+  --flaeche: #ffffff;
+  --linie: #dcdfe4;
+  --schrift: #1c1f23;
+  --schrift-leise: #6b7280;
+  --akzent: #2f6fed;
+  --akzent-schrift: #ffffff;
+  --gut: #1f9d55;
+  --warnung: #c77700;
+  --fehler: #d13c3c;
+  --schatten: 0 1px 3px rgba(0, 0, 0, .08);
+  --rundung: 10px;
+}
+
+/* Dunkle Farben, wenn das iPhone oder der Laptop auf Dunkelmodus steht. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hintergrund: #16181c;
+    --flaeche: #1f2227;
+    --linie: #33373e;
+    --schrift: #e8eaed;
+    --schrift-leise: #9aa0a8;
+    --akzent: #5b8ef5;
+    --schatten: none;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--hintergrund);
+  color: var(--schrift);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+  /* Sorgt dafür, dass auf dem iPhone nichts unter Notch oder
+     Home-Balken verschwindet. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+h1 {
+  font-size: 28px;
+  margin: 8px 0 24px;
+}
+
+.leise { color: var(--schrift-leise); }
+
+.karte {
+  background: var(--flaeche);
+  border-radius: var(--rundung);
+  box-shadow: var(--schatten);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+/* Eingabefelder und Knöpfe sind mindestens 44 Pixel hoch, die
+   Mindestgröße, die Apple für Fingerbedienung empfiehlt. Die Schrift
+   ist 17 Pixel groß, weil Safari bei weniger als 16 Pixeln beim
+   Antippen ungefragt hineinzoomt. */
+input, button {
+  font: inherit;
+  min-height: 44px;
+  border-radius: var(--rundung);
+}
+
+input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--linie);
+  background: var(--flaeche);
+  color: var(--schrift);
+}
+
+button {
+  padding: 10px 16px;
+  border: none;
+  background: var(--akzent);
+  color: var(--akzent-schrift);
+  cursor: pointer;
+}
+
+button:disabled { opacity: .5; cursor: default; }
+
+button.zweitrangig {
+  background: transparent;
+  color: var(--akzent);
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.formular {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.meldung { margin: 12px 0 0; }
+/* Eine leere Meldung soll keinen Platz belegen. */
+.formular .meldung { margin: 0; }
+.meldung:empty { display: none; }
+.meldung.gut { color: var(--gut); }
+.meldung.fehler { color: var(--fehler); }
+
+.zeile {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
