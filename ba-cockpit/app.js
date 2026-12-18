@@ -1,0 +1,304 @@
+/* =========================================================================
+   BA-Cockpit – Start, Login und Navigation
+
+   Ablauf:
+   1. Nicht angemeldet: Es erscheint nur ein E-Mail-Feld für den Magic Link.
+   2. Angemeldet: Beim allerersten Mal legt die Datenbank die Startdaten
+      an. Dann erscheint das Gerüst mit Kopfzeile, Modulbereich und
+      Navigation.
+   3. Welches Modul zu sehen ist, steht in der Adresse hinter dem #,
+      zum Beispiel #/literatur. So funktionieren Zurück-Taste und
+      Neuladen wie gewohnt.
+
+   Diese App enthält bewusst keine KI-Funktionen. Alles, was sie prüft,
+   folgt festen Regeln.
+
+   Diese Datei wird als letzte geladen, nach hilfen.js und den Modulen.
+   ========================================================================= */
+
+"use strict";
+
+/* Adresse des Supabase-Projekts und der öffentliche Schlüssel.
+   Der Publishable Key darf im Quelltext stehen: Er gibt für sich
+   genommen nichts frei. Was ein Nutzer lesen und schreiben darf,
+   entscheiden die Row-Level-Security-Regeln in der Datenbank. Der
+   geheime Service-Role-Key gehört niemals hierher. */
+const SUPABASE_ADRESSE = "https://copydwpdqpnwjvknsakz.supabase.co";
+const SUPABASE_OEFFENTLICHER_SCHLUESSEL = "sb_publishable_d7pxVkeMCqwhFsLrupDovA_ag2SmffE";
+
+/* Die Verbindung zur Datenbank. "implicit" heißt: Der Magic Link
+   funktioniert auch, wenn er in einem anderen Browser geöffnet wird als
+   dem, in dem er angefordert wurde. Das passiert auf dem iPhone leicht,
+   weil Mail-Apps Links gern in ihrem eigenen Browserfenster öffnen. */
+const datenbank = supabase.createClient(SUPABASE_ADRESSE, SUPABASE_OEFFENTLICHER_SCHLUESSEL, {
+  auth: {
+    flowType: "implicit",
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
+
+/* Die Module in der Reihenfolge, in der sie in der Navigation stehen.
+   Das erste ist die Startseite. */
+const MODULE = [MODUL_COCKPIT, MODUL_LITERATUR, MODUL_SCHREIBEN, MODUL_NACHWEISE];
+
+const seitenkoerper = document.getElementById("app");
+
+/* Merkt sich, für welchen Nutzer die Ansicht zuletzt gezeichnet wurde.
+   Supabase meldet sich regelmäßig, etwa wenn die Anmeldung im
+   Hintergrund verlängert wird. Dann soll die Seite nicht jedes Mal neu
+   aufgebaut werden. */
+let zuletztAngezeigterNutzer = undefined;
+
+/* Die Teile des Gerüsts, die beim Modulwechsel angepasst werden.
+   Solange niemand angemeldet ist, sind sie leer. */
+let geruest = null;
+
+/* Zählt mit, wie oft ein Modul geöffnet wurde. Siehe modulAusAdresseAnzeigen(). */
+let aufrufNummer = 0;
+
+
+/* -------------------------------------------------------------------------
+   Fehler aus dem Magic Link
+
+   Ist ein Link abgelaufen oder schon benutzt, schickt Supabase den
+   Browser mit einer Fehlerbeschreibung hinter dem #-Zeichen zurück.
+   Diese Beschreibung wird hier ausgelesen und danach aus der Adresszeile
+   entfernt, damit sie beim Neuladen nicht wieder erscheint.
+   ------------------------------------------------------------------------- */
+
+function fehlerAusLinkLesen() {
+  const teilHinterRaute = new URLSearchParams(window.location.hash.slice(1));
+  const fehlerCode = teilHinterRaute.get("error_code");
+  if (!fehlerCode) return null;
+
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+
+  if (fehlerCode === "otp_expired") return "Link abgelaufen. Bitte neu anfordern.";
+  return "Anmeldung fehlgeschlagen. Bitte neuen Link anfordern.";
+}
+
+/* Nur einmal anzeigen: Nach einem späteren Abmelden soll der alte
+   Fehler nicht wieder auftauchen. */
+let fehlerBeimStart = fehlerAusLinkLesen();
+
+
+/* -------------------------------------------------------------------------
+   Ansicht: Nicht angemeldet
+   ------------------------------------------------------------------------- */
+
+function loginAnzeigen(hinweis) {
+  geruest = null;
+  document.title = "BA-Cockpit";
+
+  const eingabeEmail = element("input", {
+    type: "email",
+    name: "email",
+    autocomplete: "email",
+    inputmode: "email",
+    placeholder: "E-Mail",
+    required: "",
+    "aria-label": "E-Mail",
+  });
+  const knopfSenden = element("button", { type: "submit" }, "Link senden");
+  const meldungsZeile = element("p", { klasse: "meldung", role: "status" });
+
+  if (hinweis) {
+    meldungsZeile.textContent = hinweis;
+    meldungsZeile.classList.add("fehler");
+  }
+
+  async function linkAnfordern(ereignis) {
+    // Verhindert, dass der Browser das Formular auf klassische Art abschickt
+    // und die Seite neu lädt.
+    ereignis.preventDefault();
+
+    knopfSenden.disabled = true;
+    meldungsZeile.className = "meldung";
+    meldungsZeile.textContent = "Sende …";
+
+    // Nach dem Klick auf den Link landet man genau auf dieser Seite wieder.
+    const ruecksprungAdresse = window.location.origin + window.location.pathname;
+
+    const { error: fehler } = await datenbank.auth.signInWithOtp({
+      email: eingabeEmail.value.trim(),
+      options: { emailRedirectTo: ruecksprungAdresse },
+    });
+
+    knopfSenden.disabled = false;
+
+    if (fehler) {
+      meldungsZeile.classList.add("fehler");
+      // Supabase verschickt über den eingebauten Mailserver nur wenige
+      // Mails pro Stunde. Dieser Fall ist häufig genug für eine eigene Meldung.
+      meldungsZeile.textContent = fehler.status === 429
+        ? "Zu viele Versuche. Bitte später erneut."
+        : "Senden fehlgeschlagen: " + fehler.message;
+      return;
+    }
+
+    meldungsZeile.classList.add("gut");
+    meldungsZeile.textContent = "Link verschickt. Postfach öffnen.";
+  }
+
+  seitenkoerper.replaceChildren(
+    element("main", { klasse: "login" },
+      element("h1", {}, "BA-Cockpit"),
+      element("form", { klasse: "karte formular", beiAbsenden: linkAnfordern },
+        eingabeEmail,
+        knopfSenden,
+        meldungsZeile,
+      ),
+    ),
+  );
+  eingabeEmail.focus();
+}
+
+
+/* -------------------------------------------------------------------------
+   Ansicht: Angemeldet
+
+   Das Gerüst wird einmal gebaut. Beim Wechsel zwischen den Modulen
+   tauschen nur Überschrift, Inhalt und markierter Reiter.
+   ------------------------------------------------------------------------- */
+
+async function abmelden() {
+  await datenbank.auth.signOut({ scope: "local" });
+}
+
+function geruestAnzeigen(sitzung) {
+  const ueberschrift = element("h1");
+  const hinweisLeiste = element("p", { klasse: "hinweisleiste", role: "alert", hidden: "" });
+  const modulbereich = element("main", { klasse: "modulbereich" });
+
+  // Ein Reiter je Modul. Es sind echte Links, damit Langdrücken,
+  // Zurück-Taste und Tastaturbedienung wie gewohnt funktionieren.
+  const reiter = MODULE.map(modul =>
+    element("a", { href: "#/" + modul.schluessel, "data-modul": modul.schluessel },
+      symbol(modul.schluessel),
+      element("span", {}, modul.titel),
+    ),
+  );
+
+  seitenkoerper.replaceChildren(
+    element("div", { klasse: "app" },
+      element("header", { klasse: "kopf" },
+        ueberschrift,
+        element("button", { type: "button", klasse: "zweitrangig", beiKlick: abmelden }, "Abmelden"),
+      ),
+      element("nav", { klasse: "navigation", "aria-label": "Module" },
+        element("span", { klasse: "marke" }, "BA-Cockpit"),
+        ...reiter,
+      ),
+      hinweisLeiste,
+      modulbereich,
+    ),
+  );
+
+  geruest = { sitzung, ueberschrift, hinweisLeiste, modulbereich, reiter };
+  modulAusAdresseAnzeigen();
+  startdatenSicherstellen();
+}
+
+/* Beim ersten Login legt die Datenbank Termine, Checklisten, Bausteine
+   und Fragen an. Die Funktion erkennt selbst, ob das schon geschehen
+   ist. Ist es gerade erst passiert, wird das offene Modul neu gezeichnet,
+   damit die frischen Daten erscheinen. */
+async function startdatenSicherstellen() {
+  const { data: neuAngelegt, error: fehler } = await datenbank.rpc("ba_startdaten_anlegen");
+  if (!geruest) return;
+
+  if (fehler) {
+    hinweisZeigen("Keine Verbindung zur Datenbank.");
+    return;
+  }
+  if (neuAngelegt) modulAusAdresseAnzeigen();
+}
+
+/* Liest aus der Adresse, welches Modul gemeint ist, und zeigt es an.
+   Ohne oder mit unbekannter Angabe erscheint die Startseite.
+   Der erste Teil der Adresse nennt das Modul, ein zweiter Teil eine
+   Unterseite: #/nachweise/ki öffnet im Modul Nachweise den Reiter KI.
+   Welche Unterseiten es gibt, entscheidet das Modul selbst. */
+function modulAusAdresseAnzeigen() {
+  if (!geruest) return;
+
+  const [gesuchterSchluessel, unterseite = ""] = window.location.hash
+    .replace(/^#\/?/, "")
+    .split("/");
+  let modul = MODULE.find(eintrag => eintrag.schluessel === gesuchterSchluessel);
+  if (!modul) {
+    modul = MODULE[0];
+    // replaceState statt einer neuen Adresse, damit die Zurück-Taste
+    // nicht auf einer leeren oder falschen Adresse landet.
+    history.replaceState(null, "", "#/" + modul.schluessel);
+  }
+
+  geruest.ueberschrift.textContent = modul.titel;
+  document.title = modul.titel + " · BA-Cockpit";
+  for (const eintrag of geruest.reiter) {
+    if (eintrag.dataset.modul === modul.schluessel) {
+      eintrag.setAttribute("aria-current", "page");
+    } else {
+      eintrag.removeAttribute("aria-current");
+    }
+  }
+
+  window.scrollTo(0, 0);
+  geruest.hinweisLeiste.hidden = true;
+
+  // Jeder Aufruf bekommt eine eigene Nummer. Lädt ein Modul noch Daten,
+  // während schon ein anderes geöffnet wurde, erkennt es an der Nummer,
+  // dass es nicht mehr zeichnen soll.
+  aufrufNummer++;
+  const eigeneNummer = aufrufNummer;
+
+  modul.anzeigen(geruest.modulbereich, {
+    datenbank,
+    sitzung: geruest.sitzung,
+    unterseite: modul.schluessel === gesuchterSchluessel ? unterseite : "",
+    istNochAktuell: () => geruest !== null && eigeneNummer === aufrufNummer,
+    hinweisZeigen,
+  });
+}
+
+
+/* Zeigt oben einen roten Hinweis, etwa wenn Speichern fehlgeschlagen ist. */
+function hinweisZeigen(text) {
+  if (!geruest) return;
+  geruest.hinweisLeiste.textContent = text;
+  geruest.hinweisLeiste.hidden = false;
+}
+
+window.addEventListener("hashchange", modulAusAdresseAnzeigen);
+
+
+/* -------------------------------------------------------------------------
+   Start
+
+   Supabase meldet jede Änderung der Anmeldung, auch den Zustand beim
+   Öffnen der Seite. Danach richtet sich, welche Ansicht erscheint.
+   setTimeout ist nötig, weil Supabase innerhalb dieser Meldung keine
+   weiteren Datenbankaufrufe erlaubt; sie würden sonst hängen bleiben.
+   ------------------------------------------------------------------------- */
+
+datenbank.auth.onAuthStateChange((ereignis, sitzung) => {
+  setTimeout(() => {
+    const nutzerKennung = sitzung ? sitzung.user.id : null;
+    if (nutzerKennung === zuletztAngezeigterNutzer) {
+      // Gleicher Nutzer, nur die Anmeldung wurde verlängert: Die neue
+      // Sitzung merken, aber nichts neu zeichnen.
+      if (geruest && sitzung) geruest.sitzung = sitzung;
+      return;
+    }
+    zuletztAngezeigterNutzer = nutzerKennung;
+
+    if (sitzung) {
+      geruestAnzeigen(sitzung);
+    } else {
+      loginAnzeigen(fehlerBeimStart);
+      fehlerBeimStart = null;
+    }
+  }, 0);
+});
