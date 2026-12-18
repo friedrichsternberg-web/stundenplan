@@ -28,9 +28,11 @@ from zoneinfo import ZoneInfo
 # Welcher Stundenplan soll geholt werden? Diese drei Werte ergeben zusammen
 # die Adresse der Kalenderdatei. Das Namensschema stammt von der Moodle-Seite
 # des Fachbereichs 2. Wenn du ins naechste Semester wechselst, aenderst du
-# hier einfach "semester5" auf "semester6" - sonst nichts.
+# hier einfach z. B. "semester6" auf "semester7" - sonst nichts. Den alten
+# Vergleichsstand erkennt das Skript selbst am Wechsel der Adresse (siehe
+# stand_zum_semester()).
 FACHRICHTUNG = "tourismus"
-SEMESTER = "semester5"
+SEMESTER = "semester6"
 KURS = "kurs"
 
 STUNDENPLAN_URL = (
@@ -53,19 +55,17 @@ STUNDENPLAN_URL = (
 # (Hakst du im Dashboard etwas anderes an, gilt das nur fuer die Anzeige in
 # diesem einen Browser - die Mitteilungen richten sich immer nach dieser Liste.)
 NICHT_BELEGTE_FAECHER = [
-    "Personalmanagement- und -entwicklung",
-    "WPF - Angewandte Wohlfahrtsstaatentheorie",
-    "WPF - Cross Cultural Management",
+    # Semester 6 (Februar bis April 2027). Belegt ist Supply Chain Management,
+    # das im HWR-Plan noch fehlt - siehe WPF_NACHTRAG unten.
+    "29 - Wahlpflicht III",
+    "WPF - Arbeitsmarktökonomik u. Arbeitsbeziehungen",
+    "WPF - Design Thinking",
+    "WPF - E-Commerce",
+    "WPF - Empirische Kapitalmarktanalyse",
     "WPF - Ethik in Wirtschaft und Gesellschaft",
-    "WPF - IRFS Rechnungslegung",
-    "WPF - Nachhaltiges Wirtschaften (Die)",
-    "WPF - Praxisorientierte Methoden der empirischen W",
-    "WPF - Recht der Künstlichen Intelligenz",
-    "WPF - Supply Chain Management",
-    "WPF - Wirtschaftsenglisch B2 (Do)",
-    "WPF - Wirtschaftsenglisch C1 (Do)",
-    "WPF - Wirtschaftspsychologie (Die)",
-    "WPF - Wirtschaftspsychologie (Do) Kurs 1",
+    "WPF - Gender und Diversity in institutionellen Kon",
+    "WPF - Multivariate Statistik",
+    "WPF - Qualitative Methoden in der Organisations- u",
 ]
 
 # Kursgruppen, die du NICHT besuchst.
@@ -78,9 +78,35 @@ NICHT_BELEGTE_FAECHER = [
 #
 # Hier steht also, welcher Text im Dozentenfeld bedeutet "nicht meine Gruppe".
 # Verglichen wird, ob der Text irgendwo darin vorkommt.
-NICHT_BELEGTE_GRUPPEN = [
-    "TM+HD",
-]
+#
+# Semester 6: "11 - Markt / Staat / Globalisierung" laeuft als "Gruppe 1,
+# Yollu-Tok" und "Gruppe 2, Knobloch". Welche es wird, steht noch nicht fest -
+# bis dahin sind beide sichtbar. Dann die andere hier eintragen, also
+# "Gruppe 1" oder "Gruppe 2".
+NICHT_BELEGTE_GRUPPEN = []
+
+# Ein belegtes Wahlpflichtfach, das im HWR-Plan noch fehlt.
+#
+# Supply Chain Management ist belegt, steht im Plan fuer Semester 6 aber
+# (Stand 18.12.2026) noch nicht drin. Die HWR haelt fuer die Wahlpflichtfaecher
+# einen Block "29 - Wahlpflicht III" frei - an genau den Dienstagen, an denen
+# die WPF laufen, 08:00 bis 13:00.
+#
+# Solange KEIN Termin im Plan "Supply Chain" im Titel traegt, zeigen Dashboard
+# und Kalender diese Bloecke als "WPF - Supply Chain Management" mit einem
+# Vermerk. Sobald die HWR das Fach eintraegt, verschwinden die Platzhalter von
+# selbst und die echten Termine (mit Raum und Dozent) stehen da. Der Abgleich
+# meldet die neuen Termine dann wie jede andere Aenderung.
+#
+# Wie die Zeitkorrekturen wirkt das nur auf die Anzeige; verglichen wird der
+# Originalplan. Steht das Fach im Plan, kann der Eintrag hier weg.
+WPF_NACHTRAG = {
+    "erkennen_an": "Supply Chain",
+    "platzhalter": "29 - Wahlpflicht III",
+    "titel": "WPF - Supply Chain Management",
+    "hinweis": "Noch nicht im HWR-Plan - Zeit vom WPF-Block, Raum offen. "
+               "Wird automatisch ersetzt, sobald die HWR das Fach eintraegt.",
+}
 
 # Korrekturen an Zeiten, die im HWR-Plan falsch stehen.
 #
@@ -734,6 +760,26 @@ def stand_laden():
         return None
 
 
+def stand_zum_semester(alter_stand):
+    """
+    Gehoert der gespeicherte Stand zum Plan, der jetzt geholt wird?
+
+    Nach einem Semesterwechsel ist er der Plan des alten Semesters. Ihn zu
+    vergleichen hiesse, jede alte Vorlesung als "entfallen" und jede neue als
+    "neu" zu melden. Dann also wie beim ersten Lauf von vorn anfangen - nur
+    der Aenderungsverlauf bleibt erhalten.
+
+    Gibt (stand, verlauf) zurueck: stand ist None, wenn neu begonnen wird.
+    Staende von vor dieser Regel tragen keine Adresse und gelten als alt.
+    """
+    if alter_stand is None:
+        return None, []
+    if alter_stand.get("quelle") == STUNDENPLAN_URL:
+        return alter_stand, alter_stand.get("aenderungen", [])
+    print("Neuer Plan (" + SEMESTER + ") - alter Vergleichsstand wird nicht verwendet.")
+    return None, alter_stand.get("aenderungen", [])
+
+
 def stand_speichern(daten):
     with open(DATEI_STAND, "w", encoding="utf-8") as datei:
         json.dump(daten, datei, ensure_ascii=False, indent=1)
@@ -902,6 +948,7 @@ def anzeige_einstellungen():
         "nichtBelegteFaecher": list(NICHT_BELEGTE_FAECHER),
         "nichtBelegteGruppen": list(NICHT_BELEGTE_GRUPPEN),
         "zeitkorrekturen": ZEITKORREKTUREN,
+        "wpfNachtrag": WPF_NACHTRAG,
     }
 
 
@@ -945,6 +992,37 @@ def korrekturen_anwenden(termine):
     return ergebnis
 
 
+def nachtrag_anwenden(termine, nachtrag=None):
+    """
+    Setzt das fehlende Wahlpflichtfach (WPF_NACHTRAG) in die Platzhalter ein
+    und gibt eine NEUE Liste zurueck.
+
+    Steht das Fach schon im Plan, fallen die Platzhalter weg - dann gelten
+    nur noch die echten Termine. Ohne Nachtrag bleibt alles, wie es ist.
+    """
+    if nachtrag is None:
+        nachtrag = WPF_NACHTRAG
+    if not nachtrag:
+        return list(termine)
+
+    schon_da = any(nachtrag["erkennen_an"] in termin["titel"] for termin in termine)
+    ergebnis = []
+    for termin in termine:
+        if termin["titel"] != nachtrag["platzhalter"]:
+            ergebnis.append(termin)
+            continue
+        if schon_da:
+            continue
+        neuer = dict(termin)
+        neuer["titel"] = nachtrag["titel"]
+        neuer["korrektur"] = nachtrag["hinweis"]
+        ergebnis.append(neuer)
+
+    if schon_da:
+        print("   " + nachtrag["titel"] + " steht im Plan - Platzhalter entfallen")
+    return ergebnis
+
+
 def anzeige_schreiben(termine, verlauf, geprueft_am, fenster):
     """
     Schreibt beide Dateien, die angezeigt werden: die fuers Dashboard und die
@@ -957,7 +1035,7 @@ def anzeige_schreiben(termine, verlauf, geprueft_am, fenster):
     """
     if not os.path.isdir(DATENORDNER):
         os.makedirs(DATENORDNER)
-    korrigierte = korrekturen_anwenden(termine)
+    korrigierte = korrekturen_anwenden(nachtrag_anwenden(termine))
     dashboard_schreiben(korrigierte, verlauf, geprueft_am, fenster)
     kalender_schreiben(korrigierte)
 
@@ -971,7 +1049,7 @@ def main():
         os.makedirs(DATENORDNER)
 
     jetzt = jetzt_berlin().strftime("%Y-%m-%dT%H:%M")
-    alter_stand = stand_laden()
+    alter_stand, frueherer_verlauf = stand_zum_semester(stand_laden())
     erstlauf = alter_stand is None
 
     bekanntes_etag = ""
@@ -1033,7 +1111,7 @@ def main():
         print("Die Datei enthielt keine Termine - alter Stand bleibt erhalten.")
         return 1
 
-    verlauf = []
+    verlauf = frueherer_verlauf if erstlauf else []
     aenderungen = []
 
     if erstlauf:
@@ -1094,6 +1172,7 @@ def main():
         geschrieben_am = jetzt
 
     stand_speichern({
+        "quelle": STUNDENPLAN_URL,
         "etag": etag,
         "geprueftAm": jetzt,
         "geschriebenAm": geschrieben_am,
