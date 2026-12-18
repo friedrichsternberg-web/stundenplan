@@ -49,7 +49,7 @@ Reiterleiste zogen, sind auf Wunsch wieder raus.
 
 Stundenplan der HWR, eigene Termine, To-dos und Notizen in einem – auf dem Handy, dem Laptop und im Apple Kalender.
 
-Übersichts-App zum Studium: HWR-Stundenplan (Tourismus, Semester 5, Kurs),
+Übersichts-App zum Studium: HWR-Stundenplan (Tourismus, Semester 6, Kurs),
 eigene Notizen und To-dos, dazu eine macOS-Mitteilung, sobald sich am Plan
 etwas ändert.
 
@@ -1325,7 +1325,7 @@ Dahinter liegen statische Dateien nach festem Namensschema — und die sind
 **ohne Login abrufbar**:
 
 ```
-https://moodle.hwr-berlin.de/fb2-stundenplan/fb2-stundenplaene/tourismus/semester5/kurs.ics
+https://moodle.hwr-berlin.de/fb2-stundenplan/fb2-stundenplaene/tourismus/semester6/kurs.ics
 ```
 
 Es werden also keine Zugangsdaten gespeichert und keine gebraucht.
@@ -1477,9 +1477,35 @@ Sitzungswechsel weg.
 
 ## Semesterwechsel
 
-In `abgleich.py` ganz oben `SEMESTER` ändern, z. B. auf `"semester6"`.
-Danach einmal `daten/stand.json` löschen, damit nicht der komplette alte
-Plan als „entfallen" gemeldet wird.
+In `abgleich.py` ganz oben `SEMESTER` ändern, z. B. auf `"semester7"`, und
+`NICHT_BELEGTE_FAECHER` / `NICHT_BELEGTE_GRUPPEN` auf das neue Angebot
+umstellen. `daten/stand.json` muss nicht mehr gelöscht werden: der Stand
+merkt sich seit dem 18.12.2026 die Adresse des Plans (`quelle`). Passt sie
+nicht zur neuen, fängt der Abgleich wie beim ersten Lauf neu an, statt den
+ganzen alten Plan als „entfallen" zu melden. Der Änderungsverlauf bleibt.
+
+**Semester 6** (01.02. bis 09.04.2027, umgestellt am 18.12.2026):
+- Belegt: Markt / Staat / Globalisierung, Hotelmanagement II (Frisch und
+  Specht), Nationale und internationale Leistungsanbieter II, TM-ITB-Projekt,
+  als WPF Supply Chain Management.
+- Markt / Staat / Globalisierung hat Gruppe 1 (Yollu-Tok) und Gruppe 2
+  (Knobloch). Die Gruppe steht noch nicht fest, deshalb sind beide sichtbar.
+  Sobald sie feststeht, die andere in `NICHT_BELEGTE_GRUPPEN` eintragen.
+
+### Fehlendes Wahlpflichtfach (`WPF_NACHTRAG`)
+
+Supply Chain Management fehlt im Plan noch. Die HWR hält für die WPF einen
+Block „29 - Wahlpflicht III" frei: die zehn Dienstage, an denen die WPF
+laufen, jeweils 08:00 bis 13:00. Solange kein Termin „Supply Chain" im Titel
+trägt, zeigen Dashboard und Kalender diese Blöcke als „WPF - Supply Chain
+Management" mit dem Vermerk ✎ „Noch nicht im HWR-Plan …".
+
+Trägt die HWR das Fach ein, verschwinden die Platzhalter beim nächsten
+Abgleich von selbst. Dann stehen die echten Termine mit Raum und Dozent da,
+und es kommt die übliche Mitteilung über neue Termine. Wie die
+Zeitkorrekturen wirkt das nur auf die Anzeige, verglichen wird der
+Originalplan. Steht das Fach im Plan, kann der Eintrag weg. Geprüft in
+`tests/test_nachtrag.py`.
 
 ## Dateien
 
@@ -1493,6 +1519,7 @@ Plan als „entfallen" gemeldet wird.
 | `sw.js` | nimmt Benachrichtigungen entgegen (sonst nichts) |
 | `manifest.json` | beschreibt die Seite als App |
 | `tests/alle.sh` | ruft alle Testsammlungen nacheinander auf |
+| `tests/test_nachtrag.py` | Fehlendes WPF als Platzhalter, Semesterwechsel |
 | `tests/test_zettel.js` | Notizbuch, Erinnerungen, Datums-Schnellwahl |
 | `tests/test_erinnern.py` | Läuft der Erinnerungs-Zeitplan noch? |
 | Edge Function `erinnern` | verschickt fällige Erinnerungen, alle 5 Min. |

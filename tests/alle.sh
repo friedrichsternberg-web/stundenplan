@@ -14,6 +14,10 @@ echo "== Zeitkorrekturen im Plan =="
 python3 tests/test_korrektur.py
 
 echo
+echo "== Fehlendes Wahlpflichtfach und Semesterwechsel =="
+python3 tests/test_nachtrag.py
+
+echo
 echo "== Abruf bei der HWR: Wiederholen bei Aussetzern =="
 python3 tests/test_abruf.py
 
