@@ -1,8 +1,9 @@
 /* =========================================================================
    BA-Cockpit – Gestaltung
 
-   Mobile first: Die Grundregeln gelten für das iPhone. Breitere
-   Bildschirme bekommen nur mehr Rand, kein anderes Layout.
+   Mobile first: Die Grundregeln gelten für das iPhone, mit der
+   Navigation als Leiste am unteren Rand. Ab 768 Pixel Breite (Tablet,
+   Laptop) wandert die Navigation als Seitenleiste nach links.
    Farben und Rundungen entsprechen dem Planer, damit beide Apps
    zusammenpassen.
    ========================================================================= */
@@ -20,6 +21,8 @@
   --fehler: #d13c3c;
   --schatten: 0 1px 3px rgba(0, 0, 0, .08);
   --rundung: 10px;
+  /* Höhe der Navigationsleiste auf dem iPhone, ohne den Home-Balken. */
+  --leistenhoehe: 56px;
 }
 
 /* Dunkle Farben, wenn das iPhone oder der Laptop auf Dunkelmodus steht. */
@@ -44,24 +47,22 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 17px;
   line-height: 1.4;
-  /* Sorgt dafür, dass auf dem iPhone nichts unter Notch oder
-     Home-Balken verschwindet. */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-           env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
-
-main {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 24px 16px;
+  /* Links und rechts Platz lassen, falls das iPhone quer liegt und
+     die Notch seitlich ist. Oben und unten regeln Kopf und Leiste das. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* Verhindert, dass iOS die Schrift beim Drehen ungefragt vergrößert. */
+  -webkit-text-size-adjust: 100%;
 }
 
 h1 {
   font-size: 28px;
-  margin: 8px 0 24px;
+  margin: 0;
 }
 
 .leise { color: var(--schrift-leise); }
+
+.ladehinweis { padding: calc(env(safe-area-inset-top) + 24px) 16px; }
 
 .karte {
   background: var(--flaeche);
@@ -124,4 +125,154 @@ button.zweitrangig {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+}
+
+.platzhalter { margin: 8px 0; }
+
+
+/* -------------------------------------------------------------------------
+   Login
+   ------------------------------------------------------------------------- */
+
+.login {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 24px) 16px 24px;
+}
+
+.login h1 { margin: 8px 0 24px; }
+
+
+/* -------------------------------------------------------------------------
+   Gerüst nach dem Login: Kopfzeile, Hinweisleiste, Modulbereich, Navigation
+   ------------------------------------------------------------------------- */
+
+.kopf {
+  /* Bleibt beim Scrollen oben stehen. */
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 8px;
+  background: var(--hintergrund);
+}
+
+.hinweisleiste {
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border-radius: var(--rundung);
+  background: var(--fehler);
+  color: #ffffff;
+}
+
+.modulbereich {
+  max-width: 720px;
+  padding: 8px 16px;
+  /* Unten so viel Platz, dass nichts hinter der Navigationsleiste
+     und dem Home-Balken des iPhones verschwindet. */
+  padding-bottom: calc(var(--leistenhoehe) + env(safe-area-inset-bottom) + 24px);
+}
+
+.navigation {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  background: var(--flaeche);
+  border-top: 1px solid var(--linie);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Der Name der App steht nur in der Seitenleiste am Laptop. */
+.navigation .marke { display: none; }
+
+.navigation a {
+  flex: 1;
+  min-height: var(--leistenhoehe);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--schrift-leise);
+  text-decoration: none;
+  /* Kein grauer Kasten beim Antippen auf dem iPhone. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.navigation a[aria-current="page"] { color: var(--akzent); }
+
+.navigation svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+
+/* -------------------------------------------------------------------------
+   Breite Bildschirme: Navigation als Seitenleiste links
+   ------------------------------------------------------------------------- */
+
+@media (min-width: 768px) {
+  .app {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: auto auto 1fr;
+    min-height: 100vh;
+  }
+
+  .navigation {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    grid-column: 1;
+    grid-row: 1 / 4;
+    flex-direction: column;
+    gap: 4px;
+    padding: 24px 12px;
+    border-top: none;
+    border-right: 1px solid var(--linie);
+  }
+
+  .navigation .marke {
+    display: block;
+    font-weight: 600;
+    padding: 0 12px 16px;
+  }
+
+  .navigation a {
+    flex: none;
+    min-height: 44px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 12px;
+    font-size: 16px;
+    border-radius: var(--rundung);
+  }
+
+  .navigation a:hover { background: var(--hintergrund); }
+  .navigation a[aria-current="page"] { background: var(--hintergrund); }
+
+  .navigation svg { width: 22px; height: 22px; }
+
+  .kopf, .hinweisleiste, .modulbereich { grid-column: 2; }
+  .kopf { grid-row: 1; }
+  .hinweisleiste { grid-row: 2; }
+  .modulbereich { grid-row: 3; }
+  /* Kopf so breit wie der Inhalt, damit "Abmelden" nicht am
+     äußersten Rand steht. */
+  .kopf { padding: 24px 32px 8px; max-width: 720px; }
+  .hinweisleiste { margin: 0 32px 12px; }
+  .modulbereich { padding: 8px 32px 32px; }
 }

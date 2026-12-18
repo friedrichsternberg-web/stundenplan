@@ -13,16 +13,24 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="inhalt">
+  <div id="app">
     <!-- Wird beim Start sofort von app.js ersetzt. Bleibt dieser Text
          stehen, ist beim Laden etwas schiefgegangen. -->
-    <p class="leise">Lädt …</p>
-  </main>
+    <p class="leise ladehinweis">Lädt …</p>
+  </div>
 
   <!-- supabase-js stellt die Verbindung zur Datenbank und den Login her.
        Die Versionsnummer ist fest, damit ein Update der Bibliothek die
        App nicht unbemerkt verändert. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+
+  <!-- Die Reihenfolge ist wichtig: erst die Hilfsfunktionen, dann die
+       Module, zuletzt app.js, das alles zusammensetzt. -->
+  <script src="hilfen.js"></script>
+  <script src="module/cockpit.js"></script>
+  <script src="module/literatur.js"></script>
+  <script src="module/schreiben.js"></script>
+  <script src="module/nachweise.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

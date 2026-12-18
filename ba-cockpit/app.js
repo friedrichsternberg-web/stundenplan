@@ -1,13 +1,19 @@
 /* =========================================================================
-   BA-Cockpit – App
+   BA-Cockpit – Start, Login und Navigation
 
-   Schritt 1: Login per Magic Link. Wer nicht angemeldet ist, sieht nur
-   ein E-Mail-Feld. Nach dem Klick auf den Link in der Mail ist man
-   angemeldet, und beim allerersten Mal legt die Datenbank die
-   Startdaten an (Termine, Checklisten, Bausteine, Fragen).
+   Ablauf:
+   1. Nicht angemeldet: Es erscheint nur ein E-Mail-Feld für den Magic Link.
+   2. Angemeldet: Beim allerersten Mal legt die Datenbank die Startdaten
+      an. Dann erscheint das Gerüst mit Kopfzeile, Modulbereich und
+      Navigation.
+   3. Welches Modul zu sehen ist, steht in der Adresse hinter dem #,
+      zum Beispiel #/literatur. So funktionieren Zurück-Taste und
+      Neuladen wie gewohnt.
 
-   Diese App enthält bewusst keine KI-Funktionen. Alles, was sie später
-   prüft, folgt festen Regeln.
+   Diese App enthält bewusst keine KI-Funktionen. Alles, was sie prüft,
+   folgt festen Regeln.
+
+   Diese Datei wird als letzte geladen, nach hilfen.js und den Modulen.
    ========================================================================= */
 
 "use strict";
@@ -33,7 +39,11 @@ const datenbank = supabase.createClient(SUPABASE_ADRESSE, SUPABASE_OEFFENTLICHER
   },
 });
 
-const inhaltsbereich = document.getElementById("inhalt");
+/* Die Module in der Reihenfolge, in der sie in der Navigation stehen.
+   Das erste ist die Startseite. */
+const MODULE = [MODUL_COCKPIT, MODUL_LITERATUR, MODUL_SCHREIBEN, MODUL_NACHWEISE];
+
+const seitenkoerper = document.getElementById("app");
 
 /* Merkt sich, für welchen Nutzer die Ansicht zuletzt gezeichnet wurde.
    Supabase meldet sich regelmäßig, etwa wenn die Anmeldung im
@@ -41,41 +51,9 @@ const inhaltsbereich = document.getElementById("inhalt");
    aufgebaut werden. */
 let zuletztAngezeigterNutzer = undefined;
 
-
-/* -------------------------------------------------------------------------
-   Hilfsfunktion zum Bauen von Seitenelementen
-
-   Texte werden immer als reiner Text eingesetzt, nie als HTML. So kann
-   ein Eintrag mit spitzen Klammern die Seite nicht verändern.
-   ------------------------------------------------------------------------- */
-
-function element(tagName, eigenschaften = {}, ...kinder) {
-  const neuesElement = document.createElement(tagName);
-  for (const [name, wert] of Object.entries(eigenschaften)) {
-    if (name.startsWith("bei")) {
-      // "beiKlick" wird zu addEventListener("click", …), siehe Zuordnung unten.
-      neuesElement.addEventListener(EREIGNIS_NAMEN[name], wert);
-    } else if (name === "klasse") {
-      neuesElement.className = wert;
-    } else {
-      neuesElement.setAttribute(name, wert);
-    }
-  }
-  for (const kind of kinder) {
-    if (kind === null || kind === undefined) continue;
-    neuesElement.append(typeof kind === "string" ? document.createTextNode(kind) : kind);
-  }
-  return neuesElement;
-}
-
-const EREIGNIS_NAMEN = {
-  beiKlick: "click",
-  beiAbsenden: "submit",
-};
-
-function ansichtErsetzen(...neueElemente) {
-  inhaltsbereich.replaceChildren(...neueElemente);
-}
+/* Die Teile des Gerüsts, die beim Modulwechsel angepasst werden.
+   Solange niemand angemeldet ist, sind sie leer. */
+let geruest = null;
 
 
 /* -------------------------------------------------------------------------
@@ -108,6 +86,9 @@ let fehlerBeimStart = fehlerAusLinkLesen();
    ------------------------------------------------------------------------- */
 
 function loginAnzeigen(hinweis) {
+  geruest = null;
+  document.title = "BA-Cockpit";
+
   const eingabeEmail = element("input", {
     type: "email",
     name: "email",
@@ -158,12 +139,14 @@ function loginAnzeigen(hinweis) {
     meldungsZeile.textContent = "Link verschickt. Postfach öffnen.";
   }
 
-  ansichtErsetzen(
-    element("h1", {}, "BA-Cockpit"),
-    element("form", { klasse: "karte formular", beiAbsenden: linkAnfordern },
-      eingabeEmail,
-      knopfSenden,
-      meldungsZeile,
+  seitenkoerper.replaceChildren(
+    element("main", { klasse: "login" },
+      element("h1", {}, "BA-Cockpit"),
+      element("form", { klasse: "karte formular", beiAbsenden: linkAnfordern },
+        eingabeEmail,
+        knopfSenden,
+        meldungsZeile,
+      ),
     ),
   );
   eingabeEmail.focus();
@@ -173,51 +156,93 @@ function loginAnzeigen(hinweis) {
 /* -------------------------------------------------------------------------
    Ansicht: Angemeldet
 
-   In Schritt 1 nur ein Lebenszeichen: Wer ist angemeldet, und antwortet
-   die Datenbank? Ab Schritt 2 steht hier die Navigation.
+   Das Gerüst wird einmal gebaut. Beim Wechsel zwischen den Modulen
+   tauschen nur Überschrift, Inhalt und markierter Reiter.
    ------------------------------------------------------------------------- */
 
-async function angemeldetAnzeigen(sitzung) {
-  const statusZeile = element("p", { klasse: "meldung leise", role: "status" }, "Verbinde …");
+async function abmelden() {
+  await datenbank.auth.signOut({ scope: "local" });
+}
 
-  async function abmelden() {
-    await datenbank.auth.signOut({ scope: "local" });
-  }
+function geruestAnzeigen(sitzung) {
+  const ueberschrift = element("h1");
+  const hinweisLeiste = element("p", { klasse: "hinweisleiste", role: "alert", hidden: "" });
+  const modulbereich = element("main", { klasse: "modulbereich" });
 
-  ansichtErsetzen(
-    element("h1", {}, "BA-Cockpit"),
-    element("section", { klasse: "karte" },
-      element("div", { klasse: "zeile" },
-        element("span", {}, sitzung.user.email),
-        element("button", { type: "button", klasse: "zweitrangig", beiKlick: abmelden }, "Abmelden"),
-      ),
-      statusZeile,
+  // Ein Reiter je Modul. Es sind echte Links, damit Langdrücken,
+  // Zurück-Taste und Tastaturbedienung wie gewohnt funktionieren.
+  const reiter = MODULE.map(modul =>
+    element("a", { href: "#/" + modul.schluessel, "data-modul": modul.schluessel },
+      symbol(modul.schluessel),
+      element("span", {}, modul.titel),
     ),
   );
 
-  // Beim ersten Login die Startdaten anlegen. Die Funktion in der
-  // Datenbank erkennt selbst, ob das schon geschehen ist.
-  const { error: fehlerStartdaten } = await datenbank.rpc("ba_startdaten_anlegen");
-  if (fehlerStartdaten) {
-    statusZeile.className = "meldung fehler";
-    statusZeile.textContent = "Datenbank antwortet nicht: " + fehlerStartdaten.message;
-    return;
-  }
+  seitenkoerper.replaceChildren(
+    element("div", { klasse: "app" },
+      element("header", { klasse: "kopf" },
+        ueberschrift,
+        element("button", { type: "button", klasse: "zweitrangig", beiKlick: abmelden }, "Abmelden"),
+      ),
+      element("nav", { klasse: "navigation", "aria-label": "Module" },
+        element("span", { klasse: "marke" }, "BA-Cockpit"),
+        ...reiter,
+      ),
+      hinweisLeiste,
+      modulbereich,
+    ),
+  );
 
-  // Probeweise lesen, um zu zeigen, dass Lesen mit Row Level Security klappt.
-  const { count: anzahlTermine, error: fehlerLesen } = await datenbank
-    .from("ba_termine")
-    .select("id", { count: "exact", head: true });
-
-  if (fehlerLesen) {
-    statusZeile.className = "meldung fehler";
-    statusZeile.textContent = "Lesen fehlgeschlagen: " + fehlerLesen.message;
-    return;
-  }
-
-  statusZeile.className = "meldung gut";
-  statusZeile.textContent = `Verbunden · ${anzahlTermine} Termine`;
+  geruest = { sitzung, ueberschrift, hinweisLeiste, modulbereich, reiter };
+  modulAusAdresseAnzeigen();
+  startdatenSicherstellen();
 }
+
+/* Beim ersten Login legt die Datenbank Termine, Checklisten, Bausteine
+   und Fragen an. Die Funktion erkennt selbst, ob das schon geschehen
+   ist. Ist es gerade erst passiert, wird das offene Modul neu gezeichnet,
+   damit die frischen Daten erscheinen. */
+async function startdatenSicherstellen() {
+  const { data: neuAngelegt, error: fehler } = await datenbank.rpc("ba_startdaten_anlegen");
+  if (!geruest) return;
+
+  if (fehler) {
+    geruest.hinweisLeiste.textContent = "Keine Verbindung zur Datenbank.";
+    geruest.hinweisLeiste.hidden = false;
+    return;
+  }
+  if (neuAngelegt) modulAusAdresseAnzeigen();
+}
+
+/* Liest aus der Adresse, welches Modul gemeint ist, und zeigt es an.
+   Ohne oder mit unbekannter Angabe erscheint die Startseite. */
+function modulAusAdresseAnzeigen() {
+  if (!geruest) return;
+
+  const gesuchterSchluessel = window.location.hash.replace(/^#\/?/, "");
+  let modul = MODULE.find(eintrag => eintrag.schluessel === gesuchterSchluessel);
+  if (!modul) {
+    modul = MODULE[0];
+    // replaceState statt einer neuen Adresse, damit die Zurück-Taste
+    // nicht auf einer leeren oder falschen Adresse landet.
+    history.replaceState(null, "", "#/" + modul.schluessel);
+  }
+
+  geruest.ueberschrift.textContent = modul.titel;
+  document.title = modul.titel + " · BA-Cockpit";
+  for (const eintrag of geruest.reiter) {
+    if (eintrag.dataset.modul === modul.schluessel) {
+      eintrag.setAttribute("aria-current", "page");
+    } else {
+      eintrag.removeAttribute("aria-current");
+    }
+  }
+
+  window.scrollTo(0, 0);
+  modul.anzeigen(geruest.modulbereich, { datenbank, sitzung: geruest.sitzung });
+}
+
+window.addEventListener("hashchange", modulAusAdresseAnzeigen);
 
 
 /* -------------------------------------------------------------------------
@@ -232,11 +257,16 @@ async function angemeldetAnzeigen(sitzung) {
 datenbank.auth.onAuthStateChange((ereignis, sitzung) => {
   setTimeout(() => {
     const nutzerKennung = sitzung ? sitzung.user.id : null;
-    if (nutzerKennung === zuletztAngezeigterNutzer) return;
+    if (nutzerKennung === zuletztAngezeigterNutzer) {
+      // Gleicher Nutzer, nur die Anmeldung wurde verlängert: Die neue
+      // Sitzung merken, aber nichts neu zeichnen.
+      if (geruest && sitzung) geruest.sitzung = sitzung;
+      return;
+    }
     zuletztAngezeigterNutzer = nutzerKennung;
 
     if (sitzung) {
-      angemeldetAnzeigen(sitzung);
+      geruestAnzeigen(sitzung);
     } else {
       loginAnzeigen(fehlerBeimStart);
       fehlerBeimStart = null;
