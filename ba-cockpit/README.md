@@ -1,0 +1,60 @@
+# BA-Cockpit
+
+Organisation der Bachelorarbeit (BWL Tourismus, HWR Berlin). Die App
+organisiert nur. Sie erzeugt keine Texte und hat keine KI eingebaut. Alle
+Prüfungen folgen festen Regeln.
+
+**Adresse:** https://friedrichsternberg-web.github.io/stundenplan/ba-cockpit/
+
+Auf dem iPhone in Safari öffnen, dann *Teilen → Zum Home-Bildschirm*.
+Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
+
+## Module
+
+| Modul | Inhalt |
+|---|---|
+| Cockpit | Countdown zur Abgabe, Phase, nächste Schritte, Termine, Seiten, Abgabe-Checkliste, Claude-Verbindung |
+| Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) |
+| Schreiben | Gliederung mit Seitenregeln, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
+| Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
+
+## Claude verbinden
+
+Mit dem Connector kann Claude im Gespräch direkt eintragen, zum Beispiel
+Fragen, Quellen, Zitate, Termine, Gliederungspunkte und KI-Einträge.
+
+1. claude.ai öffnen, dann *Einstellungen → Connectors → Eigenen Connector hinzufügen*.
+2. Name: `BA-Cockpit`. Adresse (steht auch im Cockpit zum Kopieren):
+   `https://copydwpdqpnwjvknsakz.supabase.co/functions/v1/ba-mcp`
+3. *Verbinden* tippen. Es öffnet sich `verbinden.html`. Dort anmelden, falls
+   nötig, und *Verbinden* tippen.
+
+Trennen geht im Cockpit (Karte „Claude“ → *Trennen*).
+
+Regeln, die Claude vom Connector mitbekommt:
+
+- Er schreibt keine Texte für die Arbeit.
+- Er speichert keine Firmenzahlen von Karls. Geldbeträge und Zahlen zu
+  Umsatz, Kosten oder Gehältern lehnt der Server ab.
+- Anlegen darf er direkt, Ändern und Löschen erst nach deiner Bestätigung.
+
+Quelltext: `supabase/functions/ba-mcp/index.ts`.
+
+## Datenbank
+
+Supabase, Tabellen mit Vorsilbe `ba_`. Jede Tabelle hat `user_id` und Row
+Level Security: Jeder sieht nur seine eigenen Zeilen. Im Browser steht
+nur der Publishable Key.
+
+Die Migrationen liegen in `datenbank/`:
+
+1. `001_schema.sql`: Tabellen
+2. `002_startdaten.sql`: Startdaten
+3. `003_fragen_leer.sql`: Fragen starten leer
+4. `004_claude_verbindung.sql`: Codes und Schlüssel des Connectors, nur als Prüfsummen
+
+## Tests
+
+Die Regeldateien (`regeln/*.js`) werden mit festen Beispielen getestet,
+siehe `tests/alle.sh`. `tests/test_ba_mcp.py` prüft den Connector von
+außen.

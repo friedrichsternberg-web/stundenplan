@@ -334,6 +334,10 @@ button.zweitrangig {
 
 button.gefahr { color: var(--fehler); }
 
+/* Ausgeblendete Elemente bleiben ausgeblendet, auch wenn eine Klasse
+   ihnen eine eigene Anzeige gibt (etwa display: flex). */
+[hidden] { display: none !important; }
+
 /* Listen ohne Punkte und Nummern; die Gestaltung übernehmen die Karten. */
 ul, ol { list-style: none; margin: 0; padding: 0; }
 
@@ -654,3 +658,141 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
 .eintragsformular .checkzeile { padding: 4px 0; }
 
 .formularfeld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+
+/* -------------------------------------------------------------------------
+   Gemeinsam: Hinweise, Ampeln, Schalter
+   ------------------------------------------------------------------------- */
+
+.hinweisleiste.gut { background: var(--gut); color: #ffffff; }
+
+.stark { font-weight: 600; }
+
+.etikett.fehler { color: var(--fehler); }
+.etiketten.links { justify-content: flex-start; max-width: none; margin: 10px 0 0; }
+
+.ampelpunkt {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--linie);
+}
+.ampelpunkt.gut { background: var(--gut); }
+.ampelpunkt.warnung { background: var(--warnung); }
+.ampelpunkt.fehler { background: var(--fehler); }
+
+.hinweisliste { margin-top: 8px; }
+.hinweisliste li {
+  padding: 6px 0 6px 18px;
+  position: relative;
+  color: var(--warnung);
+  font-size: 15px;
+}
+.hinweisliste li::before { content: "•"; position: absolute; left: 4px; }
+
+.grosse-zahl.warnung { color: var(--warnung); }
+.grosse-zahl .einheit { font-size: 17px; font-weight: 400; color: var(--schrift-leise); }
+
+.einleitung { margin: 0 4px 12px; }
+
+/* Mehrfachauswahl, etwa die Theoriebausteine einer Quelle. */
+fieldset.mehrfach { border: none; margin: 0; padding: 0; min-width: 0; }
+fieldset.mehrfach legend { padding: 0; margin-bottom: 6px; }
+
+.schalterreihe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.schalter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--linie);
+  border-radius: 999px;
+  font-size: 15px;
+  cursor: pointer;
+  user-select: none;
+}
+.schalter input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.schalter:has(input:checked), .schalter.an {
+  background: var(--akzent);
+  border-color: var(--akzent);
+  color: var(--akzent-schrift);
+}
+.schalter:has(input:focus-visible) { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
+.schalter .entfernen {
+  min-height: 0;
+  min-width: 24px;
+  padding: 0;
+  margin-right: -8px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.wort-formular { flex: 1 1 140px; }
+.wort-eingabe { min-height: 36px; padding: 6px 12px; border-radius: 999px; }
+
+
+/* -------------------------------------------------------------------------
+   Literaturverzeichnis
+
+   Hängender Einzug wie im fertigen Verzeichnis.
+   ------------------------------------------------------------------------- */
+
+.verzeichnis li {
+  padding: 8px 0 8px 24px;
+  text-indent: -24px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.verzeichnis li + li { border-top: 1px solid var(--linie); }
+
+
+/* -------------------------------------------------------------------------
+   Stilcheck
+   ------------------------------------------------------------------------- */
+
+.stiltext { min-height: 160px; }
+
+.stilergebnis { line-height: 1.6; }
+.stilergebnis p { margin: 12px 0 0; }
+.stilergebnis p.ein-satz { border-left: 3px solid var(--warnung); padding-left: 8px; }
+.stilergebnis .zu-lang { text-decoration: underline wavy var(--fehler); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+.stilergebnis mark { border-radius: 3px; padding: 0 2px; color: inherit; }
+mark.stil-person, .etikett.stil-person { --farbe: #e5484d; }
+mark.stil-doppelpunkt, .etikett.stil-doppelpunkt { --farbe: #8e4ec6; }
+mark.stil-strich, .etikett.stil-strich { --farbe: #8e4ec6; }
+mark.stil-fuellwort, .etikett.stil-fuellwort { --farbe: #f5a623; }
+mark.stil-ff, .etikett.stil-ff { --farbe: #e5484d; }
+mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
+.stilergebnis mark { background: color-mix(in srgb, var(--farbe) 28%, transparent); }
+.etikett[class*="stil-"] { color: var(--farbe); }
+.etikett.stil-lang { color: var(--fehler); }
+.etikett.stil-einSatz { color: var(--warnung); }
+
+
+/* -------------------------------------------------------------------------
+   Karte "Claude" im Cockpit
+   ------------------------------------------------------------------------- */
+
+.claudezeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.claudezeile .adresse {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--schrift-leise);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.claudezeile button { flex: none; }

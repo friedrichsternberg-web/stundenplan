@@ -62,6 +62,14 @@ echo "== BA-Cockpit: Fragen und KI-Verzeichnis =="
 osascript -l JavaScript tests/test_ba_nachweise_regeln.js
 
 echo
+echo "== BA-Cockpit: Kurzbelege, Verzeichnis, Zotero =="
+osascript -l JavaScript tests/test_ba_literatur_regeln.js
+
+echo
+echo "== BA-Cockpit: Gliederung und Stilcheck =="
+osascript -l JavaScript tests/test_ba_schreiben_regeln.js
+
+echo
 echo "== Kalender-Feed fuer die Apple Kalender App =="
 python3 tests/test_kalenderfeed.py
 
@@ -92,6 +100,10 @@ python3 tests/test_post.py
 echo
 echo "== Claude-Connector: ohne Anmeldung kein Zugriff =="
 python3 tests/test_planer_mcp.py
+
+echo
+echo "== BA-Cockpit-Connector: ohne Anmeldung kein Zugriff =="
+python3 tests/test_ba_mcp.py
 
 echo
 echo "ALLE SAMMLUNGEN BESTANDEN"
