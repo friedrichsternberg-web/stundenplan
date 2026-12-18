@@ -83,13 +83,13 @@ h1 {
    Mindestgröße, die Apple für Fingerbedienung empfiehlt. Die Schrift
    ist 17 Pixel groß, weil Safari bei weniger als 16 Pixeln beim
    Antippen ungefragt hineinzoomt. */
-input, button {
+input, button, select, textarea {
   font: inherit;
   min-height: 44px;
   border-radius: var(--rundung);
 }
 
-input {
+input, select, textarea {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--linie);
@@ -525,3 +525,132 @@ input[type="date"] { min-height: 44px; -webkit-appearance: none; appearance: non
 .checkzeile input { margin-top: 1px; }
 .checkzeile.erledigt > span { color: var(--schrift-leise); }
 .checkzeile a { color: var(--akzent); text-decoration: none; }
+
+
+/* -------------------------------------------------------------------------
+   Gemeinsam: Auswahlfelder und mehrzeilige Felder
+   ------------------------------------------------------------------------- */
+
+/* Mehrzeilige Felder lassen sich nur in der Höhe ziehen, nicht in der
+   Breite, damit sie nicht über die Karte hinausragen. */
+textarea { resize: vertical; line-height: 1.4; }
+
+/* Safari zeichnet Auswahlfelder sonst grau und abgerundet. Der Pfeil
+   rechts ist eine kleine eingebettete Grafik. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+
+/* -------------------------------------------------------------------------
+   Reiterleiste innerhalb eines Moduls
+
+   Ein durchgehender Streifen, der gewählte Reiter ist hervorgehoben.
+   Längere Wörter wie "Gespräche" bekommen etwas mehr Platz, damit auch
+   auf kleinen iPhones nichts abgeschnitten wird.
+   ------------------------------------------------------------------------- */
+
+.reiterleiste {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 16px;
+  border-radius: var(--rundung);
+  background: var(--linie);
+}
+
+.reiterleiste a {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 4px;
+  border-radius: calc(var(--rundung) - 2px);
+  color: var(--schrift);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.reiterleiste a[aria-current="page"] {
+  background: var(--flaeche);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+}
+
+
+/* -------------------------------------------------------------------------
+   Baustein Eintragsliste
+   ------------------------------------------------------------------------- */
+
+.kopfzusatz { display: flex; align-items: center; gap: 12px; }
+
+button.klein-knopf { min-height: 36px; font-size: 15px; }
+
+.eintragsliste li + li { border-top: 1px solid var(--linie); }
+
+.eintragszeile {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  background: transparent;
+  color: var(--schrift);
+  text-align: left;
+  border-radius: 0;
+}
+
+/* overflow-wrap bricht lange Dateinamen um, statt die Karte zu sprengen. */
+.eintragstext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.etiketten {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 50%;
+}
+
+.etikett {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  color: var(--schrift-leise);
+}
+.etikett.gut { color: var(--gut); }
+.etikett.warnung { color: var(--warnung); }
+.etikett.akzent { color: var(--akzent); }
+.etikett.fehlt { opacity: .5; }
+
+/* Zeile mit Haken links, etwa "abgelegt" im Anhang. */
+.hakenzeile { display: flex; align-items: center; gap: 12px; }
+.hakenzeile.erledigt .eintragstext > span:first-child { color: var(--schrift-leise); }
+
+.eintragsformular {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0 12px;
+}
+.eintragsformular .meldung { margin: 0; }
+.eintragsformular .checkzeile { padding: 4px 0; }
+
+.formularfeld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

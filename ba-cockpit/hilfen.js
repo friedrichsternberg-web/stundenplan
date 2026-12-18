@@ -39,6 +39,15 @@ function element(tagName, eigenschaften = {}, ...kinder) {
 }
 
 
+/* Überschrift einer Karte, rechts daneben optional ein Zusatz. */
+function kartenkopf(titel, zusatz) {
+  return element("div", { klasse: "kartenkopf" },
+    element("h2", {}, titel),
+    zusatz || null,
+  );
+}
+
+
 /* -------------------------------------------------------------------------
    Symbole
 

@@ -125,14 +125,6 @@ function cockpitZeichnen(bereich, kontext, zustand) {
   }
 }
 
-/* Überschrift einer Karte, rechts daneben optional ein Zusatz. */
-function kartenkopf(titel, zusatz) {
-  return element("div", { klasse: "kartenkopf" },
-    element("h2", {}, titel),
-    zusatz || null,
-  );
-}
-
 
 /* -------------------------------------------------------------------------
    Karte 1: Abgabe und Phase
@@ -431,7 +423,7 @@ function checklisteKarte(werkzeug) {
     let zusatz = null;
     if (punkt.automatik === "anhang_vollstaendig") {
       haken.disabled = true;
-      zusatz = element("a", { klasse: "klein", href: "#/nachweise" },
+      zusatz = element("a", { klasse: "klein", href: "#/nachweise/anhang" },
         anhang.gesamt === 0 ? "Register leer" : `${anhang.abgelegt}/${anhang.gesamt} abgelegt`);
     } else {
       haken.addEventListener("change", async () => {

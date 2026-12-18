@@ -217,11 +217,16 @@ async function startdatenSicherstellen() {
 }
 
 /* Liest aus der Adresse, welches Modul gemeint ist, und zeigt es an.
-   Ohne oder mit unbekannter Angabe erscheint die Startseite. */
+   Ohne oder mit unbekannter Angabe erscheint die Startseite.
+   Der erste Teil der Adresse nennt das Modul, ein zweiter Teil eine
+   Unterseite: #/nachweise/ki öffnet im Modul Nachweise den Reiter KI.
+   Welche Unterseiten es gibt, entscheidet das Modul selbst. */
 function modulAusAdresseAnzeigen() {
   if (!geruest) return;
 
-  const gesuchterSchluessel = window.location.hash.replace(/^#\/?/, "");
+  const [gesuchterSchluessel, unterseite = ""] = window.location.hash
+    .replace(/^#\/?/, "")
+    .split("/");
   let modul = MODULE.find(eintrag => eintrag.schluessel === gesuchterSchluessel);
   if (!modul) {
     modul = MODULE[0];
@@ -252,6 +257,7 @@ function modulAusAdresseAnzeigen() {
   modul.anzeigen(geruest.modulbereich, {
     datenbank,
     sitzung: geruest.sitzung,
+    unterseite: modul.schluessel === gesuchterSchluessel ? unterseite : "",
     istNochAktuell: () => geruest !== null && eigeneNummer === aufrufNummer,
     hinweisZeigen,
   });
