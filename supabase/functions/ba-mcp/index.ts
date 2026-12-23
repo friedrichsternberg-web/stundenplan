@@ -573,13 +573,26 @@ const BEREICHE: Record<string, Bereich> = {
     zeile: z => String(z.wort),
     sortieren: "&order=wort",
   },
+  notiz: {
+    tabelle: "ba_notizen", name: "Notiz", werkzeug: "notiz_anlegen",
+    beschreibung: "Notizfeld auf dem Notizbrett, für Gedanken und Brainstorming. Ein Gedanke je Feld, in Friedrichs Worten. Die App legt es unter die vorhandenen Felder.",
+    felder: {
+      text: { art: "lang", text: "Text der Notiz, Zeilenumbrüche sind erlaubt", pflicht: true },
+      farbe: { art: "wahl", werte: ["weiss", "gelb", "gruen", "blau", "rosa"], text: "Farbe des Felds, Standard weiss" },
+    },
+    zeile: z => {
+      const text = String(z.text).replace(/\s*\n\s*/g, " / ");
+      return teile(text.length > 200 ? text.slice(0, 200) + " …" : text, z.farbe === "weiss" ? "" : z.farbe);
+    },
+    sortieren: "&order=y,x,erstellt_am",
+  },
 };
 
 /* Mehrzahl, wie Claude sie bei lesen angibt. */
 const MEHRZAHL: Record<string, string> = {
   fragen: "frage", ki: "ki", gespraeche: "gespraech", anhang: "anhang", termine: "termin",
   etappen: "etappe", schritte: "schritt", quellen: "quelle", zitate: "zitat", gliederung: "gliederung",
-  bausteine: "baustein", checklisten: "checkpunkt", fuellwoerter: "fuellwort",
+  bausteine: "baustein", checklisten: "checkpunkt", fuellwoerter: "fuellwort", notizen: "notiz",
 };
 function bereichFinden(name: unknown): [string, Bereich] {
   const schluessel = MEHRZAHL[String(name)] || String(name);
@@ -628,7 +641,7 @@ function werteBauen(bereich: Bereich, eingabe: Record<string, unknown>, neu: boo
   for (const [name, wert] of Object.entries(eingabe)) {
     const feld = bereich.felder[name];
     if (!feld) throw new Error(`Unbekanntes Feld „${name}“. Möglich: ${Object.keys(bereich.felder).join(", ")}`);
-    const leer = wert === null || wert === undefined || wert === "";
+    const leer = wert === null || wert === undefined || (typeof wert === "string" && !wert.trim());
     if (leer && feld.pflicht) throw new Error(`${name} darf nicht leer sein.`);
     let gesetzt: unknown = null;
     if (!leer) {
@@ -883,11 +896,11 @@ async function eintragAnlegen(schluessel: string, nutzer: string, eingabe: Recor
 const WERKZEUGE: Werkzeug[] = [
   {
     name: "ba_ueberblick", title: "Überblick über die Bachelorarbeit",
-    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, laufende und überfällige Etappen, überfällige und nächste Schritte, was gerade hakt, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
+    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, Stand der Word-Datei, laufende und überfällige Etappen, überfällige und nächste Schritte, was gerade hakt, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
     inputSchema: OBJ({}), annotations: LESEN,
     ausfuehren: async (nutzer) => {
       const heute = heuteBerlin();
-      const [termine, gliederung, fragen, schritte, etappen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang] = await Promise.all([
+      const [termine, gliederung, fragen, schritte, etappen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang, [wordStand]] = await Promise.all([
         zeilenLesen("ba_termine", nutzer, "&order=reihenfolge"),
         zeilenLesen("ba_gliederung", nutzer),
         zeilenLesen("ba_fragen", nutzer, "&status=neq.geklaert&order=erstellt_am"),
@@ -899,6 +912,7 @@ const WERKZEUGE: Werkzeug[] = [
         zeilenLesen("ba_gespraeche", nutzer, "&order=erstellt_am"),
         zeilenLesen("ba_ki_protokoll", nutzer),
         zeilenLesen("ba_anhang", nutzer),
+        zeilenLesen("ba_word_stand", nutzer),
       ]);
       const hakt = haktGerade({ etappen, fragen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang }, heute);
       const aktive = etappenSortieren(etappen).filter(etappe => ["laeuft", "ueberfaellig"].includes(etappeZustand(etappe, heute)));
@@ -919,6 +933,8 @@ const WERKZEUGE: Werkzeug[] = [
         `Heute: ${tagText(heute)} (Europe/Berlin).`,
         abgabe?.beginn ? `Abgabe: ${tagText(String(abgabe.beginn))}, noch ${tageZwischen(heute, String(abgabe.beginn))} Tage.` : "Abgabe: noch kein Datum.",
         `Seiten: ${summe("ist_seiten")} geschrieben, ${summe("soll_seiten")} geplant (Ziel ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}).`,
+        // Titel und Ist-Seiten der Gliederung kommen dann aus der Word-Datei.
+        ...(wordStand ? [`Word: ${teile(wordStand.dateiname, "gespeichert am " + datum(String(wordStand.gespeichert_am).slice(0, 10)), wordStand.seiten ? wordStand.seiten + " Seiten" : "")}. Titel, Reihenfolge und Ist-Seiten der Gliederung kommen aus dieser Datei.`] : []),
         "", "Laufende Etappen:", ...(aktive.length ? aktive.map(etappe => BEREICHE.etappe.zeile(etappe, daten)) : ["keine"]),
         ...(ueberfaellig.length ? ["", "Überfällige Schritte:", ...ueberfaellig.slice(0, 10).map(s => teile(s.text, datum(s.faellig_am), etappeName(s)))] : []),
         ...(hakt.length ? ["", "Hakt gerade:", ...hakt.map(hinweis => `${hinweis.text}: ${hinweis.details}`)] : []),
@@ -1051,7 +1067,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.3.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.4.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

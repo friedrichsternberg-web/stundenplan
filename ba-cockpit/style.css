@@ -35,12 +35,15 @@
   --kante-hell: rgba(255, 255, 255, .95);
   --kante-matt: rgba(255, 255, 255, .28);
   --glanz: rgba(255, 255, 255, .75);
+  /* Das Licht unter der Maus: nur eine Andeutung. */
+  --mauslicht: rgba(255, 255, 255, .2);
   --innenlicht: inset 0 1px 1px rgba(255, 255, 255, .7), inset 0 -10px 24px -16px rgba(255, 255, 255, .9);
   --schatten: 0 1px 2px rgba(31, 48, 92, .06), 0 10px 30px -8px rgba(31, 48, 92, .16);
   --schatten-hoch: 0 2px 4px rgba(31, 48, 92, .07), 0 20px 44px -10px rgba(31, 48, 92, .26);
 
   /* Volle Fläche für Aufklapplisten des Browsers und als Ersatz für Glas. */
   --flaeche: #ffffff;
+  --papier: #ffffff;
   /* Eingabefelder, Leisten und Zeilen unter der Maus. */
   --mulde: rgba(255, 255, 255, .6);
   --rinne: rgba(38, 60, 112, .1);
@@ -85,11 +88,13 @@
   --kante-hell: rgba(255, 255, 255, .42);
   --kante-matt: rgba(255, 255, 255, .07);
   --glanz: rgba(255, 255, 255, .11);
+  --mauslicht: rgba(255, 255, 255, .03);
   --innenlicht: inset 0 1px 1px rgba(255, 255, 255, .1), inset 0 -10px 24px -16px rgba(255, 255, 255, .14);
   --schatten: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -8px rgba(0, 0, 0, .5);
   --schatten-hoch: 0 2px 4px rgba(0, 0, 0, .35), 0 22px 48px -10px rgba(0, 0, 0, .7);
 
   --flaeche: #1b2030;
+  --papier: #1a1f2d;
   --mulde: rgba(255, 255, 255, .07);
   --rinne: rgba(255, 255, 255, .1);
   --hauch: rgba(255, 255, 255, .08);
@@ -210,7 +215,7 @@ h1 {
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: radial-gradient(420px circle at var(--licht-x, 50%) var(--licht-y, 0px), var(--glanz), transparent 70%);
+  background: radial-gradient(420px circle at var(--licht-x, 50%) var(--licht-y, 0px), var(--mauslicht), transparent 70%);
   opacity: 0;
   transition: opacity .4s;
   pointer-events: none;
@@ -382,7 +387,7 @@ button.zweitrangig {
      --platzzahl die Zahl der Module; daraus ergibt sich, wo die
      Markierung steht. */
   --platz: 0;
-  --platzzahl: 4;
+  --platzzahl: 5;
   position: fixed;
   left: 12px;
   right: 12px;
@@ -397,6 +402,7 @@ button.zweitrangig {
 .navigation:has(a:nth-of-type(2)[aria-current]) { --platz: 1; }
 .navigation:has(a:nth-of-type(3)[aria-current]) { --platz: 2; }
 .navigation:has(a:nth-of-type(4)[aria-current]) { --platz: 3; }
+.navigation:has(a:nth-of-type(5)[aria-current]) { --platz: 4; }
 
 /* Die Markierung gleitet beim Wechsel zum neuen Modul. */
 .navigation::before {
@@ -434,6 +440,7 @@ button.zweitrangig {
 }
 
 .navigation a[aria-current="page"] { color: var(--akzent); }
+@media (max-width: 350px) { .navigation a { font-size: 10px; } }
 
 .navigation svg {
   width: 25px;
@@ -519,7 +526,9 @@ button.zweitrangig {
   .kopf, .hinweisleiste, .modulbereich { grid-column: 2; }
   .kopf { grid-row: 1; }
   .hinweisleiste { grid-row: 2; }
-  .modulbereich { grid-row: 3; }
+  /* min-width: 0, damit breiter Inhalt wie das Notizbrett in sich scrollt,
+     statt die Seite breiter zu machen. */
+  .modulbereich { grid-row: 3; min-width: 0; }
   /* Kopf so breit wie der Inhalt, damit das Menü nicht am
      äußersten Rand steht. */
   .kopf { padding: 24px 32px 8px; max-width: 720px; }
@@ -1261,6 +1270,164 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 
 
 /* -------------------------------------------------------------------------
+   Word: verknüpfte Datei und Leseansicht
+
+   Die Blätter haben die Form von A4 und die Vorgaben der HWR: Times New
+   Roman, 12 Punkt, Zeilenabstand 1,5. Auf dem iPhone ist ein Blatt so breit
+   wie der Bildschirm und so hoch wie sein Text.
+   ------------------------------------------------------------------------- */
+
+.dateiname { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.dateiname + p { margin: 2px 0 12px; }
+.wordstart p { margin: 0 0 12px; }
+.wordhinweis { margin: 0 0 12px; padding: 12px 0 0; border-top: 1px solid var(--linie); }
+.wordhinweis p { margin: 0 0 8px; }
+.wordkapitel .eintragszeile { padding-top: 7px; padding-bottom: 7px; font-size: 15px; }
+.wordkapitel .eintragszeile > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.wordkapitel .eintragszeile > span:last-child:not(:first-child) { flex: none; }
+
+.blaetter { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
+.blatt {
+  position: relative;
+  width: 100%;
+  max-width: 794px;
+  padding: 24px 20px 44px;
+  border-radius: 6px;
+  background: var(--papier);
+  box-shadow: var(--schatten);
+  font-family: "Times New Roman", Times, serif;
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.blattnummer { position: absolute; right: 20px; bottom: 14px; font-size: 13px; color: var(--schrift-leise); }
+.blatt p { margin: 0 0 .5em; }
+.blatt p:empty { min-height: 1em; }
+.blatt .fortsetzung { text-indent: 0; }
+.blatt :is(h2, h3, h4, h5, h6) {
+  margin: 1em 0 .5em;
+  font-size: 1.1em;
+  line-height: 1.35;
+  /* Beim Springen bleibt Platz für die Kopfzeile. */
+  scroll-margin-top: calc(env(safe-area-inset-top) + 84px);
+}
+.blatt h2 { font-size: 1.3em; }
+.blatt h3 { font-size: 1.18em; }
+.blatt > :first-child { margin-top: 0; }
+.blatt .mittig { text-align: center; }
+.blatt .rechts { text-align: right; }
+.vorlage-titel { font-size: 1.3em; font-weight: 700; }
+.vorlage-beschriftung { font-size: .85em; }
+.tabulator { display: inline-block; min-width: 2em; }
+.listenzeile { display: flex; gap: .6em; }
+.listenzeichen { flex: none; min-width: 1.1em; }
+.verzeichniszeile { display: flex; justify-content: space-between; gap: 16px; }
+.verzeichniszeile span:last-child:not(:first-child) { flex: none; }
+.bildplatz { display: inline-block; max-width: 100%; color: var(--schrift-leise); font-size: .85em; }
+.bildplatz img { display: block; width: 100%; height: auto; }
+.tabellenrahmen { overflow-x: auto; margin: 0 0 1em; }
+.blatt table { border-collapse: collapse; width: 100%; font-size: .9em; line-height: 1.35; hyphens: manual; }
+.blatt td { border: 1px solid var(--feldrand); padding: 4px 8px; vertical-align: top; overflow-wrap: normal; }
+.blatt td.verbunden { border-top: none; }
+.blatt td p { margin: 0; }
+.blatt :is(sup, sub) { line-height: 0; font-size: .7em; }
+.fussnoten { margin-top: 1.5em; padding-top: .6em; border-top: 1px solid var(--feldrand); font-size: .83em; line-height: 1.35; }
+.fussnoten p { margin: 0 0 .3em; }
+
+@media (min-width: 900px) {
+  .blatt { min-height: 1123px; padding: 90px 94px 70px; font-size: 16px; }
+  .blattnummer { top: 40px; bottom: auto; right: 94px; }
+}
+@media (min-width: 1100px) {
+  /* Die Kapitelliste bleibt stehen, während die Arbeit scrollt. */
+  .wordseite { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; margin: -12px; padding: 12px; }
+}
+
+
+/* -------------------------------------------------------------------------
+   Notizen: ein Brett am PC, eine Liste am iPhone
+   ------------------------------------------------------------------------- */
+
+.notizen { position: relative; }
+.notizleiste { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.notiz {
+  --notizfarbe: transparent;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--notizfarbe) 40%, var(--feldrand));
+  border-radius: var(--rundung);
+  background: color-mix(in srgb, var(--notizfarbe) 20%, var(--papier));
+  box-shadow: 0 1px 2px rgba(31, 48, 92, .06), 0 6px 16px -8px rgba(31, 48, 92, .22);
+  transition: box-shadow .25s, border-color .25s;
+}
+.notiz:focus-within { box-shadow: var(--schatten-hoch); }
+.notiz:has(textarea:focus) { border-color: var(--akzent); }
+.notiz[data-farbe="gelb"] { --notizfarbe: #f2c230; }
+.notiz[data-farbe="gruen"] { --notizfarbe: #3fb774; }
+.notiz[data-farbe="blau"] { --notizfarbe: #3d82f5; }
+.notiz[data-farbe="rosa"] { --notizfarbe: #ee6f9f; }
+
+.notiz textarea {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 2px 14px 14px;
+  border: none;
+  background: none;
+  box-shadow: none;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.45;
+}
+.notizgriff { display: flex; align-items: center; justify-content: flex-end; height: 32px; padding: 0 4px; }
+.notizgriff button { position: relative; flex: none; width: 32px; min-width: 0; height: 32px; min-height: 0; padding: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--schrift-leise); font-size: 20px; font-weight: 400; line-height: 1; }
+.notizfarbe::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 1px solid var(--schrift-leise); background: color-mix(in srgb, var(--notizfarbe) 75%, var(--papier)); }
+
+.als-liste .notizleiste { margin-bottom: 12px; }
+.als-liste .notiz { margin-bottom: 12px; }
+.als-liste .notizgriff button { width: 44px; height: 36px; }
+.als-liste .notizfarbe::before { inset: 10px 14px; }
+
+/* Das Brett füllt den Platz unter der Überschrift und scrollt in sich. */
+.als-brett .notizleiste { position: absolute; top: 12px; right: 20px; z-index: 2; padding: 4px; border-radius: 999px; background: var(--glas-dicht); }
+.als-brett .notizleiste .zweitrangig { padding-left: 14px; }
+.als-brett .notizen-leer { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; margin: 0; pointer-events: none; }
+.notizbrett { position: relative; isolation: isolate; }
+.als-brett .notizbrett {
+  height: calc(100vh - 116px);
+  min-height: 360px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--linie);
+  border-radius: var(--rundung-karte);
+  background: var(--glas);
+}
+.als-brett .notizflaeche {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+  cursor: text;
+  background: radial-gradient(circle at 1px 1px, var(--feldrand) 1px, transparent 1.5px) 0 0 / 20px 20px;
+}
+.als-brett .notiz { position: absolute; cursor: default; scroll-margin: 20px; }
+.als-brett .notizgriff { cursor: grab; touch-action: none; }
+.zieht, .zieht .notizflaeche, .zieht .notizgriff { cursor: grabbing; user-select: none; }
+/* Der Strich oben zeigt, wo man anfasst. */
+.notizgriff .notizzieher { flex: 1; width: auto; border-radius: var(--rundung); cursor: inherit; }
+.notizzieher::before { content: ""; position: absolute; top: 14px; left: 10px; width: 28px; height: 4px; border-radius: 2px; background: var(--schrift-leise); opacity: .35; }
+.notizgriff .notizzieher:active { transform: none; }
+.notizgriff .notizzieher::after { content: none; }
+.notizrand { position: absolute; top: 32px; right: -5px; bottom: 0; width: 12px; cursor: ew-resize; touch-action: none; }
+
+/* Farbe und Löschen erscheinen erst, wenn man das Feld benutzt. */
+@media (hover: hover) and (pointer: fine) {
+  .als-brett .notiz:not(:hover, :focus-within) :is(.notizfarbe, .notizweg) { opacity: 0; }
+  .notiz:hover { box-shadow: var(--schatten-hoch); }
+  .notizgriff button:not(:active):hover { transform: none; color: var(--schrift); }
+}
+
+
+/* -------------------------------------------------------------------------
    Bewegung
 
    Alles hier ist Zugabe: Ohne diesen Abschnitt funktioniert die App genauso.
@@ -1331,6 +1498,7 @@ input[type="checkbox"]:not(:disabled):active { transform: scale(.85); }
 .hinweisleiste { animation: herabgleiten .4s var(--feder); }
 .eintragsformular, .terminformular { animation: auftauchen .35s var(--ruhig); }
 .login .karte { animation: auftauchen .6s var(--ruhig); }
+.notiz.neu { animation: aufgehen .3s var(--feder); transform-origin: top left; }
 
 /* Beim Öffnen einer Seite kommen die Karten nacheinander, die Balken
    füllen sich. "backwards" hält sie bis zu ihrem Einsatz unsichtbar. */

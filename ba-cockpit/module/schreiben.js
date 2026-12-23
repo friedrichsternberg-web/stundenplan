@@ -1,8 +1,9 @@
 /* =========================================================================
    Modul 5: Schreib-Fortschritt
 
-   Vier Reiter, jeder mit eigener Adresse:
+   Fünf Reiter, jeder mit eigener Adresse:
      #/schreiben/gliederung  Gliederung mit Soll- und Ist-Seiten, Regeln
+     #/schreiben/word        Leseansicht der Word-Datei (module/word.js)
      #/schreiben/stil        Stilcheck: markiert, schreibt nichts um
      #/schreiben/formalia    Formalia-Checkliste
      #/schreiben/selbstcheck Selbstcheck nach den vier Bewertungsfeldern
@@ -17,6 +18,7 @@
 
 const SCHREIBEN_REITER = [
   ["gliederung", "Gliederung"],
+  ["word", "Word"],
   ["stil", "Stil"],
   ["formalia", "Formalia"],
   ["selbstcheck", "Selbstcheck"],
@@ -38,6 +40,7 @@ const MODUL_SCHREIBEN = {
 
     if (kontext.unterseite === "kapitel") { kapitelZeigen(inhalt, kontext); return; }
     if (gewaehlt === "gliederung") gliederungZeigen(inhalt, kontext);
+    if (gewaehlt === "word") wordZeigen(inhalt, kontext);
     if (gewaehlt === "stil") stilZeigen(inhalt, kontext);
     if (gewaehlt === "formalia") formaliaZeigen(inhalt, kontext);
     if (gewaehlt === "selbstcheck") selbstcheckZeigen(inhalt, kontext);
@@ -63,10 +66,11 @@ async function gliederungZeigen(inhalt, kontext) {
 
   // Das Abgabedatum entscheidet, ob zu wenige Seiten schon rot sind.
   // Fehlt es oder lässt es sich nicht laden, bleibt die Anzeige neutral.
-  const [{ data: abgabe }, { data: quellen }, { data: zitate }] = await Promise.all([
+  const [{ data: abgabe }, { data: quellen }, { data: zitate }, { data: wordStand }] = await Promise.all([
     kontext.datenbank.from("ba_termine").select("beginn").eq("schluessel", "abgabe").maybeSingle(),
     kontext.datenbank.from("ba_quellen").select("id, kapitel_id"),
     kontext.datenbank.from("ba_zitate").select("quelle_id, kapitel_id"),
+    wordStandLaden(kontext.datenbank),
   ]);
   if (!kontext.istNochAktuell()) return;
   const tageBisAbgabe = abgabe && abgabe.beginn ? tageZwischen(heuteAlsText(), abgabe.beginn) : null;
@@ -80,6 +84,7 @@ async function gliederungZeigen(inhalt, kontext) {
       kartenkopf("Seiten", element("span", { klasse: SEITEN_STAND_KLASSE[seitenStand(ist, tageBisAbgabe)] },
         `${seitenzahl(ist)} / ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}`)),
       element("p", { klasse: "leise klein" }, `Soll ${seitenzahl(soll)} · inkl. Abbildungen und Tabellen`),
+      wordStand ? element("a", { klasse: "textlink klein", href: "#/schreiben/word" }, "Word · " + wordStandText(wordStand.gespeichert_am)) : null,
       hinweise.length
         ? element("ul", { klasse: "hinweisliste" }, ...hinweise.map(hinweis => element("li", {}, hinweis)))
         : punkte.length ? element("p", { klasse: "gut klein" }, "Gliederung entspricht den Regeln.") : null,
@@ -175,8 +180,10 @@ function gliederungEinstellung(punkte, zusatz = () => "") {
 let stilText = "";
 
 async function stilZeigen(inhalt, kontext) {
-  const { data: woerter, error: fehler } = await kontext.datenbank
-    .from("ba_fuellwoerter").select("id, erstellt_am, wort").order("erstellt_am");
+  const [{ data: woerter, error: fehler }] = await Promise.all([
+    kontext.datenbank.from("ba_fuellwoerter").select("id, erstellt_am, wort").order("erstellt_am"),
+    word.bereit,
+  ]);
   if (!kontext.istNochAktuell()) return;
   if (fehler) {
     inhalt.replaceChildren(element("p", { klasse: "karte fehler" }, "Laden fehlgeschlagen."));
@@ -204,6 +211,21 @@ async function stilZeigen(inhalt, kontext) {
             ...satz.teile.map(teil => teil.art ? element("mark", { klasse: "stil-" + teil.art }, teil.text) : teil.text)),
         ]))));
     if (stilText.trim() && !legende.childElementCount) legende.append(element("span", { klasse: "gut" }, "Keine Auffälligkeiten."));
+  }
+
+  // Ist auf diesem Gerät eine Word-Datei geöffnet, lässt sich ein Kapitel wählen.
+  const kapitel = word.dokument ? word.dokument.kapitel.filter(eintrag => eintrag.haupttext) : [];
+  const ausWord = kapitel.length
+    ? element("select", { "aria-label": "Kapitel aus Word" },
+        element("option", { value: "" }, "Kapitel aus Word"),
+        ...kapitel.map(eintrag => element("option", { value: eintrag.stelle }, `${eintrag.nummer} ${eintrag.titel}`)))
+    : null;
+  if (ausWord) {
+    ausWord.addEventListener("change", () => {
+      if (ausWord.value === "") return;
+      textfeld.value = wordKapitelText(word.dokument.seiten, Number(ausWord.value));
+      pruefen();
+    });
   }
 
   let zeitgeber = null;
@@ -251,6 +273,7 @@ async function stilZeigen(inhalt, kontext) {
   inhalt.replaceChildren(element("div", { klasse: "spalten" },
     element("section", { klasse: "karte" },
       kartenkopf("Stilcheck"),
+      ausWord,
       textfeld,
       legende,
       ergebnis,

@@ -94,6 +94,8 @@ const SYMBOL_LINIEN = {
     "M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z",
     "M9 13l2 2 4-4",
   ],
+  // Zettel mit umgeknickter Ecke
+  notizen: ["M5.5 4h13A1.5 1.5 0 0 1 20 5.5V14l-6 6H5.5A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z", "M20 14h-4.5a1.5 1.5 0 0 0-1.5 1.5V20", "M8 9h8", "M8 13h4"],
 };
 
 function symbol(name) {
