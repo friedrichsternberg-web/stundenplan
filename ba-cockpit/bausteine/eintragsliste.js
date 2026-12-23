@@ -62,9 +62,26 @@ async function eintragslisteZeigen(bereich, kontext, einstellung) {
 
   // Erst das Modul informieren, dann zeichnen: So kennt etwa die
   // Gliederung schon alle Punkte, wenn sie die Nummern der Zeilen bildet.
-  const zustand = { eintraege, bearbeitet: null };
+  const zustand = { eintraege, bearbeitet: verlangterEintrag(kontext, eintraege) };
   if (einstellung.nachAenderung) einstellung.nachAenderung(zustand.eintraege);
   eintragslisteZeichnen(bereich, kontext, einstellung, zustand);
+  if (zustand.bearbeitet) zumOffenenFormular(bereich);
+}
+
+/* Nennt die Adresse einen Eintrag, etwa #/nachweise/fragen/<Kennung> aus der
+   Suche, öffnet sich sein Formular. Danach steht wieder die Liste in der
+   Adresse. So bleibt der Eintrag nach dem Speichern und Neuladen zu. */
+function verlangterEintrag(kontext, eintraege) {
+  if (!kontext.eintrag) return null;
+  history.replaceState(null, "", window.location.hash.split("/").slice(0, 3).join("/"));
+  if (eintraege.some(eintrag => eintrag.id === kontext.eintrag)) return kontext.eintrag;
+  kontext.hinweisZeigen("Diesen Eintrag gibt es nicht mehr.");
+  return null;
+}
+
+function zumOffenenFormular(bereich) {
+  const formular = bereich.querySelector(".eintragsformular");
+  if (formular) formular.closest("li").scrollIntoView({ block: "start" });
 }
 
 /* Liest eine Tabelle in der Reihenfolge des Anlegens. null bei Fehler. */

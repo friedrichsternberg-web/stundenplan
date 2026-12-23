@@ -93,6 +93,7 @@ function loginAnzeigen(hinweis) {
   wordBeenden();
   notizenVergessen();
   quellenDateienVergessen();
+  sucheVergessen();
   document.title = "BA-Cockpit";
 
   // Zwei Wege: Magic Link per Mail oder Passwort. Supabase verschickt
@@ -224,6 +225,7 @@ function geruestAnzeigen(sitzung) {
   const ueberschrift = element("h1");
   const hinweisLeiste = element("p", { klasse: "hinweisleiste", role: "alert", hidden: "" });
   const modulbereich = element("main", { klasse: "modulbereich" });
+  const suche = sucheBauen({ datenbank });
 
   // Ein Reiter je Modul. Es sind echte Links, damit Langdrücken,
   // Zurück-Taste und Tastaturbedienung wie gewohnt funktionieren.
@@ -244,7 +246,9 @@ function geruestAnzeigen(sitzung) {
     element("div", { klasse: "app" },
       element("header", { klasse: "kopf" },
         ueberschrift,
-        menueBauen({ datenbank, sitzung, hinweisZeigen, abmelden }),
+        element("div", { klasse: "kopfwerkzeuge" },
+          suche.knopf,
+          menueBauen({ datenbank, sitzung, hinweisZeigen, abmelden })),
       ),
       element("nav", { klasse: "navigation", "aria-label": "Module" },
         element("span", { klasse: "marke" }, "BA-Cockpit"),
@@ -252,6 +256,7 @@ function geruestAnzeigen(sitzung) {
       ),
       hinweisLeiste,
       modulbereich,
+      suche.fenster,
     ),
   );
 
@@ -286,7 +291,8 @@ async function startdatenSicherstellen() {
    Ohne oder mit unbekannter Angabe erscheint die Startseite.
    Der erste Teil der Adresse nennt das Modul, ein zweiter Teil eine
    Unterseite: #/nachweise/ki öffnet im Modul Nachweise den Reiter KI.
-   Ein dritter Teil nennt einen Eintrag: #/schreiben/kapitel/<Kennung>.
+   Ein dritter Teil nennt einen Eintrag: #/schreiben/kapitel/<Kennung> zeigt
+   das Kapitel, #/nachweise/fragen/<Kennung> öffnet das Formular der Frage.
    Was danach kommt, etwa die Seite einer PDF, steht in "weiteres".
    Welche Unterseiten es gibt, entscheidet das Modul selbst. */
 function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {

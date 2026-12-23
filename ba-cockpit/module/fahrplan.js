@@ -281,5 +281,15 @@ async function fahrplanZeigen(inhalt, kontext) {
     );
   }
 
+  // Aus der Suche: #/cockpit/fahrplan/<Kennung> öffnet einen Schritt.
+  const verlangt = verlangterEintrag(kontext, alleSchritte);
+  if (verlangt) {
+    const etappe = alleSchritte.find(schritt => schritt.id === verlangt).etappe_id || OHNE_ETAPPE;
+    const liste = schrittliste(etappe);
+    etappeAufgeklappt.set(etappe, true);
+    liste.zustand.bearbeitet = verlangt;
+    eintragslisteZeichnen(liste.bereich, kontext, liste.einstellung, liste.zustand);
+  }
   zeichnen();
+  if (verlangt) zumOffenenFormular(inhalt);
 }
