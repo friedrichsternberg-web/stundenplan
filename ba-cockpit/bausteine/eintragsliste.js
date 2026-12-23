@@ -13,7 +13,7 @@
      leer:     "Keine Fragen.",
      sortieren(eintraege)                       → sortierte Liste,
      neu(eintraege)                             → Startwerte für "+",
-     zeile(eintrag)                             → { titel, details: [Text], marken: [{ text, klasse }], ebene },
+     zeile(eintrag)                             → { titel, details: [Text oder Element], marken: [{ text, klasse }], ebene },
      felder: [{ name, beschriftung, art, optionen, leerOption, pflicht,
                 platzhalter, vorschlaege, sichtbar, speichern }],
      ziel(eintrag)                              (optional, Adresse: Antippen öffnet diese Seite statt des Formulars),
@@ -29,6 +29,7 @@
      zeilenZusatz(eintrag)                      (optional, ein Element rechts neben der Zeile, etwa ein Link),
      vorLoeschen(eintrag)                       (optional, false bricht das Löschen ab),
      laden(kontext)                             (optional, statt die Tabelle selbst zu laden),
+     auswahl: { gewaehlt, beiAenderung() }      (optional, Menge der Kennungen: Antippen kreuzt an, statt zu öffnen),
    }
 
    Arten von Feldern:
@@ -100,7 +101,7 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
 
   const kopfZusatz = element("span", { klasse: "kopfzusatz" });
   werkzeug.kopfErneuern = () => {
-    const knopfNeu = zustand.bearbeitet === "neu" ? null : element("button", {
+    const knopfNeu = zustand.bearbeitet === "neu" || einstellung.auswahl ? null : element("button", {
       type: "button",
       klasse: "symbolknopf",
       "aria-label": "Hinzufügen",
@@ -165,6 +166,7 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
 
 function eintragszeile(werkzeug, eintrag) {
   const { einstellung, zustand, kontext } = werkzeug;
+  if (einstellung.auswahl) return auswahlzeile(werkzeug, eintrag);
   let knopf = zeilenknopf(werkzeug, eintrag);
   const zusatz = einstellung.zeilenZusatz && einstellung.zeilenZusatz(eintrag);
   if (zusatz) return element("div", { klasse: "hakenzeile" }, knopf, zusatz);
@@ -203,36 +205,55 @@ function eintragszeile(werkzeug, eintrag) {
   return zeile;
 }
 
+/* Beim Bearbeiten mehrerer Einträge kreuzt die ganze Zeile an. */
+function auswahlzeile(werkzeug, eintrag) {
+  const { gewaehlt, beiAenderung } = werkzeug.einstellung.auswahl;
+  const haken = element("input", { type: "checkbox", beiAenderung: () => {
+    if (haken.checked) gewaehlt.add(eintrag.id);
+    else gewaehlt.delete(eintrag.id);
+    beiAenderung();
+  } });
+  haken.checked = gewaehlt.has(eintrag.id);
+  return element("label", { klasse: "hakenzeile auswahlzeile" }, haken,
+    element("span", { klasse: "eintragszeile" }, ...zeileninhalt(werkzeug, eintrag)));
+}
+
 /* Der Knopf mit Titel, Details und Etiketten. Antippen öffnet das Formular
    oder, wenn die Liste ein Ziel nennt, dessen Seite. */
 function zeilenknopf(werkzeug, eintrag) {
   const { einstellung, zustand } = werkzeug;
-  const darstellung = einstellung.zeile(eintrag);
-
   const alsLink = { klasse: "eintragszeile", href: einstellung.ziel && einstellung.ziel(eintrag) };
   const alsKnopf = {
     type: "button",
     klasse: "eintragszeile",
     beiKlick: () => { zustand.bearbeitet = eintrag.id; werkzeug.neuZeichnen(); },
   };
-  const knopf = element(einstellung.ziel ? "a" : "button", einstellung.ziel ? alsLink : alsKnopf,
+  const knopf = element(einstellung.ziel ? "a" : "button", einstellung.ziel ? alsLink : alsKnopf, ...zeileninhalt(werkzeug, eintrag));
+
+  // Gliederungspunkte werden je Ebene eingerückt.
+  const { ebene } = einstellung.zeile(eintrag);
+  if (ebene) knopf.style.paddingLeft = (ebene * 16) + "px";
+
+  return knopf;
+}
+
+/* Was in der Zeile steht: links der Text, rechts die Etiketten. */
+function zeileninhalt(werkzeug, eintrag) {
+  const darstellung = werkzeug.einstellung.zeile(eintrag);
+  // Leere Etiketten, etwa bei fehlendem Status, werden weggelassen.
+  const marken = (darstellung.marken || []).filter(marke => marke && marke.text);
+  return [
     element("span", { klasse: "eintragstext" },
       element("span", { klasse: darstellung.titelKlasse || "" }, darstellung.titel),
       ...(darstellung.details || [])
         .filter(Boolean)
-        .map(text => element("span", { klasse: "leise klein" }, text)),
+        .map(detail => typeof detail === "string" ? element("span", { klasse: "leise klein" }, detail) : detail),
     ),
-    // Leere Etiketten, etwa bei fehlendem Status, werden weggelassen.
-    (darstellung.marken = (darstellung.marken || []).filter(marke => marke && marke.text)).length
+    marken.length
       ? element("span", { klasse: "etiketten" },
-          ...darstellung.marken.map(marke => element("span", { klasse: "etikett " + (marke.klasse || "") }, marke.text)))
+          ...marken.map(marke => element("span", { klasse: "etikett " + (marke.klasse || "") }, marke.text)))
       : null,
-  );
-
-  // Gliederungspunkte werden je Ebene eingerückt.
-  if (darstellung.ebene) knopf.style.paddingLeft = (darstellung.ebene * 16) + "px";
-
-  return knopf;
+  ];
 }
 
 

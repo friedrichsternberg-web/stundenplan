@@ -129,6 +129,7 @@ async function dateiLoeschen(kontext, eintrag, quelle) {
 function quellenDateienVergessen() {
   zuletztGeladen = null;
   quellensuche.eingabe = "";
+  quellenfilterLeeren();
   pdfSchliessen();
 }
 
