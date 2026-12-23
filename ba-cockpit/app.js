@@ -41,7 +41,7 @@ const datenbank = supabase.createClient(SUPABASE_ADRESSE, SUPABASE_OEFFENTLICHER
 
 /* Die Module in der Reihenfolge, in der sie in der Navigation stehen.
    Das erste ist die Startseite. */
-const MODULE = [MODUL_COCKPIT, MODUL_LITERATUR, MODUL_SCHREIBEN, MODUL_NACHWEISE];
+const MODULE = [MODUL_COCKPIT, MODUL_LITERATUR, MODUL_SCHREIBEN, MODUL_NACHWEISE, MODUL_NOTIZEN];
 
 const seitenkoerper = document.getElementById("app");
 
@@ -90,6 +90,8 @@ let fehlerBeimStart = fehlerAusLinkLesen();
 
 function loginAnzeigen(hinweis) {
   geruest = null;
+  wordBeenden();
+  notizenVergessen();
   document.title = "BA-Cockpit";
 
   // Zwei Wege: Magic Link per Mail oder Passwort. Supabase verschickt
@@ -209,7 +211,11 @@ function loginAnzeigen(hinweis) {
    tauschen nur Überschrift, Inhalt und markierter Reiter.
    ------------------------------------------------------------------------- */
 
+/* Vor dem Abmelden kommt noch in die Datenbank, was gerade getippt wurde.
+   Die Word-Datei verschwindet aus diesem Browser. */
 async function abmelden() {
+  await notizenSpeichern();
+  await wordVergessen();
   await datenbank.auth.signOut({ scope: "local" });
 }
 
@@ -249,6 +255,13 @@ function geruestAnzeigen(sitzung) {
   );
 
   geruest = { sitzung, ueberschrift, hinweisLeiste, modulbereich, reiter };
+  // Liest Word neu gespeichert, zeichnet sich die offene Seite neu, außer es
+  // ist gerade etwas in Bearbeitung.
+  wordStarten({
+    datenbank,
+    nutzer: sitzung.user.id,
+    nachAenderung: () => { if (geruest && !eingabeIstOffen()) modulAusAdresseAnzeigen({ aktualisieren: true }); },
+  });
   modulAusAdresseAnzeigen();
   startdatenSicherstellen();
 }
@@ -320,6 +333,7 @@ function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
     sitzung: geruest.sitzung,
     unterseite: modul.schluessel === gesuchterSchluessel ? unterseite : "",
     eintrag,
+    aktualisieren,
     istNochAktuell: () => geruest !== null && eigeneNummer === aufrufNummer,
     hinweisZeigen,
   });

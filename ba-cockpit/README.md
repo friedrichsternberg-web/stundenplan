@@ -15,8 +15,9 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 |---|---|
 | Cockpit | Übersicht: Countdown mit laufenden Etappen, die drei nächsten Schritte, „Hakt gerade“, Kapitel mit Seiten, Termine, Abgabe-Checkliste. Fahrplan: Etappen mit Schritten |
 | Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau |
-| Schreiben | Gliederung mit Seitenregeln und einer Seite je Kapitel, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
+| Schreiben | Gliederung mit Seitenregeln und einer Seite je Kapitel, Leseansicht der Word-Datei, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
 | Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
+| Notizen | Brett für Gedanken: Notizfelder nebeneinander, am iPhone untereinander |
 
 ## Verhalten
 
@@ -42,6 +43,27 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
   Unterpunkten. Quellen gehören dazu, wenn sie das Kapitel als Hauptkapitel
   haben oder dort ein Zitat von ihnen steht. Die Regeln stehen in
   `regeln/kapitel.js`.
+- **Word:** Unter *Schreiben → Word* wird die Datei der Arbeit einmal
+  ausgewählt. Chrome und Edge am PC merken sie sich, die App sieht alle fünf
+  Sekunden nach, ob sie neu gespeichert wurde. Safari und Firefox können das
+  nicht, dort öffnet man sie von Hand. Die App liest nur und ändert die Datei
+  nie. Die Datei selbst bleibt im Browser des Geräts und wird beim Abmelden
+  gelöscht. In die Datenbank gehen nur Überschriften, Seitenzahlen, Dateiname
+  und Stand.
+  - Erkannt werden die Formatvorlagen „Überschrift 1“ bis „Überschrift 9“.
+    Verzeichnisse, Anhang und Erklärungen zählen nicht zu den Kapiteln.
+  - Beim ersten Mal und bei einer anderen Datei fragt die App vorher. Danach
+    folgen Titel, Reihenfolge und Ist-Seiten von selbst. Soll-Seiten und Status
+    bleiben. Fehlt ein Kapitel in Word, bleibt es in der App stehen. Eine
+    ältere Fassung ändert nichts.
+  - Die Ansicht zeigt den Text Seite für Seite wie in Word, aber mit
+    einheitlicher Schrift. Sie ist kein Druckbild.
+  - Die Regeln stehen in `regeln/word.js`, das Lesen in `bausteine/word_*.js`.
+- **Notizen:** Am PC legt ein Klick auf eine freie Stelle ein Feld an, Ziehen
+  am Kopf verschiebt es, am rechten Rand ändert es die Breite. Alles rastet
+  auf 20 Pixel ein und speichert sich selbst. Leere Felder verschwinden.
+  *Aufräumen* rückt die Felder in Spalten und lässt sich zurücknehmen.
+  Raster und Anordnung stehen in `regeln/notizen.js`.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
@@ -107,6 +129,8 @@ Die Migrationen liegen in `datenbank/`:
 4. `004_claude_verbindung.sql`: Codes und Schlüssel des Connectors, nur als Prüfsummen
 5. `005_fahrplan.sql`: Etappen, neue Spalten der Schritte und die Vorbelegung
 6. `006_kapitel.sql`: Kapitel für Zitate und Fragen
+7. `007_word.sql`: Stand der Word-Datei und Kennung aus Word je Kapitel
+8. `008_notizen.sql`: Notizbrett
 
 ## Tests
 
