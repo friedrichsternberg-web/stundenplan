@@ -24,12 +24,6 @@ const GLIEDERUNG_ROLLEN = [
   ["schluss", "Schluss"],
 ];
 
-const HOECHSTE_EBENEN = 4;
-const LAENGSTER_SATZ = 35;
-
-/* Die vier Bewertungsfelder des HWR-Gutachtens. */
-const BEWERTUNGSFELDER = ["Inhalt", "Struktur und Argumentation", "Empirie und Praxisbezug", "Form"];
-
 const AMPELN = [
   ["gruen", "grün"],
   ["gelb", "gelb"],
@@ -71,16 +65,6 @@ function gliederungBaum(punkte) {
   return ergebnis;
 }
 
-/* Summe der Soll- oder Ist-Seiten. Gezählt werden nur die untersten
-   Punkte, sonst stünden Kapitel und Unterkapitel doppelt in der Summe. */
-function gliederungSumme(punkte, feld) {
-  const hatKinder = new Set(punkte.map(punkt => punkt.parent_id).filter(Boolean));
-  const summe = punkte
-    .filter(punkt => !hatKinder.has(punkt.id))
-    .reduce((zwischensumme, punkt) => zwischensumme + (Number(punkt[feld]) || 0), 0);
-  return Math.round(summe * 10) / 10;
-}
-
 /* Die Rolle steht im Punkt. Ist sie nicht gesetzt, zählen Kapitel der
    obersten Ebene namens "Einleitung", "Schluss" oder "Fazit" trotzdem
    als solche. */
@@ -98,23 +82,31 @@ function gliederungPruefen(punkte) {
   const hinweise = [];
   if (!punkte.length) return hinweise;
 
+  const komma = wert => String(wert).replace(".", ",");
+  const soll = gliederungSeiten(punkte, "soll_seiten");
+  const ist = gliederungSeiten(punkte, "ist_seiten");
+
   for (const { punkt, nummer, ebene, kinder } of gliederungBaum(punkte)) {
     const name = `${nummer} ${punkt.titel}`;
+    const sollHier = soll.jePunkt.get(punkt.id);
+    const istHier = ist.jePunkt.get(punkt.id);
     if (ebene >= HOECHSTE_EBENEN) hinweise.push(`${name}: mehr als ${HOECHSTE_EBENEN} Ebenen`);
     if (kinder === 1) hinweise.push(`${name}: nur ein Unterpunkt`);
-    if (!kinder && punkt.soll_seiten !== null && punkt.soll_seiten !== undefined && Number(punkt.soll_seiten) < 1) {
-      hinweise.push(`${name}: unter 1 Seite`);
-    }
+    // Kapitel und Unterpunkte sagen Verschiedenes: Gezählt werden die Unterpunkte.
+    if (sollHier.weichtAb) hinweise.push(`${name}: Soll ${komma(sollHier.eigener)}, Unterpunkte ${komma(sollHier.wert)} Seiten`);
+    if (istHier.weichtAb) hinweise.push(`${name}: Ist ${komma(istHier.eigener)}, Unterpunkte ${komma(istHier.wert)} Seiten`);
+
+    const sollBekannt = sollHier.wert > 0 || (punkt.soll_seiten !== null && punkt.soll_seiten !== undefined);
+    if (!sollBekannt) continue;
+    if (!kinder && sollHier.wert < PUNKT_MINDESTSEITEN) hinweise.push(`${name}: unter ${PUNKT_MINDESTSEITEN} Seite`);
     const rolle = rolleVon(punkt, ebene);
-    if (rolle !== "normal" && punkt.soll_seiten !== null && punkt.soll_seiten !== undefined
-        && (Number(punkt.soll_seiten) < 1 || Number(punkt.soll_seiten) > 2)) {
-      hinweise.push(`${name}: ${rolle === "einleitung" ? "Einleitung" : "Schluss"} 1–2 Seiten`);
+    if (rolle !== "normal" && (sollHier.wert < RAHMEN_MINDESTSEITEN || sollHier.wert > RAHMEN_HOECHSTSEITEN)) {
+      hinweise.push(`${name}: ${rolle === "einleitung" ? "Einleitung" : "Schluss"} ${RAHMEN_MINDESTSEITEN}–${RAHMEN_HOECHSTSEITEN} Seiten`);
     }
   }
 
-  const soll = gliederungSumme(punkte, "soll_seiten");
-  if (soll && (soll < 40 || soll > 50)) {
-    hinweise.push(`Soll gesamt ${String(soll).replace(".", ",")} statt 40–50 Seiten`);
+  if (soll.summe && (soll.summe < SEITEN_MINIMUM || soll.summe > SEITEN_MAXIMUM)) {
+    hinweise.push(`Soll gesamt ${komma(soll.summe)} statt ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM} Seiten`);
   }
   return hinweise;
 }
@@ -132,7 +124,7 @@ function gliederungPruefen(punkte) {
      fuellwort   Wörter aus der eigenen Füllwortliste
      ff          "ff." statt genauer Seitenangabe
      anfang      gleicher Satzanfang wie der Satz davor
-   Dazu ganze Sätze über 35 Wörter und Absätze aus nur einem Satz.
+   Dazu zu lange Sätze und Absätze aus nur einem Satz.
    ------------------------------------------------------------------------- */
 
 const STIL_ARTEN = [
@@ -141,7 +133,7 @@ const STIL_ARTEN = [
   ["strich", "Gedankenstrich"],
   ["fuellwort", "Füllwort"],
   ["ff", "ff."],
-  ["lang", "Satz über 35 Wörter"],
+  ["lang", `Satz über ${LAENGSTER_SATZ} Wörter`],
   ["einSatz", "Ein-Satz-Absatz"],
   ["anfang", "Gleicher Satzanfang"],
 ];

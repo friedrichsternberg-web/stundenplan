@@ -54,8 +54,16 @@ echo "== Notizbuch: freie Notizen und Verknuepfungen =="
 osascript -l JavaScript tests/test_zettel.js
 
 echo
-echo "== BA-Cockpit: Countdown, Phase, Seiten, Anhang =="
+echo "== BA-Cockpit: Countdown, Phase, Anhang =="
 osascript -l JavaScript tests/test_ba_cockpit_regeln.js
+
+echo
+echo "== BA-Cockpit: Seitenzahlen der Gliederung =="
+osascript -l JavaScript tests/test_ba_seiten_regeln.js
+
+echo
+echo "== BA-Cockpit: Datensicherung vollstaendig =="
+osascript -l JavaScript tests/test_ba_sicherung_regeln.js
 
 echo
 echo "== BA-Cockpit: Fragen und KI-Verzeichnis =="

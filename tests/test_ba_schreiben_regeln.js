@@ -30,6 +30,8 @@ const WURZEL = (function () {
 })();
 
 const regeln = eval(
+  lies(WURZEL + "/ba-cockpit/regeln/vorgaben_hwr.js") + "\n" +
+  lies(WURZEL + "/ba-cockpit/regeln/seiten.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/schreiben.js") + "\n" +
   "({ gliederungBaum, gliederungSumme, gliederungPruefen, saetzeTeilen, stilcheck, feldAmpel })",
 );
@@ -76,6 +78,12 @@ gleich("Hinweise", regeln.gliederungPruefen(gliederung), [
 const zuTief = [...gliederung, p("a1111", "a111", 1, "Fünf", 1), p("a1112", "a111", 2, "Fünf b", 1)];
 gleich("Fünfte Ebene", regeln.gliederungPruefen(zuTief).filter(h => h.includes("Ebenen")), ["4.1.1.1.1 Fünf: mehr als 4 Ebenen", "4.1.1.1.2 Fünf b: mehr als 4 Ebenen"]);
 gleich("Leere Gliederung", regeln.gliederungPruefen([]), []);
+gleich("Oberkapitel weicht von Unterpunkten ab", regeln.gliederungPruefen([p("t", null, 1, "Theorie", 12, { ist_seiten: 3 }), p("t1", "t", 1, "A", 25), p("t2", "t", 2, "B", 20, { ist_seiten: 2 })]),
+  ["1 Theorie: Soll 12, Unterpunkte 45 Seiten", "1 Theorie: Ist 3, Unterpunkte 2 Seiten"]);
+gleich("Soll nur am Oberkapitel zählt", regeln.gliederungPruefen([p("t", null, 1, "Theorie", 12), p("t1", "t", 1, "A", null), p("t2", "t", 2, "B", null)]),
+  ["Soll gesamt 12 statt 40–50 Seiten"]);
+gleich("Einleitung mit Unterpunkten: Summe entscheidet", regeln.gliederungPruefen([p("e", null, 1, "Einleitung", null), p("e1", "e", 1, "A", 2), p("e2", "e", 2, "B", 2), p("h", null, 2, "Hauptteil", 40)]),
+  ["1 Einleitung: Einleitung 1–2 Seiten"]);
 gleich("Fazit am Titel erkannt", regeln.gliederungPruefen([p("f", null, 1, "Fazit und Ausblick", 4), p("g", null, 2, "Hauptteil", 40)]),
   ["1 Fazit und Ausblick: Schluss 1–2 Seiten"]);
 

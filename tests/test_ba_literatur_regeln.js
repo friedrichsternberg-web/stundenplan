@@ -30,10 +30,11 @@ const WURZEL = (function () {
 })();
 
 const regeln = eval(
+  lies(WURZEL + "/ba-cockpit/regeln/vorgaben_hwr.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/literatur.js") + "\n" +
   "({ personenAusText, personenAlsText, personenKurz, jahresZusaetze, seitenText, kurzbeleg," +
   "   doiAdresse, verzeichnisEintrag, literaturverzeichnis, bausteinAmpeln, durchschnittsalter," +
-  "   quellenWarnungen, csvLesen, zoteroImport })",
+  "   quellenWarnungen, csvLesen, zoteroImport, auflageAusschreiben, importVorschau, fehlendeAngaben })",
 );
 
 let fehlschlaege = 0;
@@ -139,6 +140,31 @@ gleich("Zotero: Artikel", [importiert[0].typ, importiert[0].autoren.length, impo
   ["zeitschriftenartikel", 2, "Tourism Management", 223, 235, "21"]);
 gleich("Zotero: Internetquelle", [importiert[1].typ, importiert[1].website_name, importiert[1].abrufdatum, importiert[1].autoren],
   ["internetquelle", "Statista", "2027-05-03", []]);
+
+gleich("Zotero: Auflage und Schlagwörter", regeln.zoteroImport('"Item Type","Title","Edition","Manual Tags"\n"book","T","3","Crowding; Berlin "\n').map(q => [q.auflage, q.schlagwoerter]),
+  [["3. Aufl.", ["Crowding", "Berlin"]]]);
+gleich("Auflage: Zahl, Zahl mit Punkt, ausgeschrieben, leer", ["3", "3.", "2., überarb. Aufl.", "3. Aufl.", "", null].map(regeln.auflageAusschreiben),
+  ["3. Aufl.", "3. Aufl.", "2., überarb. Aufl.", "3. Aufl.", null, null]);
+
+
+/* --- Vorschau vor dem Import -------------------------------------------- */
+
+const vorhanden = [
+  { titel: "Crowding in Parks", jahr: 2000, doi: "https://doi.org/10.1016/ABC" },
+  { titel: "Ohne DOI", jahr: 2010, doi: null },
+];
+const vorschau = (gelesene, bausteineHier = []) => regeln.importVorschau(gelesene, vorhanden, bausteineHier);
+const kurz = ergebnisHier => [ergebnisHier.neu.length, ergebnisHier.doppelt.length];
+gleich("Doppelt: gleiche DOI, andere Schreibweise und anderer Titel", kurz(vorschau([{ titel: "Anders", jahr: 1999, doi: "10.1016/abc" }])), [0, 1]);
+gleich("Neu: gleicher Titel, aber andere DOI", kurz(vorschau([{ titel: "Crowding in Parks", jahr: 2000, doi: "10.9/x" }])), [1, 0]);
+gleich("Doppelt: Titel und Jahr, wenn eine DOI fehlt", kurz(vorschau([{ titel: "crowding in  parks.", jahr: 2000 }, { titel: "Ohne DOI", jahr: 2010, doi: "10.5/y" }])), [0, 2]);
+gleich("Neu: gleicher Titel, anderes Jahr", kurz(vorschau([{ titel: "Ohne DOI", jahr: 2011 }])), [1, 0]);
+gleich("Doppelt innerhalb der Datei", kurz(vorschau([{ titel: "Neu", jahr: 2020 }, { titel: "Neu", jahr: 2020 }])), [1, 1]);
+gleich("Ohne Titel gilt nicht als doppelt", kurz(vorschau([{ titel: "o.T.", jahr: null }, { titel: "o.T.", jahr: null }])), [2, 0]);
+gleich("Schlagwort wird Baustein, unbekanntes nicht", vorschau([{ titel: "S", jahr: 2020, schlagwoerter: ["CROWDING", "crowding", "Sonstiges"] }], [{ id: "b1", name: "Crowding" }]).neu[0].bausteine, ["b1"]);
+gleich("Schlagwörter gehen nicht in die Datenbank", "schlagwoerter" in vorschau([{ titel: "S", jahr: 2020, schlagwoerter: [] }]).neu[0].quelle, false);
+gleich("Unvollständiger Artikel", regeln.fehlendeAngaben({ typ: "zeitschriftenartikel", titel: "T", autoren: [], jahr: null }), ["Autor", "Jahr", "Zeitschrift"]);
+gleich("Internetquelle ohne Autor ist in Ordnung", regeln.fehlendeAngaben({ typ: "internetquelle", titel: "T", autoren: [], jahr: 2024, url: "u", abrufdatum: "2027-01-01" }), []);
 
 
 /* --- Ergebnis ---------------------------------------------------------- */

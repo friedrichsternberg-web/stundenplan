@@ -84,6 +84,11 @@ async function quellenZeigen(inhalt, kontext) {
     return;
   }
 
+  // Über der Liste erscheint beim Zotero-Import die Vorschau.
+  const vorschauBereich = element("div");
+  const listenBereich = element("div");
+  inhalt.replaceChildren(vorschauBereich, listenBereich);
+
   const typIst = (...typen) => werte => typen.includes(werte.typ);
   const kapitelOptionen = () => gliederungBaum(daten.gliederung)
     .map(({ punkt, nummer }) => [punkt.id, `${nummer} ${punkt.titel}`]);
@@ -115,7 +120,7 @@ async function quellenZeigen(inhalt, kontext) {
         titelKlasse: quelle.status === "aussortiert" ? "leise" : "",
       };
     },
-    kopfZusatz: (quellen, werkzeug) => zoteroKnopf(kontext, werkzeug, daten),
+    kopfZusatz: (quellen, werkzeug) => zoteroKnopf(kontext, werkzeug, daten, vorschauBereich),
     pruefen: werte => {
       if (werte.jahr !== null && (!Number.isInteger(werte.jahr) || werte.jahr < 1500 || werte.jahr > 2100)) return "Jahr ungültig.";
       for (const feld of ["seite_von", "seite_bis"]) {
@@ -124,17 +129,19 @@ async function quellenZeigen(inhalt, kontext) {
       if (werte.seite_von && werte.seite_bis && werte.seite_bis < werte.seite_von) return "Seite bis liegt vor Seite von.";
       return null;
     },
-    // Die Theoriebausteine stehen in einer eigenen Tabelle: erst alle
-    // Zuordnungen der Quelle löschen, dann die gewählten neu anlegen.
+    // Nach Löschen und Import mit derselben Liste weiterrechnen, etwa für
+    // den Zusatz a und b bei gleichem Jahr.
+    nachAenderung: quellen => { daten.quellen = quellen; },
+    // Die Theoriebausteine stehen in einer eigenen Tabelle. Erst kommen die
+    // gewählten Zuordnungen hinzu, dann fallen die übrigen weg. Bricht die
+    // Verbindung dazwischen ab, ist keine Zuordnung verloren.
     nachSpeichern: async (quelle, werte) => {
       const gewaehlt = werte.bausteine || [];
-      const { error: fehlerLoeschen } = await kontext.datenbank.from("ba_quellen_bausteine").delete().eq("quelle_id", quelle.id);
-      if (fehlerLoeschen) return false;
-      if (gewaehlt.length) {
-        const { error: fehlerAnlegen } = await kontext.datenbank.from("ba_quellen_bausteine")
-          .insert(gewaehlt.map(baustein_id => ({ quelle_id: quelle.id, baustein_id })));
-        if (fehlerAnlegen) return false;
-      }
+      if (!await bausteineZuordnen(kontext, gewaehlt.map(baustein_id => ({ quelle_id: quelle.id, baustein_id })))) return false;
+      let entfernen = kontext.datenbank.from("ba_quellen_bausteine").delete().eq("quelle_id", quelle.id);
+      if (gewaehlt.length) entfernen = entfernen.not("baustein_id", "in", `(${gewaehlt.join(",")})`);
+      const { error: fehler } = await entfernen;
+      if (fehler) return false;
       quelle.bausteine = gewaehlt;
       return true;
     },
@@ -168,44 +175,112 @@ async function quellenZeigen(inhalt, kontext) {
     ],
   };
 
-  eintragslisteZeigen(inhalt, kontext, einstellung);
+  eintragslisteZeigen(listenBereich, kontext, einstellung);
 }
 
-/* Knopf "Import": liest eine Zotero-CSV-Datei und legt alle Quellen an.
-   Ein verstecktes Dateifeld öffnet die Dateiauswahl des Geräts. */
-function zoteroKnopf(kontext, werkzeug, daten) {
-  const dateifeld = element("input", { type: "file", accept: ".csv,text/csv", hidden: "" });
-  const knopf = element("button", {
-    type: "button",
-    klasse: "zweitrangig klein-knopf",
-    title: "Zotero-CSV importieren",
-    beiKlick: () => dateifeld.click(),
-  }, "Import");
+/* Legt Zuordnungen von Quellen zu Theoriebausteinen an. Schon vorhandene
+   bleiben, wie sie sind. false bei einem Fehler. */
+async function bausteineZuordnen(kontext, zuordnungen) {
+  if (!zuordnungen.length) return true;
+  const { error: fehler } = await kontext.datenbank.from("ba_quellen_bausteine")
+    .upsert(zuordnungen, { onConflict: "quelle_id,baustein_id", ignoreDuplicates: true });
+  return !fehler;
+}
 
+
+/* -------------------------------------------------------------------------
+   Zotero-Import
+
+   Der Knopf "Import" liest eine CSV-Datei. Gespeichert wird erst nach der
+   Vorschau. Doppelte Quellen werden übersprungen, vorhandene nie verändert.
+   ------------------------------------------------------------------------- */
+
+/* Ein verstecktes Dateifeld öffnet die Dateiauswahl des Geräts. */
+function zoteroKnopf(kontext, werkzeug, daten, vorschauBereich) {
+  const dateifeld = element("input", { type: "file", accept: ".csv,text/csv", hidden: "" });
   dateifeld.addEventListener("change", async () => {
     const datei = dateifeld.files[0];
     if (!datei) return;
-    const neue = zoteroImport(await datei.text());
-    if (!neue.length) {
+    const gelesene = zoteroImport(await datei.text());
+    // Leeren, damit dieselbe Datei noch einmal gewählt werden kann.
+    dateifeld.value = "";
+    if (!gelesene.length) {
       kontext.hinweisZeigen("Keine Quellen in der Datei.");
       return;
     }
-    knopf.disabled = true;
-    knopf.textContent = "…";
-    const { data: angelegt, error: fehler } = await kontext.datenbank.from("ba_quellen").insert(neue).select(QUELLEN_SPALTEN);
-    if (fehler) {
-      knopf.disabled = false;
-      knopf.textContent = "Import";
-      kontext.hinweisZeigen("Import fehlgeschlagen.");
-      return;
-    }
-    for (const quelle of angelegt) quelle.bausteine = [];
-    werkzeug.zustand.eintraege.push(...angelegt);
-    werkzeug.neuZeichnen();
-    kontext.hinweisZeigen(`${angelegt.length} Quellen importiert.`, "gut");
+    const vorschau = importVorschau(gelesene, werkzeug.zustand.eintraege, daten.bausteine);
+    vorschauBereich.replaceChildren(importVorschauKarte(kontext, werkzeug, vorschau, () => vorschauBereich.replaceChildren()));
+    vorschauBereich.scrollIntoView({ block: "start" });
   });
 
-  return element("span", {}, knopf, dateifeld);
+  return element("span", {},
+    element("button", {
+      type: "button",
+      klasse: "zweitrangig klein-knopf",
+      title: "Zotero-CSV importieren",
+      beiKlick: () => dateifeld.click(),
+    }, "Import"),
+    dateifeld);
+}
+
+function importVorschauKarte(kontext, werkzeug, { neu, doppelt }, schliessen) {
+  // Die Kennungen entstehen hier. So legt ein zweiter Versuch nach einem
+  // Verbindungsfehler dieselben Quellen an und keine weiteren.
+  const eintraege = neu.map(eintrag => ({ ...eintrag, id: crypto.randomUUID() }));
+  const unvollstaendig = eintraege.filter(eintrag => eintrag.fehlt.length);
+  const meldung = element("p", { klasse: "meldung fehler", role: "alert" });
+
+  /* Eine Zeile zum Aufklappen, etwa "2 doppelt". */
+  const gruppe = (beschriftung, zeilen) => zeilen.length
+    ? element("details", {},
+        element("summary", {}, `${zeilen.length} ${beschriftung}`),
+        element("ul", {}, ...zeilen.map(({ titel, zusatz }) => element("li", {},
+          titel, zusatz ? element("span", { klasse: "leise klein" }, " · " + zusatz) : null))))
+    : element("p", { klasse: "leise" }, `0 ${beschriftung}`);
+
+  async function importieren() {
+    knopf.disabled = true;
+    meldung.textContent = "";
+    const { data: angelegt, error: fehler } = await kontext.datenbank.from("ba_quellen")
+      .upsert(eintraege.map(({ quelle, id }) => ({ ...quelle, id }))).select(QUELLEN_SPALTEN);
+    if (fehler) {
+      knopf.disabled = false;
+      meldung.textContent = "Nicht importiert. Bitte erneut versuchen.";
+      return;
+    }
+    // Beim zweiten Versuch stehen die Quellen schon in der Liste.
+    const schonGezeigt = new Set(werkzeug.zustand.eintraege.map(quelle => quelle.id));
+    for (const quelle of angelegt) {
+      quelle.bausteine = eintraege.find(eintrag => eintrag.id === quelle.id).bausteine;
+      if (!schonGezeigt.has(quelle.id)) werkzeug.zustand.eintraege.push(quelle);
+    }
+    werkzeug.geaendert();
+    werkzeug.neuZeichnen();
+    const zugeordnet = await bausteineZuordnen(kontext,
+      eintraege.flatMap(({ id, bausteine }) => bausteine.map(baustein_id => ({ quelle_id: id, baustein_id }))));
+    if (!zugeordnet) {
+      knopf.disabled = false;
+      meldung.textContent = "Bausteine nicht zugeordnet. Bitte erneut versuchen.";
+      return;
+    }
+    schliessen();
+    kontext.hinweisZeigen(angelegt.length === 1 ? "1 Quelle importiert." : `${angelegt.length} Quellen importiert.`, "gut");
+  }
+
+  const knopf = element("button", { type: "button", beiKlick: importieren },
+    eintraege.length === 1 ? "1 Quelle importieren" : `${eintraege.length} Quellen importieren`);
+
+  return element("section", { klasse: "karte importvorschau", "data-eingabe-offen": "" },
+    kartenkopf("Import"),
+    gruppe("neu", eintraege.map(({ quelle }) => ({ titel: quelle.titel }))),
+    gruppe("doppelt, wird übersprungen", doppelt.map(quelle => ({ titel: quelle.titel }))),
+    gruppe("unvollständig", unvollstaendig.map(({ quelle, fehlt }) => ({ titel: quelle.titel, zusatz: fehlt.join(", ") + " fehlt" }))),
+    meldung,
+    element("div", { klasse: "knopfzeile" },
+      eintraege.length ? knopf : null,
+      element("button", { type: "button", klasse: "zweitrangig", beiKlick: schliessen }, eintraege.length ? "Abbrechen" : "Schließen"),
+    ),
+  );
 }
 
 

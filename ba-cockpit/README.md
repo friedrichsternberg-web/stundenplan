@@ -13,10 +13,28 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 
 | Modul | Inhalt |
 |---|---|
-| Cockpit | Countdown zur Abgabe, Phase, nächste Schritte, Termine, Seiten, Abgabe-Checkliste, Claude-Verbindung |
-| Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) |
+| Cockpit | Countdown zur Abgabe, Phase, nächste Schritte, Termine, Seiten, Abgabe-Checkliste, Claude-Verbindung, Sicherung |
+| Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau |
 | Schreiben | Gliederung mit Seitenregeln, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
 | Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
+
+## Verhalten
+
+- **Speicherfehler:** Das Formular bleibt mit allen Eingaben offen. Ein
+  zweiter Versuch legt nichts doppelt an, weil neue Einträge ihre Kennung
+  schon im Browser bekommen.
+- **Seiten:** Haben Unterpunkte eigene Werte, zählt ihre Summe. Sonst zählt
+  der Wert des Oberkapitels. Die Regel steht in `regeln/seiten.js` und noch
+  einmal im Connector.
+- **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
+- **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
+  werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
+  Theoriebaustein, wird die Quelle ihm zugeordnet.
+- **Sicherung:** *Sichern* im Cockpit lädt alle Einträge als JSON-Datei. Das
+  Datum der letzten Sicherung merkt sich jedes Gerät für sich. Eine neue
+  Tabelle muss in `regeln/sicherung.js` stehen, sonst schlägt der Test fehl.
+- **Aktualisieren:** Nach mehr als fünf Minuten im Hintergrund lädt die App
+  neu, außer ein Formular ist offen.
 
 ## Claude verbinden
 

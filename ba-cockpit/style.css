@@ -168,6 +168,11 @@ button.zweitrangig {
 }
 
 .hinweisleiste {
+  /* Bleibt unter der Kopfzeile stehen, damit ein Fehler auch weiter unten
+     auf der Seite auffällt. */
+  position: sticky;
+  top: calc(env(safe-area-inset-top) + 68px);
+  z-index: 4;
   margin: 0 16px 12px;
   padding: 10px 12px;
   border-radius: var(--rundung);
@@ -385,6 +390,8 @@ input.still:focus { border-color: var(--linie); background: var(--flaeche); }
 }
 
 .grosse-zahl {
+  /* Ohne eigenen Abstand wächst der Absatzabstand mit der Schrift mit. */
+  margin: 0;
   font-size: 56px;
   font-weight: 700;
   line-height: 1.1;
@@ -510,6 +517,7 @@ input[type="date"] { min-height: 44px; -webkit-appearance: none; appearance: non
   left: 0;
   border-radius: 7px;
 }
+.seitenbalken .fuellung.neutral { background: var(--schrift-leise); }
 .seitenbalken .fuellung.gut { background: var(--gut); }
 .seitenbalken .fuellung.fehler { background: var(--fehler); }
 
@@ -691,6 +699,7 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
 }
 .hinweisliste li::before { content: "•"; position: absolute; left: 4px; }
 
+.grosse-zahl + p { margin: 4px 0 0; }
 .grosse-zahl.warnung { color: var(--warnung); }
 .grosse-zahl .einheit { font-size: 17px; font-weight: 400; color: var(--schrift-leise); }
 
@@ -796,3 +805,14 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
   user-select: all;
 }
 .claudezeile button { flex: none; }
+
+
+/* -------------------------------------------------------------------------
+   Vorschau beim Zotero-Import
+   ------------------------------------------------------------------------- */
+
+.importvorschau details, .importvorschau p { margin: 0; padding: 8px 0; }
+.importvorschau details + *, .importvorschau p + details, .importvorschau p + p { border-top: 1px solid var(--linie); }
+.importvorschau summary { cursor: pointer; }
+.importvorschau details li { padding: 4px 0 4px 18px; font-size: 15px; overflow-wrap: anywhere; }
+.importvorschau .knopfzeile { padding-top: 12px; }
