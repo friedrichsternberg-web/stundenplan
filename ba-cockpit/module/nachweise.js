@@ -76,7 +76,7 @@ const NACHWEIS_LISTEN = {
       { name: "frage", beschriftung: "Frage", art: "text", pflicht: true },
       {
         name: "ansprechpartner", beschriftung: "Ansprechpartner", art: "text",
-        vorschlaege: fragen => bisherigeWerte(fragen, "ansprechpartner", ["Max Mairinger", "Controlling", "Betreuer"]),
+        vorschlaege: fragen => bisherigeWerte(fragen, "ansprechpartner", ["Betrieb", "Controlling", "Betreuer"]),
       },
       { name: "thema", beschriftung: "Thema", art: "text" },
       { name: "status", beschriftung: "Status", art: "auswahl", optionen: FRAGE_STATUS },

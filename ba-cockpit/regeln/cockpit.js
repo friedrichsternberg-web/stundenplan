@@ -2,8 +2,7 @@
    Regeln für das Cockpit
 
    Reine Berechnungen ohne Oberfläche und ohne Datenbank: Tage bis zu
-   einem Termin, aktuelle Phase, Seitensumme und Stand des digitalen
-   Anhangs. Weil diese Funktionen nur Daten bekommen und Daten
+   einem Termin, aktuelle Phase und Stand des digitalen Anhangs. Weil diese Funktionen nur Daten bekommen und Daten
    zurückgeben, lassen sie sich mit festen Beispielen testen
    (tests/test_ba_cockpit_regeln.js).
 
@@ -13,13 +12,6 @@
    ========================================================================= */
 
 "use strict";
-
-/* Ziel laut HWR-Richtlinie: 40 bis 50 Textseiten, keine Abweichung. */
-const SEITEN_MINIMUM = 40;
-const SEITEN_MAXIMUM = 50;
-
-/* Endspurt sind die letzten 14 Tage, der Abgabetag eingeschlossen. */
-const ENDSPURT_TAGE = 14;
 
 const PHASEN = ["Vorbereitung", "Bearbeitung", "Schreibphase", "Endspurt", "Abgegeben"];
 
@@ -124,29 +116,6 @@ function phaseBestimmen(heute, termine) {
   if (schreibbeginn && tageZwischen(schreibbeginn, heute) >= 0) return 2;
   if (themenvergabe && tageZwischen(themenvergabe, heute) >= 0) return 1;
   return 0;
-}
-
-
-/* -------------------------------------------------------------------------
-   Seitenstand
-
-   Gezählt werden nur die untersten Gliederungspunkte, also die ohne
-   Unterpunkte. Ein Kapitel mit Unterkapiteln hat so viele Seiten wie
-   seine Unterkapitel zusammen; nichts wird doppelt gezählt.
-   Abbildungen und Tabellen stecken in den Ist-Seiten mit drin.
-   ------------------------------------------------------------------------- */
-
-function seitenSumme(gliederung) {
-  const hatUnterpunkte = new Set(gliederung.map(punkt => punkt.parent_id).filter(Boolean));
-  const summe = gliederung
-    .filter(punkt => !hatUnterpunkte.has(punkt.id))
-    .reduce((bisher, punkt) => bisher + Number(punkt.ist_seiten || 0), 0);
-  // Auf eine Nachkommastelle runden, damit 0,1 + 0,2 nicht 0,30000000004 ergibt.
-  return Math.round(summe * 10) / 10;
-}
-
-function seitenImZielbereich(summe) {
-  return summe >= SEITEN_MINIMUM && summe <= SEITEN_MAXIMUM;
 }
 
 

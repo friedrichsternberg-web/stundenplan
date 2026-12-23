@@ -1,14 +1,16 @@
 /* =========================================================================
    Modul 1: Cockpit (Startseite)
 
-   Fünf Karten von oben nach unten:
+   Die Karten von oben nach unten:
    1. Abgabe-Countdown mit aktueller Phase
    2. Die nächsten Schritte, die Friedrich selbst pflegt (höchstens drei)
    3. Alle Termine mit Countdown, antippen zum Bearbeiten
-   4. Seitenstand aus der Gliederung gegen den Zielbereich 40 bis 50
+   4. Seitenstand aus der Gliederung gegen den Zielbereich der HWR
    5. Abgabe-Checkliste zum Abhaken
+   6. Verbindung zu Claude
+   7. Datensicherung als Datei
 
-   Die Berechnungen (Phase, Countdown, Seitensumme) stehen in
+   Die Berechnungen (Phase, Countdown, Seiten) stehen in
    regeln/cockpit.js. Diese Datei kümmert sich nur um Anzeige und
    Speichern.
    ========================================================================= */
@@ -85,19 +87,24 @@ function cockpitZeichnen(bereich, kontext, zustand) {
     kontext,
     zustand,
     heute,
-    neuZeichnen: () => cockpitZeichnen(bereich, kontext, zustand),
+    /* Kommt eine Antwort der Datenbank erst, wenn schon ein anderes Modul
+       offen ist, wird nicht mehr gezeichnet. */
+    neuZeichnen: () => { if (kontext.istNochAktuell()) cockpitZeichnen(bereich, kontext, zustand); },
 
-    /* Schickt eine Änderung an die Datenbank. Schlägt sie fehl, erscheint
-       ein Hinweis, und das Cockpit lädt den echten Stand neu, damit
-       nichts angezeigt wird, was nicht gespeichert ist. */
-    async speichern(anfrage) {
+    /* Schickt eine Änderung an die Datenbank und gibt ihr Ergebnis zurück,
+       bei einem Fehler null. "zuruecknehmen" stellt dann den alten Stand
+       wieder her, damit nichts angezeigt wird, was nicht gespeichert ist.
+       Neu geladen wird nicht, sonst ginge ein offenes Terminformular mit
+       allem Getippten verloren. */
+    async speichern(anfrage, zuruecknehmen) {
       const { data: daten, error: fehler } = await anfrage;
-      if (fehler) {
-        await MODUL_COCKPIT.anzeigen(bereich, kontext);
+      if (!fehler) return daten || true;
+      if (zuruecknehmen) {
+        zuruecknehmen();
+        werkzeug.neuZeichnen();
         kontext.hinweisZeigen("Speichern fehlgeschlagen.");
-        return null;
       }
-      return daten || true;
+      return null;
     },
   };
 
@@ -117,6 +124,7 @@ function cockpitZeichnen(bereich, kontext, zustand) {
     seitenKarte(werkzeug),
     checklisteKarte(werkzeug),
     claudeKarte(werkzeug),
+    sicherungKarte(werkzeug),
   );
 
   if (gemerkt) {
@@ -183,31 +191,48 @@ function abgabeKarte({ zustand, heute }) {
    speichern löscht den Schritt.
    ------------------------------------------------------------------------- */
 
+/* Nimmt einen Schritt aus der Liste. Das Ergebnis ist eine Funktion, die
+   ihn an derselben Stelle wieder einsetzt. */
+function schrittEntfernen(zustand, schritt) {
+  const stelle = zustand.schritte.indexOf(schritt);
+  zustand.schritte = zustand.schritte.filter(eintrag => eintrag !== schritt);
+  return () => { zustand.schritte.splice(stelle, 0, schritt); };
+}
+
 function schritteKarte(werkzeug) {
   const { zustand, kontext } = werkzeug;
 
   const zeilen = zustand.schritte.map(schritt => {
     const haken = element("input", { type: "checkbox", "aria-label": "Erledigt" });
-    const textfeld = element("input", { type: "text", klasse: "still", value: schritt.text, "aria-label": "Schritt", "data-feld": "schritt-" + schritt.id });
+    const textfeld = element("input", { type: "text", klasse: "still", value: schritt.entwurf || schritt.text, "aria-label": "Schritt", "data-feld": "schritt-" + schritt.id });
 
     haken.addEventListener("change", async () => {
-      zustand.schritte = zustand.schritte.filter(eintrag => eintrag.id !== schritt.id);
+      const wiederherstellen = schrittEntfernen(zustand, schritt);
       werkzeug.neuZeichnen();
-      await werkzeug.speichern(kontext.datenbank.from("ba_schritte").update({ erledigt: true }).eq("id", schritt.id));
+      await werkzeug.speichern(kontext.datenbank.from("ba_schritte").update({ erledigt: true }).eq("id", schritt.id), wiederherstellen);
     });
 
-    textfeld.addEventListener("change", async () => {
+    async function textSpeichern() {
       const neuerText = textfeld.value.trim();
-      if (neuerText === schritt.text) return;
+      if (neuerText === schritt.text) { schritt.entwurf = null; return; }
       if (!neuerText) {
-        zustand.schritte = zustand.schritte.filter(eintrag => eintrag.id !== schritt.id);
+        const wiederherstellen = schrittEntfernen(zustand, schritt);
         werkzeug.neuZeichnen();
-        await werkzeug.speichern(kontext.datenbank.from("ba_schritte").delete().eq("id", schritt.id));
+        await werkzeug.speichern(kontext.datenbank.from("ba_schritte").delete().eq("id", schritt.id), wiederherstellen);
         return;
       }
+      const alterText = schritt.text;
       schritt.text = neuerText;
-      await werkzeug.speichern(kontext.datenbank.from("ba_schritte").update({ text: neuerText }).eq("id", schritt.id));
-    });
+      schritt.entwurf = null;
+      await werkzeug.speichern(kontext.datenbank.from("ba_schritte").update({ text: neuerText }).eq("id", schritt.id), () => {
+        // Der getippte Text bleibt als Entwurf im Feld stehen. Beim
+        // nächsten Verlassen des Feldes wird er noch einmal gespeichert.
+        schritt.text = alterText;
+        schritt.entwurf = neuerText;
+      });
+    }
+    textfeld.addEventListener("change", textSpeichern);
+    textfeld.addEventListener("blur", () => { if (schritt.entwurf) textSpeichern(); });
 
     return element("li", { klasse: "schrittzeile" }, haken, textfeld);
   });
@@ -215,6 +240,8 @@ function schritteKarte(werkzeug) {
   let neuerSchritt = null;
   if (zustand.schritte.length < HOECHSTENS_SCHRITTE) {
     const eingabe = element("input", { type: "text", placeholder: "Nächster Schritt", "aria-label": "Nächster Schritt", enterkeyhint: "done", "data-feld": "neuer-schritt" });
+    // Nach einem Speicherfehler steht der Text wieder im Feld.
+    eingabe.value = zustand.neuerSchrittText || "";
 
     neuerSchritt = element("form", {
       klasse: "neuer-schritt",
@@ -225,11 +252,17 @@ function schritteKarte(werkzeug) {
         // Sofort leeren: Ein zweites Enter speichert nichts doppelt, und
         // was während des Speicherns schon getippt wird, bleibt stehen.
         eingabe.value = "";
+        zustand.neuerSchrittText = "";
         const hoechsteNummer = Math.max(0, ...zustand.schritte.map(eintrag => eintrag.reihenfolge || 0));
         const gespeichert = await werkzeug.speichern(
           kontext.datenbank.from("ba_schritte")
             .insert({ text, reihenfolge: hoechsteNummer + 1 })
             .select("id, text, reihenfolge").single(),
+          () => {
+            zustand.neuerSchrittText = text;
+            // Steht der Cursor noch im Feld, übernimmt das Neuzeichnen dessen Inhalt.
+            if (!eingabe.value) eingabe.value = text;
+          },
         );
         if (!gespeichert) return;
         zustand.schritte.push(gespeichert);
@@ -264,8 +297,19 @@ function termineKarte(werkzeug) {
     beiKlick: () => { zustand.bearbeiteterTermin = "neu"; werkzeug.neuZeichnen(); },
   }, "+");
 
+  // Wird das Cockpit neu gezeichnet, während ein Formular offen ist, kommt
+  // dasselbe Formular wieder hinein. So bleibt alles Getippte erhalten.
+  function offenesFormular(termin) {
+    const kennung = termin.id || "neu";
+    if (!zustand.terminFormular || zustand.terminFormular.kennung !== kennung) {
+      zustand.terminFormular = { kennung, inhalt: terminFormular(werkzeug, termin) };
+    }
+    return zustand.terminFormular.inhalt;
+  }
+  if (!zustand.bearbeiteterTermin) zustand.terminFormular = null;
+
   const zeilen = termineSortieren(heute, zustand.termine).map(termin => {
-    if (zustand.bearbeiteterTermin === termin.id) return element("li", {}, terminFormular(werkzeug, termin));
+    if (zustand.bearbeiteterTermin === termin.id) return element("li", {}, offenesFormular(termin));
 
     const countdown = countdownBestimmen(heute, termin);
     return element("li", {},
@@ -284,7 +328,7 @@ function termineKarte(werkzeug) {
   });
 
   if (zustand.bearbeiteterTermin === "neu") {
-    zeilen.unshift(element("li", {}, terminFormular(werkzeug, { id: null, bezeichnung: "", beginn: null, ende: null, hinweis: "" })));
+    zeilen.unshift(element("li", {}, offenesFormular({ id: null, bezeichnung: "", beginn: null, ende: null, hinweis: "" })));
   }
 
   return element("section", { klasse: "karte" },
@@ -302,6 +346,9 @@ function terminFormular(werkzeug, termin) {
   const feldHinweis = element("input", { type: "text", value: termin.hinweis || "", placeholder: "Hinweis", "aria-label": "Hinweis" });
   const meldung = element("p", { klasse: "meldung fehler", role: "alert" });
   const knopfSpeichern = element("button", { type: "submit" }, "Speichern");
+  // Die Kennung eines neuen Termins entsteht schon hier. So legt ein
+  // zweiter Versuch nach einem Fehler nichts doppelt an.
+  const kennung = termin.id || crypto.randomUUID();
 
   function schliessen() {
     zustand.bearbeiteterTermin = null;
@@ -325,20 +372,27 @@ function terminFormular(werkzeug, termin) {
 
     // Während des Speicherns gesperrt, damit doppeltes Tippen keinen
     // Termin doppelt anlegt.
+    meldung.textContent = "";
     knopfSpeichern.disabled = true;
+
+    // Bei einem Fehler bleibt das Formular mit allen Eingaben offen.
+    function nichtGespeichert() {
+      knopfSpeichern.disabled = false;
+      meldung.textContent = "Nicht gespeichert. Bitte erneut versuchen.";
+    }
 
     if (termin.id) {
       const ok = await werkzeug.speichern(kontext.datenbank.from("ba_termine").update(werte).eq("id", termin.id));
-      if (!ok) return;
+      if (!ok) { nichtGespeichert(); return; }
       Object.assign(termin, werte);
     } else {
       const hoechsteNummer = Math.max(0, ...zustand.termine.map(eintrag => eintrag.reihenfolge || 0));
       const neu = await werkzeug.speichern(
         kontext.datenbank.from("ba_termine")
-          .insert({ ...werte, reihenfolge: hoechsteNummer + 1 })
+          .upsert({ ...werte, id: kennung, reihenfolge: hoechsteNummer + 1 })
           .select("id, bezeichnung, beginn, ende, hinweis, schluessel, reihenfolge").single(),
       );
-      if (!neu) return;
+      if (!neu) { nichtGespeichert(); return; }
       zustand.termine.push(neu);
     }
     schliessen();
@@ -347,7 +401,7 @@ function terminFormular(werkzeug, termin) {
   async function loeschen() {
     if (!confirm("„" + termin.bezeichnung + "“ löschen?")) return;
     const ok = await werkzeug.speichern(kontext.datenbank.from("ba_termine").delete().eq("id", termin.id));
-    if (!ok) return;
+    if (!ok) { meldung.textContent = "Nicht gelöscht. Bitte erneut versuchen."; return; }
     zustand.termine = zustand.termine.filter(eintrag => eintrag.id !== termin.id);
     schliessen();
   }
@@ -378,21 +432,22 @@ function terminFormular(werkzeug, termin) {
    Karte 4: Seitenstand
 
    Der Balken reicht bis 60 Seiten (oder weiter, falls es mehr sind).
-   Der Zielbereich 40 bis 50 ist hinterlegt. Außerhalb davon ist der
-   Balken rot, weil die Richtlinie keine Abweichung erlaubt.
+   Der Zielbereich ist hinterlegt. Zu wenige Seiten sind erst in den
+   letzten 14 Tagen rot, zu viele immer (Regel in regeln/seiten.js).
    Antippen führt zur Gliederung.
    ------------------------------------------------------------------------- */
 
-function seitenKarte({ zustand }) {
-  const summe = seitenSumme(zustand.gliederung);
-  const imBereich = seitenImZielbereich(summe);
+function seitenKarte({ zustand, heute }) {
+  const summe = gliederungSumme(zustand.gliederung, "ist_seiten");
+  const abgabe = zustand.termine.find(termin => termin.schluessel === "abgabe");
+  const stand = seitenStand(summe, abgabe && abgabe.beginn ? tageZwischen(heute, abgabe.beginn) : null);
   const skala = Math.max(60, summe);
   const prozent = wert => (wert / skala * 100).toFixed(2) + "%";
   const seitenzahl = String(summe).replace(".", ",");
 
   return element("a", { klasse: "karte seitenkarte", href: "#/schreiben" },
     kartenkopf("Seiten",
-      element("span", { klasse: imBereich ? "gut" : "fehler" }, `${seitenzahl} / ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}`),
+      element("span", { klasse: SEITEN_STAND_KLASSE[stand] }, `${seitenzahl} / ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}`),
     ),
     element("div", {
       klasse: "seitenbalken",
@@ -400,7 +455,7 @@ function seitenKarte({ zustand }) {
       "aria-label": `${seitenzahl} Seiten, Ziel ${SEITEN_MINIMUM} bis ${SEITEN_MAXIMUM}`,
     },
       element("div", { klasse: "zielbereich", style: `left: ${prozent(SEITEN_MINIMUM)}; width: ${prozent(SEITEN_MAXIMUM - SEITEN_MINIMUM)}` }),
-      element("div", { klasse: "fuellung " + (imBereich ? "gut" : "fehler"), style: `width: ${prozent(summe)}` }),
+      element("div", { klasse: "fuellung " + stand, style: `width: ${prozent(summe)}` }),
     ),
     element("p", { klasse: "leise klein" }, "inkl. Abbildungen und Tabellen"),
   );
@@ -432,9 +487,12 @@ function checklisteKarte(werkzeug) {
         anhang.gesamt === 0 ? "Register leer" : `${anhang.abgelegt}/${anhang.gesamt} abgelegt`);
     } else {
       haken.addEventListener("change", async () => {
+        const vorher = punkt.erledigt;
         punkt.erledigt = haken.checked;
         werkzeug.neuZeichnen();
-        await werkzeug.speichern(kontext.datenbank.from("ba_checkpunkte").update({ erledigt: punkt.erledigt }).eq("id", punkt.id));
+        await werkzeug.speichern(
+          kontext.datenbank.from("ba_checkpunkte").update({ erledigt: punkt.erledigt }).eq("id", punkt.id),
+          () => { punkt.erledigt = vorher; });
       });
     }
 
@@ -472,7 +530,8 @@ function claudeKarte(werkzeug) {
 
   async function trennen() {
     const erfolg = await werkzeug.speichern(
-      kontext.datenbank.from("ba_mcp_tokens").delete().not("token_hash", "is", null));
+      kontext.datenbank.from("ba_mcp_tokens").delete().not("token_hash", "is", null),
+      () => {});
     if (!erfolg) return;
     zustand.claudeVerbunden = false;
     werkzeug.neuZeichnen();
@@ -491,5 +550,65 @@ function claudeKarte(werkzeug) {
       element("span", { klasse: "etikett " + (zustand.claudeVerbunden ? "gut" : "") },
         zustand.claudeVerbunden ? "verbunden" : "nicht verbunden")),
     inhalt,
+  );
+}
+
+
+/* -------------------------------------------------------------------------
+   Karte 7: Datensicherung
+
+   Lädt alle eigenen Einträge als eine JSON-Datei herunter. Wann zuletzt
+   gesichert wurde, merkt sich der Browser dieses Geräts, denn auch die
+   Datei liegt nur dort.
+   ------------------------------------------------------------------------- */
+
+const MERKPLATZ_SICHERUNG = "ba-letzte-sicherung";
+
+/* Lädt eine Tabelle vollständig. Supabase liefert höchstens 1000 Zeilen
+   auf einmal, deshalb in Stücken. null bei einem Fehler. */
+async function tabelleVollstaendigLaden(datenbank, tabelle, sortierung) {
+  const STUECK = 1000;
+  const zeilen = [];
+  while (true) {
+    let abfrage = datenbank.from(tabelle).select("*");
+    for (const spalte of sortierung) abfrage = abfrage.order(spalte);
+    const { data: stueck, error: fehler } = await abfrage.range(zeilen.length, zeilen.length + STUECK - 1);
+    if (fehler) return null;
+    zeilen.push(...stueck);
+    if (stueck.length < STUECK) return zeilen;
+  }
+}
+
+function sicherungKarte({ kontext }) {
+  const stand = element("span", { klasse: "leise" });
+  const merkplatz = `${MERKPLATZ_SICHERUNG}-${kontext.sitzung.user.id}`;
+
+  function standZeigen() {
+    const zuletzt = localStorage.getItem(merkplatz);
+    stand.textContent = zuletzt ? "Zuletzt " + datumAnzeigen(zuletzt) : "Noch nie auf diesem Gerät";
+  }
+
+  async function sichern() {
+    knopf.disabled = true;
+    const geladen = await Promise.all(SICHERUNG_TABELLEN.map(([tabelle, sortierung]) =>
+      tabelleVollstaendigLaden(kontext.datenbank, tabelle, sortierung)));
+    knopf.disabled = false;
+    // Lieber keine Datei als eine unvollständige.
+    if (geladen.includes(null)) {
+      kontext.hinweisZeigen("Sichern fehlgeschlagen.");
+      return;
+    }
+    const tabellen = Object.fromEntries(SICHERUNG_TABELLEN.map(([tabelle], stelle) => [tabelle, geladen[stelle]]));
+    const heute = heuteAlsText();
+    dateiHerunterladen(sicherungDateiname(heute), sicherungInhalt(tabellen, new Date().toISOString()), "application/json");
+    localStorage.setItem(merkplatz, heute);
+    standZeigen();
+  }
+
+  const knopf = element("button", { type: "button", klasse: "zweitrangig", beiKlick: sichern }, "Sichern");
+  standZeigen();
+  return element("section", { klasse: "karte" },
+    kartenkopf("Sicherung"),
+    element("div", { klasse: "claudezeile" }, stand, knopf),
   );
 }
