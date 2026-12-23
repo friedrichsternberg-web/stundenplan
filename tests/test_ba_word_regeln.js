@@ -31,7 +31,7 @@ const WURZEL = (function () {
 
 const regeln = eval(
   ["vorgaben_hwr", "seiten", "schreiben", "word"].map(function (name) { return lies(WURZEL + "/ba-cockpit/regeln/" + name + ".js"); }).join("\n") +
-  "\n({ wordSeiten, wordSeitenGenau, wordKapitel, wordKapitelText, wordAbgleich, gliederungBaum, gliederungSeiten })",
+  "\n({ wordSeiten, wordSeitenGenau, wordKapitel, wordKapitelText, wordAbgleich, wordAdressePruefen, wordStartlink, gliederungBaum, gliederungSeiten })",
 );
 
 let fehlschlaege = 0;
@@ -174,6 +174,23 @@ gleich("Ohne Kennung aus Word: gleicher Titel in zwei Kapiteln bleibt getrennt",
   })(), [6, 0]);
 gleich("Länge unbekannt: eingetragene Ist-Seiten bleiben",
   regeln.wordAbgleich(kapitelAus(ohneMarken), [punkt("e", null, 1, "Eins", { ist_seiten: 4 })], kennung).zeilen.find(z => z.id === "e"), undefined);
+
+
+/* --- In Word öffnen ----------------------------------------------------- */
+
+const adresse = function (eingabe) { return regeln.wordAdressePruefen(eingabe).adresse; };
+const abgelehnt = function (eingabe) { return regeln.wordAdressePruefen(eingabe).fehler.slice(0, 20); };
+gleich("Pfad aus Word, Leerzeichen und Umlaute", adresse(" https://d.docs.live.net/abc123/Uni/Meine Übung.docx \n"), "https://d.docs.live.net/abc123/Uni/Meine%20%C3%9Cbung.docx");
+gleich("OneDrive der Hochschule, ohne ?web=1", adresse("https://hwr-my.sharepoint.com/personal/x/Documents/BA.docx?web=1"), "https://hwr-my.sharepoint.com/personal/x/Documents/BA.docx");
+gleich("Anführungszeichen fallen weg", adresse('"https://d.docs.live.net/a/BA.docx"'), "https://d.docs.live.net/a/BA.docx");
+gleich("Trennzeichen kann den Link nicht verändern", adresse("https://a.de/x|y.docx"), "https://a.de/x%7Cy.docx");
+gleich("Pfad auf dem PC", abgelehnt('"C:\\Users\\f\\OneDrive\\BA.docx"'), "Das ist ein Pfad auf");
+gleich("Pfad im Netzwerk", abgelehnt("\\\\server\\BA.docx"), "Das ist ein Pfad auf");
+gleich("Freigabelink", abgelehnt("https://1drv.ms/w/s!abc"), "Das ist ein Freigabe");
+gleich("Unverschlüsselt", abgelehnt("http://a.de/BA.docx"), "Die Adresse muss mit");
+gleich("Skript statt Adresse", abgelehnt("javascript:alert(1)//.docx"), "Die Adresse muss mit");
+gleich("Leer und Unsinn", [abgelehnt(""), abgelehnt("BA")], ["Das ist keine Adress", "Das ist keine Adress"]);
+gleich("Link startet Word zum Bearbeiten", regeln.wordStartlink("https://a.de/BA.docx"), "ms-word:ofe|u|https://a.de/BA.docx");
 
 
 ausgabe.push(fehlschlaege === 0

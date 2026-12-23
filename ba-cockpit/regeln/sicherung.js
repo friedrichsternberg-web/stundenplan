@@ -32,6 +32,7 @@ const SICHERUNG_TABELLEN = [
   ["ba_ki_protokoll", ["id"]],
   ["ba_gespraeche", ["id"]],
   ["ba_anhang", ["id"]],
+  ["ba_boards", ["id"]],
   ["ba_notizen", ["id"]],
 ];
 
