@@ -16,6 +16,7 @@
      zeile(eintrag)                             → { titel, details: [Text], marken: [{ text, klasse }], ebene },
      felder: [{ name, beschriftung, art, optionen, leerOption, pflicht,
                 platzhalter, vorschlaege, sichtbar, speichern }],
+     ziel(eintrag)                              (optional, Adresse: Antippen öffnet diese Seite statt des Formulars),
      schnellHaken: { feld, beschriftung,        (optional, Haken direkt in der Zeile),
                      ergaenzen(wert) }          (optional, weitere Spalten, die mitgespeichert werden),
      eingebettet: true                          (optional, ohne eigene Karte, für Listen in einer Karte),
@@ -196,16 +197,19 @@ function eintragszeile(werkzeug, eintrag) {
   return zeile;
 }
 
-/* Der Knopf mit Titel, Details und Etiketten. Antippen öffnet das Formular. */
+/* Der Knopf mit Titel, Details und Etiketten. Antippen öffnet das Formular
+   oder, wenn die Liste ein Ziel nennt, dessen Seite. */
 function zeilenknopf(werkzeug, eintrag) {
   const { einstellung, zustand } = werkzeug;
   const darstellung = einstellung.zeile(eintrag);
 
-  const knopf = element("button", {
+  const alsLink = { klasse: "eintragszeile", href: einstellung.ziel && einstellung.ziel(eintrag) };
+  const alsKnopf = {
     type: "button",
     klasse: "eintragszeile",
     beiKlick: () => { zustand.bearbeitet = eintrag.id; werkzeug.neuZeichnen(); },
-  },
+  };
+  const knopf = element(einstellung.ziel ? "a" : "button", einstellung.ziel ? alsLink : alsKnopf,
     element("span", { klasse: "eintragstext" },
       element("span", { klasse: darstellung.titelKlasse || "" }, darstellung.titel),
       ...(darstellung.details || [])

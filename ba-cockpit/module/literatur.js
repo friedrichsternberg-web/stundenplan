@@ -22,6 +22,7 @@ const LITERATUR_REITER = [
 const QUELLEN_SPALTEN = "id, erstellt_am, typ, autoren, jahr, titel, herausgeber, sammelwerk, zeitschrift, jahrgang, heft, "
   + "ort, auflage, seite_von, seite_bis, website_name, doi, url, abrufdatum, status, wissenschaftlich, "
   + "primaerquelle, standardwerk, kapitel_id, pdf_vorhanden, pdf_dateiname";
+const ZITAT_SPALTEN = "id, erstellt_am, quelle_id, kapitel_id, seite_von, seite_bis, inhalt, woertlich, geprueft";
 
 const MODUL_LITERATUR = {
   schluessel: "literatur",
@@ -54,7 +55,7 @@ async function literaturLaden(kontext) {
     kontext.datenbank.from("ba_quellen").select(QUELLEN_SPALTEN).order("erstellt_am"),
     kontext.datenbank.from("ba_bausteine").select("id, erstellt_am, name, reihenfolge").order("reihenfolge").order("erstellt_am"),
     kontext.datenbank.from("ba_quellen_bausteine").select("quelle_id, baustein_id"),
-    kontext.datenbank.from("ba_gliederung").select("id, erstellt_am, parent_id, position, titel"),
+    kontext.datenbank.from("ba_gliederung").select(GLIEDERUNG_SPALTEN),
   ]);
   if (antworten.some(antwort => antwort.error)) return null;
   const [quellen, bausteine, zuordnungen, gliederung] = antworten.map(antwort => antwort.data);
@@ -89,16 +90,22 @@ async function quellenZeigen(inhalt, kontext) {
   const listenBereich = element("div");
   inhalt.replaceChildren(vorschauBereich, listenBereich);
 
-  const typIst = (...typen) => werte => typen.includes(werte.typ);
-  const kapitelOptionen = () => gliederungBaum(daten.gliederung)
-    .map(({ punkt, nummer }) => [punkt.id, `${nummer} ${punkt.titel}`]);
+  eintragslisteZeigen(listenBereich, kontext, {
+    ...quellenEinstellung(kontext, daten),
+    laden: async () => daten.quellen,
+    kopfZusatz: (quellen, werkzeug) => zoteroKnopf(kontext, werkzeug, daten, vorschauBereich),
+  });
+}
 
-  const einstellung = {
+/* Die Quellenliste. Die Kapitelseite nutzt dieselbe Einstellung. */
+function quellenEinstellung(kontext, daten) {
+  const typIst = (...typen) => werte => typen.includes(werte.typ);
+
+  return {
     tabelle: "ba_quellen",
     spalten: QUELLEN_SPALTEN,
     titel: "Quellen",
     leer: "Noch keine Quellen.",
-    laden: async () => daten.quellen,
     sortieren: quellen => {
       const rang = status => QUELLEN_STATUS.findIndex(([wert]) => wert === status);
       return [...quellen].sort((erste, zweite) =>
@@ -120,7 +127,6 @@ async function quellenZeigen(inhalt, kontext) {
         titelKlasse: quelle.status === "aussortiert" ? "leise" : "",
       };
     },
-    kopfZusatz: (quellen, werkzeug) => zoteroKnopf(kontext, werkzeug, daten, vorschauBereich),
     pruefen: werte => {
       if (werte.jahr !== null && (!Number.isInteger(werte.jahr) || werte.jahr < 1500 || werte.jahr > 2100)) return "Jahr ungültig.";
       for (const feld of ["seite_von", "seite_bis"]) {
@@ -166,7 +172,7 @@ async function quellenZeigen(inhalt, kontext) {
       { name: "status", beschriftung: "Status", art: "auswahl", optionen: QUELLEN_STATUS },
       { name: "bausteine", beschriftung: "Theoriebausteine", art: "mehrfach", speichern: false,
         optionen: () => daten.bausteine.map(baustein => [baustein.id, baustein.name]) },
-      { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: kapitelOptionen },
+      { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: () => kapitelAuswahl(daten.gliederung) },
       { name: "wissenschaftlich", beschriftung: "Wissenschaftlich", art: "haken" },
       { name: "primaerquelle", beschriftung: "Primärquelle", art: "haken" },
       { name: "standardwerk", beschriftung: "Standardwerk", art: "haken" },
@@ -174,8 +180,6 @@ async function quellenZeigen(inhalt, kontext) {
       { name: "pdf_dateiname", beschriftung: "Dateiname", art: "text", sichtbar: werte => werte.pdf_vorhanden },
     ],
   };
-
-  eintragslisteZeigen(listenBereich, kontext, einstellung);
 }
 
 /* Legt Zuordnungen von Quellen zu Theoriebausteinen an. Schon vorhandene
@@ -295,16 +299,21 @@ async function zitateZeigen(inhalt, kontext) {
     inhalt.replaceChildren(element("p", { klasse: "karte fehler" }, "Laden fehlgeschlagen."));
     return;
   }
-  const zusaetze = jahresZusaetze(daten.quellen);
+  eintragslisteZeigen(inhalt, kontext, zitatEinstellung(daten));
+}
+
+/* Die Zitatliste. Die Kapitelseite nutzt dieselbe Einstellung, nennt das
+   Kapitel aber nur, wo es ein Unterpunkt ist ("kapitelText"). */
+function zitatEinstellung(daten, kapitelText = zitat => kapitelName(daten.gliederung, zitat.kapitel_id)) {
   const quelleVon = zitat => daten.quellen.find(quelle => quelle.id === zitat.quelle_id);
   const belegVon = zitat => {
     const quelle = quelleVon(zitat);
-    return quelle ? kurzbeleg(quelle, zusaetze, zitat.seite_von, zitat.seite_bis, zitat.woertlich) : "";
+    return quelle ? kurzbeleg(quelle, jahresZusaetze(daten.quellen), zitat.seite_von, zitat.seite_bis, zitat.woertlich) : "";
   };
 
-  eintragslisteZeigen(inhalt, kontext, {
+  return {
     tabelle: "ba_zitate",
-    spalten: "id, erstellt_am, quelle_id, seite_von, seite_bis, inhalt, woertlich, geprueft",
+    spalten: ZITAT_SPALTEN,
     titel: "Zitate",
     leer: daten.quellen.length ? "Noch keine Zitate." : "Zuerst eine Quelle anlegen.",
     sortieren: zitate => [...zitate].sort((erstes, zweites) => belegVon(erstes).replace(/^Vgl\. /, "")
@@ -312,7 +321,7 @@ async function zitateZeigen(inhalt, kontext) {
     neu: () => ({ woertlich: false, geprueft: false }),
     zeile: zitat => ({
       titel: zitat.inhalt,
-      details: [belegVon(zitat)],
+      details: [belegVon(zitat), kapitelText(zitat)],
       marken: [
         zitat.woertlich ? { text: "wörtlich", klasse: "akzent" } : null,
         { text: "geprüft", klasse: zitat.geprueft ? "gut" : "fehlt" },
@@ -330,16 +339,16 @@ async function zitateZeigen(inhalt, kontext) {
       { name: "quelle_id", beschriftung: "Quelle", art: "auswahl", pflicht: true,
         optionen: () => daten.quellen
           .filter(quelle => quelle.status !== "aussortiert")
-          .map(quelle => [quelle.id, `${quellenKurzname(quelle, zusaetze)}: ${quelle.titel}`.slice(0, 80)]) },
+          .map(quelle => [quelle.id, `${quellenKurzname(quelle, jahresZusaetze(daten.quellen))}: ${quelle.titel}`.slice(0, 80)]) },
       { name: "seite_von", beschriftung: "Seite von", art: "zahl" },
       { name: "seite_bis", beschriftung: "Seite bis", art: "zahl" },
       { name: "inhalt", beschriftung: "Inhalt", art: "mehrzeilig", pflicht: true, platzhalter: "In eigenen Stichworten" },
+      { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: () => kapitelAuswahl(daten.gliederung) },
       { name: "woertlich", beschriftung: "Wörtlich", art: "haken" },
       { name: "geprueft", beschriftung: "Im Original geprüft", art: "haken" },
     ],
-  });
+  };
 }
-
 
 
 /* -------------------------------------------------------------------------

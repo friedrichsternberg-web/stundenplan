@@ -70,6 +70,10 @@ echo "== BA-Cockpit: Seitenzahlen der Gliederung =="
 osascript -l JavaScript tests/test_ba_seiten_regeln.js
 
 echo
+echo "== BA-Cockpit: Kapitelseite =="
+osascript -l JavaScript tests/test_ba_kapitel_regeln.js
+
+echo
 echo "== BA-Cockpit: Datensicherung vollstaendig =="
 osascript -l JavaScript tests/test_ba_sicherung_regeln.js
 

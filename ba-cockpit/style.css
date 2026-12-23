@@ -314,11 +314,11 @@ button.zweitrangig {
 
   .kopf, .hinweisleiste, .modulbereich {
     width: 100%;
-    max-width: 1240px;
+    max-width: 1880px;
     margin-left: auto;
     margin-right: auto;
   }
-  .hinweisleiste { width: calc(100% - 64px); max-width: 1176px; }
+  .hinweisleiste { width: calc(100% - 64px); max-width: 1816px; }
 
   .spalten {
     display: grid;
@@ -328,8 +328,36 @@ button.zweitrangig {
     align-items: start;
   }
 
+  /* Gleich breite Karten in Reihen. Karten einer Reihe sind gleich hoch,
+     der Abstand kommt hier vom Raster statt von den Karten. */
+  .raster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .raster > *, .raster > div > .karte { margin-bottom: 0; }
+  /* Eine Eintragsliste steckt in einem eigenen Bereich und füllt ihn aus. */
+  .raster > div { display: grid; }
+  .raster > .breit { grid-column: 1 / -1; }
+  .raster > .breit > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  /* Oben in der zweiten Spalte steht auch ein erster Eintrag. */
+  .raster > .breit > ul > li:nth-child(2) { border-top: none; }
+
+  /* Gliederung: Seitenstand links, Kapitel rechts daneben. */
+  .seitenspalte { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 16px; align-items: start; }
+
   .reiterleiste { max-width: 560px; }
   .eintragsformular { max-width: 640px; }
+}
+
+/* Großer Bildschirm: Auf der Startseite stehen oben drei Karten und
+   darunter zwei. Gibt es nichts, was hakt, sind es oben ebenfalls zwei. */
+@media (min-width: 1500px) {
+  .startraster { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .startraster > * { grid-column: span 3; }
+  .startraster:has(> .hakt) > :nth-child(-n + 3) { grid-column: span 2; }
+  .startraster > .hakt > ul { display: block; }
+  .startraster > .hakt > ul > li:nth-child(2) { border-top: 1px solid var(--linie); }
 }
 
 
@@ -356,6 +384,7 @@ button.zweitrangig {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  min-height: 26px;
   margin-bottom: 8px;
 }
 
@@ -376,6 +405,10 @@ button.zweitrangig {
   background: transparent;
   color: var(--akzent);
 }
+
+/* In einer Karte schließt das Zeichen mit dem Rand ab, und alle
+   Überschriften sind gleich hoch. Die Fläche zum Tippen bleibt groß. */
+.kartenkopf .symbolknopf { margin: -12px -14px -12px 0; }
 
 button.gefahr { color: var(--fehler); }
 
@@ -859,7 +892,7 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 
 .menue { position: relative; }
 .menue > .symbolknopf { display: flex; align-items: center; justify-content: center; margin-right: -10px; }
-.menue svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.menue svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .menuefeld {
   position: absolute;
@@ -871,7 +904,7 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
 }
 .menuefeld > * + * { border-top: 1px solid var(--linie); margin-top: 12px; padding-top: 12px; }
-.menuefeld > button { width: 100%; min-height: 0; padding-bottom: 0; text-align: left; border-radius: 0; }
+.menuefeld .konto { min-width: 0; overflow-wrap: anywhere; }
 
 .menuezeile {
   display: flex;
@@ -926,3 +959,14 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
   }
   .etappeninhalt .eingebettet { border-top: none; padding-top: 0; }
 }
+
+
+/* -------------------------------------------------------------------------
+   Kapitelseite
+   ------------------------------------------------------------------------- */
+
+.zurueck { display: inline-block; padding: 4px 0 12px; }
+.kapiteltitel { margin: 0; font-size: 20px; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.kapitelkopf .etikett { flex: none; align-self: flex-start; }
+.unterpunkte { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.unterpunkte a { color: inherit; text-decoration: none; }
