@@ -1,1 +1,1 @@
-const SEITEN_VERSION = "ffd069db";
+const SEITEN_VERSION = "6a9ee063";

@@ -272,14 +272,15 @@ async function startdatenSicherstellen() {
    Ohne oder mit unbekannter Angabe erscheint die Startseite.
    Der erste Teil der Adresse nennt das Modul, ein zweiter Teil eine
    Unterseite: #/nachweise/ki öffnet im Modul Nachweise den Reiter KI.
+   Ein dritter Teil nennt einen Eintrag: #/schreiben/kapitel/<Kennung>.
    Welche Unterseiten es gibt, entscheidet das Modul selbst. */
 function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
   if (!geruest) return;
 
-  const [gesuchterSchluessel, unterseite = ""] = window.location.hash
+  const [gesuchterSchluessel, unterseite = "", eintrag = ""] = window.location.hash
     .replace(/^#\/?/, "")
     .split("/");
-  let modul = MODULE.find(eintrag => eintrag.schluessel === gesuchterSchluessel);
+  let modul = MODULE.find(anderes => anderes.schluessel === gesuchterSchluessel);
   if (!modul) {
     modul = MODULE[0];
     // replaceState statt einer neuen Adresse, damit die Zurück-Taste
@@ -289,11 +290,11 @@ function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
 
   geruest.ueberschrift.textContent = modul.titel;
   document.title = modul.titel + " · BA-Cockpit";
-  for (const eintrag of geruest.reiter) {
-    if (eintrag.dataset.modul === modul.schluessel) {
-      eintrag.setAttribute("aria-current", "page");
+  for (const link of geruest.reiter) {
+    if (link.dataset.modul === modul.schluessel) {
+      link.setAttribute("aria-current", "page");
     } else {
-      eintrag.removeAttribute("aria-current");
+      link.removeAttribute("aria-current");
     }
   }
 
@@ -315,6 +316,7 @@ function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
     datenbank,
     sitzung: geruest.sitzung,
     unterseite: modul.schluessel === gesuchterSchluessel ? unterseite : "",
+    eintrag,
     istNochAktuell: () => geruest !== null && eigeneNummer === aufrufNummer,
     hinweisZeigen,
   });

@@ -36,7 +36,8 @@ const MODUL_NACHWEISE = {
     const listenbereich = element("div", {}, element("p", { klasse: "leise" }, "Lädt …"));
     bereich.replaceChildren(reiterleiste("nachweise", NACHWEIS_REITER, gewaehlt), listenbereich);
 
-    eintragslisteZeigen(listenbereich, kontext, NACHWEIS_LISTEN[gewaehlt]);
+    if (gewaehlt === "fragen") fragenZeigen(listenbereich, kontext);
+    else eintragslisteZeigen(listenbereich, kontext, NACHWEIS_LISTEN[gewaehlt]);
   },
 };
 
@@ -55,11 +56,15 @@ function neuesteZuerst(eintraege) {
     || (zweiter.erstellt_am || "").localeCompare(erster.erstellt_am || ""));
 }
 
-const NACHWEIS_LISTEN = {
+const FRAGEN_SPALTEN = "id, erstellt_am, frage, ansprechpartner, thema, status, datum, ergebnis, kapitel_id";
 
-  fragen: {
+/* Die offenen Fragen. Die Kapitelseite nutzt dieselbe Einstellung.
+   "punkte" liefert die Gliederung für die Auswahl des Kapitels,
+   "kapitelText" seinen Namen in der Zeile. */
+function fragenEinstellung(punkte, kapitelText = frage => kapitelName(punkte(), frage.kapitel_id)) {
+  return {
     tabelle: "ba_fragen",
-    spalten: "id, erstellt_am, frage, ansprechpartner, thema, status, datum, ergebnis",
+    spalten: FRAGEN_SPALTEN,
     titel: "Offene Fragen",
     leer: "Keine Fragen.",
     sortieren: fragenSortieren,
@@ -67,7 +72,8 @@ const NACHWEIS_LISTEN = {
     zeile: frage => ({
       titel: frage.frage,
       details: [
-        [frage.ansprechpartner, frage.thema, frage.datum ? datumAnzeigen(frage.datum) : ""].filter(Boolean).join(" · "),
+        [frage.ansprechpartner, frage.thema, frage.datum ? datumAnzeigen(frage.datum) : "", kapitelText(frage)]
+          .filter(Boolean).join(" · "),
         frage.ergebnis,
       ],
       marken: [{ text: bezeichnungVon(FRAGE_STATUS, frage.status), klasse: FRAGE_STATUS_KLASSE[frage.status] }],
@@ -81,10 +87,20 @@ const NACHWEIS_LISTEN = {
       { name: "thema", beschriftung: "Thema", art: "text" },
       { name: "status", beschriftung: "Status", art: "auswahl", optionen: FRAGE_STATUS },
       { name: "datum", beschriftung: "Datum", art: "datum" },
+      { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: () => kapitelAuswahl(punkte()) },
       { name: "ergebnis", beschriftung: "Ergebnis", art: "mehrzeilig", platzhalter: "Stichworte, keine Zahlen" },
     ],
-  },
+  };
+}
 
+async function fragenZeigen(bereich, kontext) {
+  const gliederung = await tabelleLaden(kontext, "ba_gliederung", GLIEDERUNG_SPALTEN);
+  if (!kontext.istNochAktuell()) return;
+  // Ohne Gliederung fehlt nur die Auswahl des Kapitels.
+  eintragslisteZeigen(bereich, kontext, fragenEinstellung(() => gliederung || []));
+}
+
+const NACHWEIS_LISTEN = {
   ki: {
     tabelle: "ba_ki_protokoll",
     spalten: "id, erstellt_am, werkzeug, version, datum, einsatzform, betroffene_teile, prompt, output_kurz, eigene_pruefung",
