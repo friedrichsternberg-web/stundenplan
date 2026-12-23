@@ -2,43 +2,107 @@
    BA-Cockpit – Gestaltung
 
    Mobile first: Die Grundregeln gelten für das iPhone, mit der
-   Navigation als Leiste am unteren Rand. Ab 768 Pixel Breite (Tablet,
-   Laptop) wandert die Navigation als Seitenleiste nach links.
-   Farben und Rundungen entsprechen dem Planer, damit beide Apps
-   zusammenpassen.
+   Navigation als schwebender Leiste am unteren Rand. Ab 768 Pixel Breite
+   (Tablet, Laptop) wandert die Navigation als Seitenleiste nach links.
+
+   Das Aussehen folgt "Liquid Glass": Karten und Leisten sind
+   durchscheinendes Glas vor einem weichen Farbverlauf. Woraus das Glas
+   besteht, steht nur im Abschnitt "Glas"; Farben stehen nur hier oben.
    ========================================================================= */
 
 :root {
-  /* Kästchen und Datumsfelder zeichnet der Browser selbst. Damit sind sie
-     im Dunkelmodus ebenfalls dunkel. */
-  color-scheme: light dark;
-  --hintergrund: #f4f5f7;
+  /* Kästchen und Datumsfelder zeichnet der Browser selbst. Mit color-scheme
+     passen sie zu hell oder dunkel. */
+  color-scheme: light;
+
+  --hintergrund: #e9effb;
+  --fleck-1: #bcd4ff;
+  --fleck-2: #dccbff;
+  --fleck-3: #bfeee6;
+  --fleck-4: #ffdfcc;
+
+  --verlauf:
+    radial-gradient(55vmax 45vmax at 8% 4%, var(--fleck-1), transparent 70%),
+    radial-gradient(50vmax 45vmax at 96% 14%, var(--fleck-2), transparent 70%),
+    radial-gradient(55vmax 45vmax at 82% 98%, var(--fleck-3), transparent 70%),
+    radial-gradient(45vmax 40vmax at 12% 92%, var(--fleck-4), transparent 70%),
+    var(--hintergrund);
+
+  /* Glas: Füllung, Lichtkante oben links und unten rechts, Schatten. */
+  --glas: rgba(255, 255, 255, .56);
+  --glas-dicht: rgba(250, 252, 255, .84);
+  --glas-leiste: rgba(246, 249, 255, .82);
+  --kante-hell: rgba(255, 255, 255, .95);
+  --kante-matt: rgba(255, 255, 255, .28);
+  --glanz: rgba(255, 255, 255, .75);
+  --innenlicht: inset 0 1px 1px rgba(255, 255, 255, .7), inset 0 -10px 24px -16px rgba(255, 255, 255, .9);
+  --schatten: 0 1px 2px rgba(31, 48, 92, .06), 0 10px 30px -8px rgba(31, 48, 92, .16);
+  --schatten-hoch: 0 2px 4px rgba(31, 48, 92, .07), 0 20px 44px -10px rgba(31, 48, 92, .26);
+
+  /* Volle Fläche für Aufklapplisten des Browsers und als Ersatz für Glas. */
   --flaeche: #ffffff;
-  --linie: #dcdfe4;
-  --schrift: #1c1f23;
-  --schrift-leise: #6b7280;
-  --akzent: #2f6fed;
+  /* Eingabefelder, Leisten und Zeilen unter der Maus. */
+  --mulde: rgba(255, 255, 255, .6);
+  --rinne: rgba(38, 60, 112, .1);
+  --hauch: rgba(255, 255, 255, .6);
+  --linie: rgba(38, 60, 112, .13);
+  --feldrand: rgba(38, 60, 112, .2);
+
+  --schrift: #161b26;
+  --schrift-leise: #535d72;
+  --akzent: #1b54c9;
+  --akzent-flaeche: linear-gradient(180deg, #4381f7, #1f5fe0);
   --akzent-schrift: #ffffff;
-  --gut: #1f9d55;
-  --warnung: #c77700;
-  --fehler: #d13c3c;
-  --schatten: 0 1px 3px rgba(0, 0, 0, .08);
-  --rundung: 10px;
-  /* Höhe der Navigationsleiste auf dem iPhone, ohne den Home-Balken. */
-  --leistenhoehe: 56px;
+  --gut: #0e6631;
+  --warnung: #854a00;
+  --fehler: #b32020;
+
+  --rundung: 14px;
+  --rundung-karte: 24px;
+  /* Höhe der Navigationsleiste auf dem iPhone, ohne den Abstand darunter. */
+  --leistenhoehe: 60px;
+  --leistenabstand: max(12px, calc(env(safe-area-inset-bottom) - 6px));
+
+  /* Federnde Bewegung mit leichtem Überschwingen und eine ruhige ohne. */
+  --feder: cubic-bezier(.34, 1.5, .64, 1);
+  --ruhig: cubic-bezier(.22, .8, .3, 1);
 }
 
-/* Dunkle Farben, wenn das iPhone oder der Laptop auf Dunkelmodus steht. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --hintergrund: #16181c;
-    --flaeche: #1f2227;
-    --linie: #33373e;
-    --schrift: #e8eaed;
-    --schrift-leise: #9aa0a8;
-    --akzent: #5b8ef5;
-    --schatten: none;
-  }
+/* Dunkle Farben. Ob hell oder dunkel gilt, entscheidet farbschema.js nach
+   der Auswahl im Zahnrad oder nach dem Gerät. */
+:root[data-farben="dunkel"] {
+  color-scheme: dark;
+
+  --hintergrund: #0d111c;
+  --fleck-1: #1a3272;
+  --fleck-2: #39236b;
+  --fleck-3: #0c434b;
+  --fleck-4: #38203a;
+
+  --glas: rgba(255, 255, 255, .075);
+  --glas-dicht: rgba(27, 32, 48, .86);
+  --glas-leiste: rgba(27, 32, 48, .82);
+  --kante-hell: rgba(255, 255, 255, .42);
+  --kante-matt: rgba(255, 255, 255, .07);
+  --glanz: rgba(255, 255, 255, .11);
+  --innenlicht: inset 0 1px 1px rgba(255, 255, 255, .1), inset 0 -10px 24px -16px rgba(255, 255, 255, .14);
+  --schatten: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -8px rgba(0, 0, 0, .5);
+  --schatten-hoch: 0 2px 4px rgba(0, 0, 0, .35), 0 22px 48px -10px rgba(0, 0, 0, .7);
+
+  --flaeche: #1b2030;
+  --mulde: rgba(255, 255, 255, .07);
+  --rinne: rgba(255, 255, 255, .1);
+  --hauch: rgba(255, 255, 255, .08);
+  --linie: rgba(255, 255, 255, .11);
+  --feldrand: rgba(255, 255, 255, .17);
+
+  --schrift: #eef1f8;
+  --schrift-leise: #a9b2c6;
+  --akzent: #9dbfff;
+  --akzent-flaeche: linear-gradient(180deg, #4a80f0, #2f63d8);
+  --gut: #55d38a;
+  --warnung: #f5b454;
+  --fehler: #ff8a8a;
 }
 
 * { box-sizing: border-box; }
@@ -46,13 +110,16 @@
 /* Wenn der Browser ein Feld oder einen Knopf ins Bild scrollt, soll er
    nicht unter der festen Kopfzeile oder der Navigationsleiste landen. */
 html {
+  /* Steht hier und nicht bei body, sonst verdeckte es den Farbverlauf. */
+  background: var(--hintergrund);
   scroll-padding-top: calc(env(safe-area-inset-top) + 72px);
-  scroll-padding-bottom: calc(var(--leistenhoehe) + env(safe-area-inset-bottom) + 16px);
+  scroll-padding-bottom: calc(var(--leistenhoehe) + var(--leistenabstand) + 16px);
+  /* Erlaubt es, beim Aufklappen bis zur natürlichen Höhe zu animieren. */
+  interpolate-size: allow-keywords;
 }
 
 body {
   margin: 0;
-  background: var(--hintergrund);
   color: var(--schrift);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 17px;
@@ -63,10 +130,23 @@ body {
   padding-right: env(safe-area-inset-right);
   /* Verhindert, dass iOS die Schrift beim Drehen ungefragt vergrößert. */
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Der Farbverlauf hinter dem Glas. Er steht fest und bewegt sich nicht:
+   Sonst müsste das Gerät die Unschärfe jeder Karte dauernd neu berechnen,
+   und das kostet Akku. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--verlauf);
 }
 
 h1 {
   font-size: 28px;
+  letter-spacing: -.02em;
   margin: 0;
 }
 
@@ -77,12 +157,74 @@ h1 {
 
 .ladehinweis { padding: calc(env(safe-area-inset-top) + 24px) 16px; }
 
+
+/* -------------------------------------------------------------------------
+   Glas
+
+   Durchscheinende Füllung, innere Lichter, eine feine Lichtkante (::after)
+   und bei Karten ein Glanz, der der Maus folgt (::before).
+
+   Unschärfe bekommen nur Navigation, Kopfzeile und Einstellungen, denn nur
+   unter ihnen läuft Inhalt durch. Hinter den Karten liegt allein der weiche
+   Farbverlauf. Dort sähe man die Unschärfe nicht, sie würde nur bremsen.
+   ------------------------------------------------------------------------- */
+
+.karte, .navigation, .menue > .symbolknopf {
+  background: var(--glas);
+  box-shadow: var(--schatten), var(--innenlicht);
+}
+/* Eine große Unschärfe lässt in schmalen Leisten am Rand den scharfen Text
+   durch. Deshalb ist sie hier klein und die Füllung dafür dichter. */
+.navigation, .menue > .symbolknopf, .menuefeld {
+  -webkit-backdrop-filter: blur(9px) saturate(150%);
+  backdrop-filter: blur(9px) saturate(150%);
+}
+
 .karte {
-  background: var(--flaeche);
-  border-radius: var(--rundung);
-  box-shadow: var(--schatten);
-  padding: 16px;
+  position: relative;
+  /* Hält den Glanz (z-index -1) innerhalb der Karte. */
+  isolation: isolate;
+  border-radius: var(--rundung-karte);
+  padding: 18px;
   margin-bottom: 16px;
+  transition: transform .45s var(--ruhig), box-shadow .45s var(--ruhig);
+}
+
+/* Der Verlauf füllt nur den Rand: Die Maske schneidet die Mitte heraus. */
+.karte::after, .navigation::after, .menue > .symbolknopf::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--kante-hell), var(--kante-matt) 35%, var(--kante-matt) 65%, var(--kante-hell));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.karte::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(420px circle at var(--licht-x, 50%) var(--licht-y, 0px), var(--glanz), transparent 70%);
+  opacity: 0;
+  transition: opacity .4s;
+  pointer-events: none;
+}
+
+/* Kann der Browser kein Glas oder ist am Gerät "Transparenz reduzieren"
+   eingestellt, sind die Flächen deckend. Das doppelte :root überstimmt
+   auch die dunklen Farben. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:root { --glas: var(--glas-dicht); --glas-leiste: var(--glas-dicht); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root:root { --glas: var(--flaeche); --glas-dicht: var(--flaeche); --glas-leiste: var(--flaeche); }
+  .navigation, .menue > .symbolknopf, .menuefeld { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Eingabefelder und Knöpfe sind mindestens 44 Pixel hoch, die
@@ -97,24 +239,45 @@ input, button, select, textarea {
 
 input, select, textarea {
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--linie);
-  background: var(--flaeche);
+  padding: 10px 14px;
+  border: 1px solid var(--feldrand);
+  background-color: var(--mulde);
   color: var(--schrift);
+  transition: border-color .2s, box-shadow .25s, background-color .2s;
+}
+input::placeholder, textarea::placeholder { color: var(--schrift-leise); opacity: 1; }
+option { background: var(--flaeche); color: var(--schrift); }
+
+/* Beim Tippen leuchtet der Rand des Feldes. */
+input:not([type="checkbox"]):focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--akzent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--akzent) 22%, transparent);
 }
 
 button {
-  padding: 10px 16px;
+  position: relative;
+  padding: 10px 20px;
   border: none;
-  background: var(--akzent);
+  border-radius: 999px;
+  background: var(--akzent-flaeche);
   color: var(--akzent-schrift);
+  font-weight: 600;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45), 0 6px 16px -6px rgba(31, 95, 224, .6);
   cursor: pointer;
+  transition: transform .35s var(--feder), box-shadow .3s, filter .25s, opacity .25s, background-color .25s;
 }
 
 button:disabled { opacity: .5; cursor: default; }
 
-button.zweitrangig {
+/* Knöpfe, die wie Text, ein Zeichen oder eine Zeile aussehen. */
+button.zweitrangig, .symbolknopf, .terminzeile, .eintragszeile, .schalter .entfernen {
   background: transparent;
+  box-shadow: none;
+  font-weight: 400;
+}
+
+button.zweitrangig {
   color: var(--akzent);
   padding-left: 0;
   padding-right: 0;
@@ -170,8 +333,28 @@ button.zweitrangig {
   align-items: center;
   gap: 12px;
   padding: calc(env(safe-area-inset-top) + 12px) 16px 8px;
-  background: var(--hintergrund);
 }
+
+/* Was unter die Kopfzeile scrollt, verschwimmt und läuft unten und an den
+   Seiten weich aus. Die Klasse "gescrollt" setzt bewegung.js. Es ist eine
+   eigene Schicht, denn das Glas des Menüs würde sonst nur die Kopfzeile
+   sehen und nicht die Seite dahinter. */
+.kopf::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -12px;
+  z-index: -1;
+  background: linear-gradient(var(--hintergrund) 40%, transparent);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  -webkit-mask: linear-gradient(#000 72%, transparent), linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(#000 72%, transparent) intersect, linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent);
+  opacity: 0;
+  transition: opacity .3s;
+  pointer-events: none;
+}
+.gescrollt .kopf::before { opacity: 1; }
 
 .hinweisleiste {
   /* Bleibt unter der Kopfzeile stehen, damit ein Fehler auch weiter unten
@@ -180,30 +363,54 @@ button.zweitrangig {
   top: calc(env(safe-area-inset-top) + 68px);
   z-index: 4;
   margin: 0 16px 12px;
-  padding: 10px 12px;
+  padding: 10px 16px;
   border-radius: var(--rundung);
-  background: var(--fehler);
+  background: rgba(190, 38, 38, .92);
   color: #ffffff;
+  box-shadow: var(--schatten), inset 0 1px 1px rgba(255, 255, 255, .35);
 }
 
 .modulbereich {
   max-width: 720px;
   padding: 8px 16px;
-  /* Unten so viel Platz, dass nichts hinter der Navigationsleiste
-     und dem Home-Balken des iPhones verschwindet. */
-  padding-bottom: calc(var(--leistenhoehe) + env(safe-area-inset-bottom) + 24px);
+  /* Unten so viel Platz, dass nichts hinter der Navigationsleiste verschwindet. */
+  padding-bottom: calc(var(--leistenhoehe) + var(--leistenabstand) + 24px);
 }
 
 .navigation {
+  /* Schwebt über dem Inhalt. --platz ist die Nummer des offenen Moduls,
+     --platzzahl die Zahl der Module; daraus ergibt sich, wo die
+     Markierung steht. */
+  --platz: 0;
+  --platzzahl: 4;
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 12px;
+  bottom: var(--leistenabstand);
   z-index: 10;
   display: flex;
-  background: var(--flaeche);
-  border-top: 1px solid var(--linie);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 5px;
+  border-radius: 999px;
+  /* Etwas dichter als die Karten, weil Text darunter durchläuft. */
+  background: var(--glas-leiste);
+}
+.navigation:has(a:nth-of-type(2)[aria-current]) { --platz: 1; }
+.navigation:has(a:nth-of-type(3)[aria-current]) { --platz: 2; }
+.navigation:has(a:nth-of-type(4)[aria-current]) { --platz: 3; }
+
+/* Die Markierung gleitet beim Wechsel zum neuen Modul. */
+.navigation::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / var(--platzzahl));
+  border-radius: 999px;
+  background: var(--hauch);
+  box-shadow: var(--innenlicht), 0 2px 8px -2px rgba(0, 0, 0, .18);
+  transform: translateX(calc(100% * var(--platz)));
+  transition: transform .5s var(--feder);
 }
 
 /* Der Name der App steht nur in der Seitenleiste am Laptop. */
@@ -211,24 +418,27 @@ button.zweitrangig {
 
 .navigation a {
   flex: 1;
-  min-height: var(--leistenhoehe);
+  position: relative;
+  min-height: calc(var(--leistenhoehe) - 10px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
+  border-radius: 999px;
   font-size: 11px;
+  font-weight: 500;
   color: var(--schrift-leise);
   text-decoration: none;
-  /* Kein grauer Kasten beim Antippen auf dem iPhone. */
-  -webkit-tap-highlight-color: transparent;
+  transition: color .3s;
 }
 
 .navigation a[aria-current="page"] { color: var(--akzent); }
 
 .navigation svg {
-  width: 26px;
-  height: 26px;
+  width: 25px;
+  height: 25px;
+  transition: transform .4s var(--feder);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -247,28 +457,50 @@ button.zweitrangig {
 
   .app {
     display: grid;
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: 236px 1fr;
     grid-template-rows: auto auto 1fr;
     min-height: 100vh;
   }
 
   .navigation {
     position: sticky;
-    top: 0;
-    height: 100vh;
+    top: 16px;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    height: calc(100vh - 32px);
+    margin: 16px 0 16px 16px;
     grid-column: 1;
     grid-row: 1 / 4;
     flex-direction: column;
     gap: 4px;
-    padding: 24px 12px;
-    border-top: none;
-    border-right: 1px solid var(--linie);
+    padding: 20px 10px;
+    border-radius: var(--rundung-karte);
+    /* Hier läuft nichts darunter durch, also Glas wie bei den Karten. */
+    background: var(--glas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .navigation .marke {
     display: block;
-    font-weight: 600;
-    padding: 0 12px 16px;
+    height: 44px;
+    line-height: 28px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    padding: 0 14px;
+  }
+
+  /* Hier gleitet die Markierung von oben nach unten: erst der Name der App,
+     dann je Modul eine Zeile mit 44 Pixeln und 4 Pixeln Abstand. */
+  .navigation::before {
+    top: 68px;
+    bottom: auto;
+    left: 10px;
+    width: calc(100% - 20px);
+    height: 44px;
+    border-radius: var(--rundung);
+    transform: translateY(calc(48px * var(--platz)));
   }
 
   .navigation a {
@@ -277,13 +509,10 @@ button.zweitrangig {
     flex-direction: row;
     justify-content: flex-start;
     gap: 12px;
-    padding: 0 12px;
+    padding: 0 14px;
     font-size: 16px;
     border-radius: var(--rundung);
   }
-
-  .navigation a:hover { background: var(--hintergrund); }
-  .navigation a[aria-current="page"] { background: var(--hintergrund); }
 
   .navigation svg { width: 22px; height: 22px; }
 
@@ -310,7 +539,7 @@ button.zweitrangig {
 @media (min-width: 1100px) {
   /* Unter Windows nimmt die Scrollleiste Platz weg. Er bleibt immer
      reserviert, sonst spränge der Inhalt beim Wechsel der Reiter. */
-  html { scrollbar-gutter: stable; }
+  html { scrollbar-gutter: stable; background: var(--verlauf) fixed; }
 
   .kopf, .hinweisleiste, .modulbereich {
     width: 100%;
@@ -400,15 +629,25 @@ button.zweitrangig {
 .symbolknopf {
   min-width: 44px;
   padding: 0;
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1;
-  background: transparent;
   color: var(--akzent);
 }
 
 /* In einer Karte schließt das Zeichen mit dem Rand ab, und alle
    Überschriften sind gleich hoch. Die Fläche zum Tippen bleibt groß. */
-.kartenkopf .symbolknopf { margin: -12px -14px -12px 0; }
+.kartenkopf .symbolknopf { margin: -12px -7px -12px 0; }
+/* Der sichtbare Kreis ist kleiner als die Fläche zum Tippen. */
+.kartenkopf .symbolknopf::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: -1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--akzent) 13%, transparent);
+  box-shadow: var(--innenlicht);
+  transition: background-color .25s;
+}
 
 button.gefahr { color: var(--fehler); }
 
@@ -420,13 +659,30 @@ button.gefahr { color: var(--fehler); }
 ul, ol { list-style: none; margin: 0; padding: 0; }
 
 input[type="checkbox"] {
-  width: 22px;
-  height: 22px;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
   min-height: 0;
   margin: 0;
+  padding: 0;
   flex: none;
-  accent-color: var(--akzent);
+  border-radius: 8px;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08);
+  cursor: pointer;
+  transition: transform .35s var(--feder), border-color .2s, box-shadow .2s;
 }
+input[type="checkbox"]:checked {
+  border-color: transparent;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    var(--akzent-flaeche);
+  background-origin: border-box;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45), 0 3px 8px -3px rgba(31, 95, 224, .6);
+}
+input[type="checkbox"]:disabled { opacity: .55; cursor: default; }
 
 /* Eingabefeld ohne Rahmen, das wie normaler Text aussieht, bis man
    hineintippt. */
@@ -437,7 +693,7 @@ input.still {
   background: transparent;
   padding-left: 4px;
 }
-input.still:focus { border-color: var(--linie); background: var(--flaeche); }
+input.still:focus { background: var(--mulde); }
 
 .knopfzeile {
   display: flex;
@@ -461,14 +717,15 @@ input.still:focus { border-color: var(--linie); background: var(--flaeche); }
 .grosse-zahl {
   /* Ohne eigenen Abstand wächst der Absatzabstand mit der Schrift mit. */
   margin: 0;
-  font-size: 56px;
+  font-size: 60px;
   font-weight: 700;
+  letter-spacing: -.03em;
   line-height: 1.1;
   /* Ziffern gleich breit, damit die Zahl beim Herunterzählen nicht springt. */
   font-variant-numeric: tabular-nums;
 }
 
-.einheit { font-size: 20px; color: var(--schrift-leise); }
+.einheit { font-size: 20px; letter-spacing: 0; color: var(--schrift-leise); }
 
 .abgabe p { margin: 0 0 4px; }
 
@@ -484,13 +741,13 @@ input.still:focus { border-color: var(--linie); background: var(--flaeche); }
 
 .fortschritt {
   display: block;
-  height: 4px;
-  margin-top: 4px;
-  border-radius: 2px;
-  background: var(--linie);
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--rinne);
   overflow: hidden;
 }
-.fortschritt span { display: block; height: 100%; background: var(--akzent); }
+.fortschritt span { display: block; height: 100%; border-radius: inherit; background: var(--akzent-flaeche); }
 
 /* Als Nächstes */
 .schrittzeile, .neuer-schritt {
@@ -517,13 +774,11 @@ input.still:focus { border-color: var(--linie); background: var(--flaeche); }
   align-items: center;
   gap: 12px;
   padding: 8px 0;
-  background: transparent;
   color: var(--schrift);
   text-align: left;
-  border-radius: 0;
 }
 
-.terminzeile.vergangen { opacity: .5; }
+.terminzeile.vergangen { opacity: .6; }
 
 .termintext { display: flex; flex-direction: column; }
 
@@ -564,7 +819,7 @@ input[type="date"] { min-height: 44px; -webkit-appearance: none; appearance: non
   position: relative;
   height: 14px;
   border-radius: 7px;
-  background: var(--linie);
+  background: var(--rinne);
   overflow: hidden;
 }
 
@@ -620,6 +875,7 @@ select {
   -webkit-appearance: none;
   appearance: none;
   padding-right: 36px;
+  text-overflow: ellipsis;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
@@ -634,34 +890,60 @@ select {
    auf kleinen iPhones nichts abgeschnitten wird.
    ------------------------------------------------------------------------- */
 
-.reiterleiste {
+.reiterleiste, .auswahlleiste {
   display: flex;
   gap: 2px;
-  padding: 2px;
-  margin-bottom: 16px;
-  border-radius: var(--rundung);
-  background: var(--linie);
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--rinne);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .08);
 }
+.reiterleiste { margin-bottom: 16px; }
 
-.reiterleiste a {
+.reiterleiste a, .auswahlleiste button {
   flex: 1 1 auto;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  min-height: 36px;
+  min-height: 38px;
   padding: 0 4px;
-  border-radius: calc(var(--rundung) - 2px);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
   color: var(--schrift);
   font-size: 14px;
+  font-weight: 400;
   text-decoration: none;
 }
 
-.reiterleiste a[aria-current="page"] {
-  background: var(--flaeche);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+.reiterleiste a[aria-current="page"], .auswahlleiste button[aria-pressed="true"] { font-weight: 600; }
+
+/* Die Markierung liegt hinter der Schrift und kann deshalb allein gleiten. */
+.reiterleiste a > span { position: relative; }
+.reiterleiste a[aria-current="page"]::before, .auswahlleiste::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--glas-dicht);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .22), inset 0 1px 1px var(--kante-hell);
+  transform-origin: left;
 }
+:root[data-farben="dunkel"] :is(.reiterleiste a[aria-current="page"], .auswahlleiste)::before { background: rgba(255, 255, 255, .17); }
+
+/* Auswahl mit gleich breiten Knöpfen, etwa Auto, Hell, Dunkel. */
+.auswahlleiste { --platz: 0; position: relative; }
+.auswahlleiste button { flex: 1 1 0; }
+.auswahlleiste::before {
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 10px) / 3);
+  transform: translateX(calc((100% + 2px) * var(--platz)));
+  transition: transform .45s var(--feder);
+}
+.auswahlleiste:has(button:nth-of-type(2)[aria-pressed="true"]) { --platz: 1; }
+.auswahlleiste:has(button:nth-of-type(3)[aria-pressed="true"]) { --platz: 2; }
 
 
 /* -------------------------------------------------------------------------
@@ -683,12 +965,10 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
   align-items: flex-start;
   gap: 12px;
   padding: 10px 0;
-  background: transparent;
   color: var(--schrift);
   text-align: left;
   /* Manche Zeilen sind Links zu einer anderen Seite. */
   text-decoration: none;
-  border-radius: 0;
 }
 
 /* overflow-wrap bricht lange Dateinamen um, statt die Karte zu sprengen. */
@@ -709,17 +989,18 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
 }
 
 .etikett {
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 999px;
   font-size: 13px;
   white-space: nowrap;
-  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
   color: var(--schrift-leise);
 }
 .etikett.gut { color: var(--gut); }
 .etikett.warnung { color: var(--warnung); }
 .etikett.akzent { color: var(--akzent); }
-.etikett.fehlt { opacity: .5; }
+.etikett.fehlt { opacity: .7; background: none; }
 
 /* Zeile mit Haken links, etwa "abgelegt" im Anhang. */
 .hakenzeile { display: flex; align-items: center; gap: 12px; }
@@ -762,6 +1043,7 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
   border-right: 2px solid var(--schrift-leise);
   border-bottom: 2px solid var(--schrift-leise);
   transform: rotate(-45deg);
+  transition: transform .4s var(--feder);
 }
 .aufklappen[open] > summary::after { transform: rotate(45deg); }
 .aufklappen .kartenkopf { flex: 1; margin-bottom: 0; }
@@ -772,7 +1054,7 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
    Gemeinsam: Hinweise, Ampeln, Schalter
    ------------------------------------------------------------------------- */
 
-.hinweisleiste.gut { background: var(--gut); color: #ffffff; }
+.hinweisleiste.gut { background: rgba(18, 117, 57, .92); color: #ffffff; }
 
 .stark { font-weight: 600; }
 
@@ -784,7 +1066,8 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--linie);
+  background: var(--rinne);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, .5);
 }
 .ampelpunkt.gut { background: var(--gut); }
 .ampelpunkt.warnung { background: var(--warnung); }
@@ -817,17 +1100,21 @@ fieldset.mehrfach legend { padding: 0; margin-bottom: 6px; }
   gap: 6px;
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--linie);
+  position: relative;
+  border: 1px solid var(--feldrand);
   border-radius: 999px;
+  background: var(--mulde);
   font-size: 15px;
   cursor: pointer;
   user-select: none;
+  transition: transform .35s var(--feder), border-color .25s;
 }
 .schalter input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .schalter:has(input:checked), .schalter.an {
-  background: var(--akzent);
-  border-color: var(--akzent);
+  background: var(--akzent-flaeche) border-box;
+  border-color: transparent;
   color: var(--akzent-schrift);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45);
 }
 .schalter:has(input:focus-visible) { outline: 2px solid var(--akzent); outline-offset: 2px; }
 
@@ -836,7 +1123,6 @@ fieldset.mehrfach legend { padding: 0; margin-bottom: 6px; }
   min-width: 24px;
   padding: 0;
   margin-right: -8px;
-  background: transparent;
   color: inherit;
   font-size: 18px;
   line-height: 1;
@@ -881,7 +1167,8 @@ mark.stil-fuellwort, .etikett.stil-fuellwort { --farbe: #f5a623; }
 mark.stil-ff, .etikett.stil-ff { --farbe: #e5484d; }
 mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 .stilergebnis mark { background: color-mix(in srgb, var(--farbe) 28%, transparent); }
-.etikett[class*="stil-"] { color: var(--farbe); }
+/* Zur Schriftfarbe hin gemischt, damit auch Gelb lesbar bleibt. */
+.etikett[class*="stil-"] { color: color-mix(in srgb, var(--farbe) 55%, var(--schrift)); }
 .etikett.stil-lang { color: var(--fehler); }
 .etikett.stil-einSatz { color: var(--warnung); }
 
@@ -891,17 +1178,18 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
    ------------------------------------------------------------------------- */
 
 .menue { position: relative; }
-.menue > .symbolknopf { display: flex; align-items: center; justify-content: center; margin-right: -10px; }
-.menue svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menue > .symbolknopf { display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--schrift); }
+.menue svg { width: 23px; height: 23px; transition: transform .6s var(--feder); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .menuefeld {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 8px);
   right: 0;
   width: min(320px, calc(100vw - 32px));
   margin: 0;
-  border: 1px solid var(--linie);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  /* Dichter als die Karten, weil darunter Text liegt. */
+  background: var(--glas-dicht);
+  box-shadow: var(--schatten-hoch), var(--innenlicht);
 }
 .menuefeld > * + * { border-top: 1px solid var(--linie); margin-top: 12px; padding-top: 12px; }
 .menuefeld .konto { min-width: 0; overflow-wrap: anywhere; }
@@ -970,3 +1258,161 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 .kapitelkopf .etikett { flex: none; align-self: flex-start; }
 .unterpunkte { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .unterpunkte a { color: inherit; text-decoration: none; }
+
+
+/* -------------------------------------------------------------------------
+   Bewegung
+
+   Alles hier ist Zugabe: Ohne diesen Abschnitt funktioniert die App genauso.
+   Was CSS allein nicht kann, steht in bausteine/bewegung.js.
+   ------------------------------------------------------------------------- */
+
+/* Die Zeilen einer Liste bekommen eine runde Fläche, die etwas breiter ist
+   als der Text, damit der Text selbst nicht verrutscht. */
+.terminzeile, .eintragszeile { position: relative; isolation: isolate; }
+.terminzeile::before, .eintragszeile::before {
+  content: "";
+  position: absolute;
+  inset: 2px -10px;
+  z-index: -1;
+  border-radius: var(--rundung);
+  background: var(--hauch);
+  opacity: 0;
+  transition: opacity .2s;
+}
+
+/* Drücken: Das Element gibt nach und leuchtet unter dem Finger auf. Das
+   Leuchten kommt sofort und klingt langsam ab. */
+button:not(:disabled):active, .schalter:active, .reiterleiste a:active { transform: scale(.95); }
+.terminzeile:not(:disabled):active, .eintragszeile:active { transform: scale(.985); }
+.navigation a:active svg { transform: scale(.86); }
+input[type="checkbox"]:not(:disabled):active { transform: scale(.85); }
+.eintragszeile, .reiterleiste a { transition: transform .35s var(--feder); }
+
+:is(button, .navigation a, .reiterleiste a, .eintragszeile, .schalter)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(90px circle at var(--druck-x, 50%) var(--druck-y, 50%), color-mix(in srgb, currentColor 30%, transparent), transparent);
+  opacity: 0;
+  transition: opacity .6s;
+  pointer-events: none;
+}
+:is(.terminzeile, .eintragszeile)::after { inset: 2px -10px; border-radius: var(--rundung); }
+.kartenkopf .symbolknopf::after { inset: 7px; }
+:is(button:not(:disabled), .navigation a, .reiterleiste a, .eintragszeile, .schalter):active::after { opacity: 1; transition-duration: 0s; }
+
+/* Hover nur mit Maus. Auf dem iPhone bliebe er nach dem Tippen hängen. */
+@media (hover: hover) and (pointer: fine) {
+  .modulbereich .karte:hover { transform: translateY(-2px); box-shadow: var(--schatten-hoch), var(--innenlicht); }
+  .karte:hover::before { opacity: 1; }
+
+  button:not(:disabled):hover { filter: brightness(1.07); }
+  button:not(:disabled, .zweitrangig, .symbolknopf, .terminzeile, .eintragszeile, .entfernen, .auswahlleiste *):not(:active):hover { transform: translateY(-1px); }
+  .terminzeile:not(:disabled):hover::before, .eintragszeile:hover::before { opacity: 1; }
+  .kartenkopf .symbolknopf:hover::before { background: color-mix(in srgb, var(--akzent) 26%, transparent); }
+  .kartenkopf .symbolknopf:not(:active):hover { transform: scale(1.1); }
+  .menue > .symbolknopf:hover svg { transform: rotate(60deg); }
+
+  .navigation a:hover, .reiterleiste a:hover, .auswahlleiste button:hover { color: var(--akzent); }
+  .navigation a:not(:active):hover svg { transform: scale(1.12); }
+  .schalter:hover, input[type="checkbox"]:not(:disabled, :checked):hover { border-color: var(--akzent); }
+  input[type="checkbox"]:not(:disabled, :active):hover { transform: scale(1.1); }
+  .textlink:hover, .checkzeile a:hover, button.zweitrangig:not(:disabled):hover { text-decoration: underline; text-underline-offset: 4px; }
+  .laufende-etappe:hover { color: var(--akzent); }
+  .aufklappen > summary:hover::after { border-color: var(--akzent); }
+}
+
+.menue > .symbolknopf[aria-expanded="true"] svg { transform: rotate(120deg); }
+
+/* Menü und Hinweis erscheinen, statt aufzuploppen. */
+.menuefeld { transform-origin: calc(100% - 22px) -8px; animation: aufgehen .38s var(--feder); }
+.hinweisleiste { animation: herabgleiten .4s var(--feder); }
+.eintragsformular, .terminformular { animation: auftauchen .35s var(--ruhig); }
+.login .karte { animation: auftauchen .6s var(--ruhig); }
+
+/* Beim Öffnen einer Seite kommen die Karten nacheinander, die Balken
+   füllen sich. "backwards" hält sie bis zu ihrem Einsatz unsichtbar. */
+.frisch .karte { animation: auftauchen .55s var(--ruhig) backwards; }
+.frisch :nth-child(2 of .karte, div:has(> .karte)) { animation-delay: 60ms; }
+.frisch :nth-child(3 of .karte, div:has(> .karte)) { animation-delay: 120ms; }
+.frisch :nth-child(4 of .karte, div:has(> .karte)) { animation-delay: 180ms; }
+.frisch :nth-child(n + 5 of .karte, div:has(> .karte)) { animation-delay: 240ms; }
+.frisch .fortschritt span, .frisch .seitenbalken .fuellung {
+  transform-origin: left;
+  animation: fuellen .9s .2s var(--ruhig) backwards;
+}
+
+/* Aufklappen. Browser, die das noch nicht können, klappen wie bisher auf.
+   Beim Neuzeichnen einer offenen Karte läuft nichts, denn der Übergang
+   startet nur, wenn sich der Zustand wirklich ändert. */
+@supports selector(::details-content) {
+  .aufklappen::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow-y: clip;
+    transition: block-size .4s var(--ruhig), opacity .3s, content-visibility .4s allow-discrete;
+  }
+  .aufklappen[open]::details-content { block-size: auto; opacity: 1; }
+}
+
+/* Laden: Platzhalter in Kartenform, über die ein Lichtstreifen läuft. Sie
+   erscheinen erst nach einem Moment, damit bei schneller Verbindung nichts
+   aufblitzt. */
+.frisch .ladeanzeige .karte, .ladeanzeige .karte { animation: einblenden .3s .15s backwards; }
+.ladezeile {
+  display: block;
+  height: 14px;
+  margin: 14px 0;
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--rinne) 35%, var(--glanz) 50%, var(--rinne) 65%) 100% 0 / 300% 100%;
+  animation: schimmern 1.5s linear infinite;
+}
+.ladezeile.kurz { width: 32%; margin-top: 4px; }
+.ladezeile.mittel { width: 64%; }
+
+/* Ein Knopf, der arbeitet, zeigt statt der Schrift einen Kreisel. */
+button[aria-busy="true"] { opacity: .8; -webkit-text-fill-color: transparent; }
+button[aria-busy="true"]::after {
+  inset: 0;
+  margin: auto;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  background: none;
+  opacity: 1;
+  animation: drehen .7s linear infinite;
+}
+
+/* Abhaken: Vom Kästchen läuft ein Ring nach außen. */
+.hakenwelle {
+  position: fixed;
+  z-index: 20;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border: 3px solid var(--akzent);
+  border-radius: 9px;
+  pointer-events: none;
+  animation: welle .55s var(--ruhig) forwards;
+}
+
+@keyframes auftauchen { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes einblenden { from { opacity: 0; } }
+@keyframes aufgehen { from { opacity: 0; transform: scale(.85); } }
+@keyframes herabgleiten { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes fuellen { from { transform: scaleX(0); } }
+@keyframes schimmern { to { background-position: 0 0; } }
+@keyframes drehen { to { transform: rotate(1turn); } }
+@keyframes welle { to { opacity: 0; transform: scale(2.4); border-width: 1px; } }
+
+/* Am Gerät ist "Bewegung reduzieren" eingestellt: Alles steht sofort. Nur der
+   Kreisel dreht weiter, sonst sähe man nicht, dass etwas arbeitet. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::details-content { animation: none !important; transition: none !important; }
+  .modulbereich .karte:hover { transform: none; }
+  button[aria-busy="true"]::after { animation: drehen 1.4s linear infinite !important; }
+}

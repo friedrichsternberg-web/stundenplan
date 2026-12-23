@@ -1,7 +1,7 @@
 /* =========================================================================
    Das Zahnrad oben rechts: Einstellungen
 
-   Verbindung zu Claude, Datensicherung und Konto.
+   Darstellung, Verbindung zu Claude, Datensicherung und Konto.
    Das Menü gehört zum Gerüst und steht deshalb in jedem Modul. app.js setzt es
    in die Kopfzeile. Der Inhalt entsteht bei jedem Öffnen neu, damit die
    Verbindung zu Claude immer aktuell angezeigt wird.
@@ -20,6 +20,7 @@ function menueBauen(kontext) {
 
   function oeffnen() {
     feld.replaceChildren(
+      darstellungBereich(),
       claudeBereich(kontext),
       sicherungBereich(kontext),
       element("section", {},
@@ -55,6 +56,22 @@ function menueBauen(kontext) {
   }
 
   return menue;
+}
+
+
+/* Auswahl zwischen Auto, Hell und Dunkel, siehe farbschema.js. */
+function darstellungBereich() {
+  const knoepfe = FARBSCHEMATA.map(([schluessel, anzeige]) =>
+    element("button", { type: "button", "data-farbschema": schluessel, beiKlick: () => { farbschemaWaehlen(schluessel); markieren(); } }, anzeige));
+
+  function markieren() {
+    for (const knopf of knoepfe) knopf.setAttribute("aria-pressed", String(knopf.dataset.farbschema === gewaehltesFarbschema));
+  }
+  markieren();
+
+  return element("section", {},
+    kartenkopf("Darstellung"),
+    element("div", { klasse: "auswahlleiste", role: "group", "aria-label": "Darstellung" }, ...knoepfe));
 }
 
 
@@ -131,10 +148,10 @@ function sicherungBereich({ datenbank, sitzung, hinweisZeigen }) {
   }
 
   async function sichern() {
-    knopf.disabled = true;
+    knopfArbeitet(knopf, true);
     const geladen = await Promise.all(SICHERUNG_TABELLEN.map(([tabelle, sortierung]) =>
       tabelleVollstaendigLaden(datenbank, tabelle, sortierung)));
-    knopf.disabled = false;
+    knopfArbeitet(knopf, false);
     // Lieber keine Datei als eine unvollständige.
     if (geladen.includes(null)) {
       hinweisZeigen("Sichern fehlgeschlagen.");

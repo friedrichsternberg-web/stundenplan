@@ -32,7 +32,7 @@ const MODUL_LITERATUR = {
     const gewaehlt = LITERATUR_REITER.some(([schluessel]) => schluessel === kontext.unterseite)
       ? kontext.unterseite
       : LITERATUR_REITER[0][0];
-    const inhalt = element("div", {}, element("p", { klasse: "leise" }, "Lädt …"));
+    const inhalt = element("div", {}, ladeanzeige());
     bereich.replaceChildren(reiterleiste("literatur", LITERATUR_REITER, gewaehlt), inhalt);
 
     if (gewaehlt === "quellen") quellenZeigen(inhalt, kontext);
@@ -243,12 +243,12 @@ function importVorschauKarte(kontext, werkzeug, { neu, doppelt }, schliessen) {
     : element("p", { klasse: "leise" }, `0 ${beschriftung}`);
 
   async function importieren() {
-    knopf.disabled = true;
+    knopfArbeitet(knopf, true);
     meldung.textContent = "";
     const { data: angelegt, error: fehler } = await kontext.datenbank.from("ba_quellen")
       .upsert(eintraege.map(({ quelle, id }) => ({ ...quelle, id }))).select(QUELLEN_SPALTEN);
     if (fehler) {
-      knopf.disabled = false;
+      knopfArbeitet(knopf, false);
       meldung.textContent = "Nicht importiert. Bitte erneut versuchen.";
       return;
     }
@@ -263,7 +263,7 @@ function importVorschauKarte(kontext, werkzeug, { neu, doppelt }, schliessen) {
     const zugeordnet = await bausteineZuordnen(kontext,
       eintraege.flatMap(({ id, bausteine }) => bausteine.map(baustein_id => ({ quelle_id: id, baustein_id }))));
     if (!zugeordnet) {
-      knopf.disabled = false;
+      knopfArbeitet(knopf, false);
       meldung.textContent = "Bausteine nicht zugeordnet. Bitte erneut versuchen.";
       return;
     }

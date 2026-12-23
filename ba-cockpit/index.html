@@ -5,8 +5,8 @@
   <!-- viewport-fit=cover lässt die Seite auf dem iPhone bis unter die
        Notch reichen; die Abstände dafür regelt style.css. -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+  <!-- Die Farbe setzt farbschema.js, passend zu hell oder dunkel. -->
+  <meta name="theme-color" content="#e9effb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="BA-Cockpit">
   <title>BA-Cockpit</title>
@@ -14,7 +14,8 @@
   <link rel="icon" href="symbol.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=6a9ee063">
+  <script src="farbschema.js?v=c9ebb959"></script>
+  <link rel="stylesheet" href="style.css?v=c9ebb959">
 </head>
 <body>
   <div id="app">
@@ -30,25 +31,26 @@
 
   <!-- Die Reihenfolge ist wichtig: erst die Hilfsfunktionen, Regeln und
        Bausteine, dann die Module, zuletzt app.js, das alles zusammensetzt. -->
-  <script src="hilfen.js?v=6a9ee063"></script>
-  <script src="regeln/vorgaben_hwr.js?v=6a9ee063"></script>
-  <script src="regeln/seiten.js?v=6a9ee063"></script>
-  <script src="regeln/sicherung.js?v=6a9ee063"></script>
-  <script src="regeln/cockpit.js?v=6a9ee063"></script>
-  <script src="regeln/fahrplan.js?v=6a9ee063"></script>
-  <script src="regeln/hinweise.js?v=6a9ee063"></script>
-  <script src="regeln/nachweise.js?v=6a9ee063"></script>
-  <script src="regeln/literatur.js?v=6a9ee063"></script>
-  <script src="regeln/schreiben.js?v=6a9ee063"></script>
-  <script src="regeln/kapitel.js?v=6a9ee063"></script>
-  <script src="bausteine/eintragsliste.js?v=6a9ee063"></script>
-  <script src="module/menue.js?v=6a9ee063"></script>
-  <script src="module/fahrplan.js?v=6a9ee063"></script>
-  <script src="module/cockpit.js?v=6a9ee063"></script>
-  <script src="module/literatur.js?v=6a9ee063"></script>
-  <script src="module/schreiben.js?v=6a9ee063"></script>
-  <script src="module/nachweise.js?v=6a9ee063"></script>
-  <script src="module/kapitel.js?v=6a9ee063"></script>
-  <script src="app.js?v=6a9ee063"></script>
+  <script src="hilfen.js?v=c9ebb959"></script>
+  <script src="regeln/vorgaben_hwr.js?v=c9ebb959"></script>
+  <script src="regeln/seiten.js?v=c9ebb959"></script>
+  <script src="regeln/sicherung.js?v=c9ebb959"></script>
+  <script src="regeln/cockpit.js?v=c9ebb959"></script>
+  <script src="regeln/fahrplan.js?v=c9ebb959"></script>
+  <script src="regeln/hinweise.js?v=c9ebb959"></script>
+  <script src="regeln/nachweise.js?v=c9ebb959"></script>
+  <script src="regeln/literatur.js?v=c9ebb959"></script>
+  <script src="regeln/schreiben.js?v=c9ebb959"></script>
+  <script src="regeln/kapitel.js?v=c9ebb959"></script>
+  <script src="bausteine/bewegung.js?v=c9ebb959"></script>
+  <script src="bausteine/eintragsliste.js?v=c9ebb959"></script>
+  <script src="module/menue.js?v=c9ebb959"></script>
+  <script src="module/fahrplan.js?v=c9ebb959"></script>
+  <script src="module/cockpit.js?v=c9ebb959"></script>
+  <script src="module/literatur.js?v=c9ebb959"></script>
+  <script src="module/schreiben.js?v=c9ebb959"></script>
+  <script src="module/nachweise.js?v=c9ebb959"></script>
+  <script src="module/kapitel.js?v=c9ebb959"></script>
+  <script src="app.js?v=c9ebb959"></script>
 </body>
 </html>
