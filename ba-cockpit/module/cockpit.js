@@ -6,15 +6,14 @@
      #/cockpit/fahrplan     Etappen und Schritte (module/fahrplan.js)
 
    Die Karten der Übersicht, am Laptop in zwei Spalten:
-   1. Abgabe-Countdown mit aktueller Phase
-   2. Die drei nächsten Schritte aus dem Fahrplan
-   3. Alle Termine mit Countdown, antippen zum Bearbeiten
-   4. Seitenstand aus der Gliederung gegen den Zielbereich der HWR
-   5. Abgabe-Checkliste zum Abhaken
-   6. Verbindung zu Claude
-   7. Datensicherung als Datei
+   1. Abgabe-Countdown mit den laufenden Etappen
+   2. Als Nächstes: die drei wichtigsten offenen Schritte
+   3. Hakt gerade: was liegen geblieben ist, mit Link zur Stelle
+   4. Kapitel mit Status und Seiten, darüber der Seitenbalken
+   5. Termine: die nächsten drei, der Rest zum Aufklappen
+   6. Abgabe-Checkliste, bis 30 Tage vor der Abgabe eingeklappt
 
-   Die Berechnungen (Phase, Countdown, Seiten, nächste Schritte) stehen in
+   Die Berechnungen (Countdown, Seiten, Schritte, Hinweise) stehen in
    regeln/. Diese Datei kümmert sich nur um Anzeige und
    Speichern.
    ========================================================================= */
@@ -64,25 +63,25 @@ async function uebersichtZeigen(bereich, kontext) {
    ------------------------------------------------------------------------- */
 
 async function cockpitDatenLaden(datenbank) {
-  const antworten = await Promise.all([
-    datenbank.from("ba_termine").select("id, bezeichnung, beginn, ende, hinweis, schluessel, reihenfolge"),
-    datenbank.from("ba_schritte").select("id, erstellt_am, text, reihenfolge, etappe_id, faellig_am")
-      .eq("erledigt", false).order("reihenfolge").order("erstellt_am"),
-    datenbank.from("ba_gliederung").select("id, parent_id, ist_seiten"),
-    datenbank.from("ba_checkpunkte").select("id, text, erledigt, automatik, reihenfolge")
+  const abfragen = {
+    termine: datenbank.from("ba_termine").select("id, bezeichnung, beginn, ende, hinweis, schluessel, reihenfolge"),
+    schritte: datenbank.from("ba_schritte").select(SCHRITT_SPALTEN),
+    etappen: datenbank.from("ba_etappen").select(ETAPPE_SPALTEN),
+    gliederung: datenbank.from("ba_gliederung").select("id, erstellt_am, parent_id, position, titel, soll_seiten, ist_seiten, status"),
+    checkpunkte: datenbank.from("ba_checkpunkte").select("id, text, erledigt, automatik, reihenfolge")
       .eq("liste", "abgabe").order("reihenfolge"),
-    datenbank.from("ba_anhang").select("abgelegt"),
-    datenbank.from("ba_etappen").select("id, erstellt_am, name, beginn, ende, abgeschlossen, reihenfolge"),
-  ]);
-
+    // Der Rest wird nur für "Hakt gerade" und den Stand des Anhangs gebraucht.
+    anhang: datenbank.from("ba_anhang").select("art, abgelegt"),
+    fragen: datenbank.from("ba_fragen").select("erstellt_am, frage, status, datum").order("erstellt_am"),
+    bausteine: datenbank.from("ba_bausteine").select("id, name").order("reihenfolge"),
+    quellen: datenbank.from("ba_quellen").select("id, titel, typ, status, abrufdatum, pdf_vorhanden").order("erstellt_am"),
+    zuordnungen: datenbank.from("ba_quellen_bausteine").select("quelle_id, baustein_id"),
+    gespraeche: datenbank.from("ba_gespraeche").select("partner, datum, protokollart").order("erstellt_am"),
+    kiEintraege: datenbank.from("ba_ki_protokoll").select("id"),
+  };
+  const antworten = await Promise.all(Object.values(abfragen));
   if (antworten.some(antwort => antwort.error)) return null;
-
-  // Ob Claude verbunden ist, zeigt sich an eigenen Schlüsseln. Fehlt
-  // diese Angabe, soll das Cockpit trotzdem erscheinen.
-  const claude = await datenbank.from("ba_mcp_tokens").select("art", { count: "exact", head: true });
-
-  const [termine, schritte, gliederung, checkpunkte, anhang, etappen] = antworten.map(antwort => antwort.data);
-  return { termine, schritte, gliederung, checkpunkte, anhang, etappen, claudeVerbunden: !claude.error && claude.count > 0 };
+  return Object.fromEntries(Object.keys(abfragen).map((name, stelle) => [name, antworten[stelle].data]));
 }
 
 
@@ -136,13 +135,12 @@ function cockpitZeichnen(bereich, kontext, zustand) {
     element("div", {},
       abgabeKarte(werkzeug),
       schritteKarte(werkzeug),
-      termineKarte(werkzeug),
+      haktKarte(werkzeug),
     ),
     element("div", {},
-      seitenKarte(werkzeug),
+      kapitelKarte(werkzeug),
+      termineKarte(werkzeug),
       checklisteKarte(werkzeug),
-      claudeKarte(werkzeug),
-      sicherungKarte(werkzeug),
     ),
   ));
 
@@ -159,13 +157,12 @@ function cockpitZeichnen(bereich, kontext, zustand) {
 
 
 /* -------------------------------------------------------------------------
-   Karte 1: Abgabe und Phase
+   Karte 1: Abgabe und laufende Etappen
    ------------------------------------------------------------------------- */
 
 function abgabeKarte({ zustand, heute }) {
   const abgabe = zustand.termine.find(termin => termin.schluessel === "abgabe");
   const countdown = abgabe ? countdownBestimmen(heute, abgabe) : { zustand: "offen", tage: null };
-  const phasenNummer = phaseBestimmen(heute, zustand.termine);
 
   // Die große Zahl: Tage bis zur Abgabe, sonst ein Wort.
   let grosseAnzeige;
@@ -180,35 +177,38 @@ function abgabeKarte({ zustand, heute }) {
     grosseAnzeige = [element("span", { klasse: "grosse-zahl" }, countdown.zustand === "vorbei" ? "Vorbei" : "Heute")];
   }
 
-  // Eine Leiste aus fünf Abschnitten, einer je Phase.
-  const phasenleiste = element("ol", { klasse: "phasenleiste", "aria-label": "Phasen" },
-    ...PHASEN.map((name, nummer) => element("li", {
-      klasse: nummer < phasenNummer ? "erreicht" : nummer === phasenNummer ? "aktuell" : "",
-      title: name,
-      "aria-current": nummer === phasenNummer ? "step" : "false",
-    }, element("span", { klasse: "nur-vorlesen" }, name))),
-  );
+  // Je laufender Etappe eine Zeile, der Balken zeigt die erledigten Schritte.
+  const laufende = etappenSortieren(zustand.etappen).filter(etappe => etappeZustand(etappe, heute) === "laeuft");
+  const etappenzeilen = laufende.map(etappe => {
+    const { erledigt, gesamt } = schritteZaehlen(zustand.schritte.filter(schritt => schritt.etappe_id === etappe.id));
+    return element("li", {},
+      element("a", { klasse: "laufende-etappe", href: "#/cockpit/fahrplan" },
+        element("span", { klasse: "zeile" },
+          element("span", {}, etappe.name),
+          element("span", { klasse: "leise klein" }, `${etappe.ende ? zeitraumAnzeigen({ ende: etappe.ende }) + " · " : ""}${erledigt}/${gesamt}`),
+        ),
+        element("span", { klasse: "fortschritt" },
+          element("span", { style: `width: ${gesamt ? erledigt / gesamt * 100 : 0}%` })),
+      ));
+  });
 
   return element("section", { klasse: "karte abgabe" },
-    element("div", { klasse: "kartenkopf" },
-      element("h2", {}, abgabe ? abgabe.bezeichnung : "Abgabe"),
-      element("span", { klasse: "phase" }, PHASEN[phasenNummer]),
-    ),
+    kartenkopf(abgabe ? abgabe.bezeichnung : "Abgabe"),
     element("p", { klasse: "countdown" }, ...grosseAnzeige),
     element("p", { klasse: "leise" }, abgabe && abgabe.beginn ? datumAnzeigen(abgabe.beginn) : "Datum fehlt"),
     abgabe && abgabe.hinweis ? element("p", { klasse: "hinweistext" }, abgabe.hinweis) : null,
-    phasenleiste,
+    etappenzeilen.length ? element("ul", { klasse: "laufende-etappen", "aria-label": "Laufende Etappen" }, ...etappenzeilen) : null,
   );
 }
 
 
 /* -------------------------------------------------------------------------
-   Karte 2: Nächste Schritte
+   Karte 2: Als Nächstes
 
    Hier stehen nur die drei wichtigsten offenen Schritte (Regel in
    regeln/fahrplan.js), alle anderen im Fahrplan. Abhaken entfernt einen
-   Schritt aus der Liste, im Fahrplan bleibt er sichtbar. Text ändern: einfach hineintippen. Leeren Text
-   speichern löscht den Schritt.
+   Schritt aus der Karte, im Fahrplan bleibt er sichtbar. Text ändern:
+   einfach hineintippen. Leeren Text speichern löscht den Schritt.
    ------------------------------------------------------------------------- */
 
 /* Nimmt einen Schritt aus der Liste. Das Ergebnis ist eine Funktion, die
@@ -227,9 +227,11 @@ function schritteKarte(werkzeug) {
     const textfeld = element("input", { type: "text", klasse: "still", value: schritt.entwurf || schritt.text, "aria-label": "Schritt", "data-feld": "schritt-" + schritt.id });
 
     haken.addEventListener("change", async () => {
-      const wiederherstellen = schrittEntfernen(zustand, schritt);
+      const werte = { erledigt: true, erledigt_am: heute };
+      Object.assign(schritt, werte);
       werkzeug.neuZeichnen();
-      await werkzeug.speichern(kontext.datenbank.from("ba_schritte").update({ erledigt: true, erledigt_am: heute }).eq("id", schritt.id), wiederherstellen);
+      await werkzeug.speichern(kontext.datenbank.from("ba_schritte").update(werte).eq("id", schritt.id),
+        () => Object.assign(schritt, { erledigt: false, erledigt_am: null }));
     });
 
     async function textSpeichern() {
@@ -277,7 +279,7 @@ function schritteKarte(werkzeug) {
       const gespeichert = await werkzeug.speichern(
         kontext.datenbank.from("ba_schritte")
           .insert({ text, reihenfolge: hoechsteNummer + 1 })
-          .select("id, erstellt_am, text, reihenfolge, etappe_id, faellig_am").single(),
+          .select(SCHRITT_SPALTEN).single(),
         () => {
           zustand.neuerSchrittText = text;
           // Steht der Cursor noch im Feld, übernimmt das Neuzeichnen dessen Inhalt.
@@ -291,8 +293,8 @@ function schritteKarte(werkzeug) {
   }, eingabe, element("button", { type: "submit", "aria-label": "Hinzufügen" }, "+"));
 
   return element("section", { klasse: "karte" },
-    kartenkopf("Nächste Schritte",
-      element("a", { klasse: "klein textlink", href: "#/cockpit/fahrplan" }, `${zustand.schritte.length} offen`)),
+    kartenkopf("Als Nächstes",
+      element("a", { klasse: "klein textlink", href: "#/cockpit/fahrplan" }, `${zustand.schritte.filter(schritt => !schritt.erledigt).length} offen`)),
     element("ul", { klasse: "schrittliste" }, ...zeilen),
     neuerSchritt,
   );
@@ -300,12 +302,92 @@ function schritteKarte(werkzeug) {
 
 
 /* -------------------------------------------------------------------------
-   Karte 3: Termine
+   Karte 3: Hakt gerade
 
+   Was liegen geblieben ist, mit Link zur Stelle (Regeln in
+   regeln/hinweise.js). Gibt es nichts, erscheint die Karte nicht.
+   ------------------------------------------------------------------------- */
+
+function haktKarte({ zustand, heute }) {
+  const hinweise = haktGerade(zustand, heute);
+  if (!hinweise.length) return null;
+  return element("section", { klasse: "karte hakt" },
+    kartenkopf("Hakt gerade"),
+    element("ul", { klasse: "eintragsliste" }, ...hinweise.map(({ text, details, ziel }) =>
+      element("li", {},
+        element("a", { klasse: "eintragszeile", href: ziel },
+          element("span", { klasse: "eintragstext" },
+            element("span", {}, text),
+            element("span", { klasse: "leise klein" }, details),
+          ))))),
+  );
+}
+
+
+/* -------------------------------------------------------------------------
+   Karte 4: Kapitel und Seitenstand
+
+   Der Balken reicht bis 60 Seiten (oder weiter, falls es mehr sind).
+   Der Zielbereich ist hinterlegt. Zu wenige Seiten sind erst in den
+   letzten 14 Tagen rot, zu viele immer (Regel in regeln/seiten.js).
+   Darunter stehen die Hauptkapitel. Antippen führt zur Gliederung.
+   ------------------------------------------------------------------------- */
+
+function kapitelKarte({ zustand, heute }) {
+  const ist = gliederungSeiten(zustand.gliederung, "ist_seiten");
+  const soll = gliederungSeiten(zustand.gliederung, "soll_seiten");
+  const abgabe = zustand.termine.find(termin => termin.schluessel === "abgabe");
+  const stand = seitenStand(ist.summe, abgabe && abgabe.beginn ? tageZwischen(heute, abgabe.beginn) : null);
+  const skala = Math.max(60, ist.summe);
+  const prozent = wert => (wert / skala * 100).toFixed(2) + "%";
+
+  const kapitel = gliederungBaum(zustand.gliederung).filter(({ ebene }) => ebene === 0).map(({ punkt, nummer }) =>
+    element("li", {},
+      element("a", { klasse: "eintragszeile", href: "#/schreiben/gliederung" },
+        element("span", { klasse: "eintragstext" },
+          element("span", {}, `${nummer} ${punkt.titel}`),
+          element("span", { klasse: "leise klein" },
+            `${seitenzahl(ist.jePunkt.get(punkt.id).wert)} / ${seitenzahl(soll.jePunkt.get(punkt.id).wert || null)} S.`),
+        ),
+        element("span", { klasse: "etiketten" },
+          element("span", { klasse: "etikett " + GLIEDERUNG_STATUS_KLASSE[punkt.status] }, bezeichnungVon(GLIEDERUNG_STATUS, punkt.status))),
+      )));
+
+  return element("section", { klasse: "karte seitenkarte" },
+    kartenkopf("Kapitel",
+      element("span", { klasse: SEITEN_STAND_KLASSE[stand] }, `${seitenzahl(ist.summe)} / ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM} S.`),
+    ),
+    element("div", {
+      klasse: "seitenbalken",
+      role: "img",
+      "aria-label": `${seitenzahl(ist.summe)} Seiten, Ziel ${SEITEN_MINIMUM} bis ${SEITEN_MAXIMUM}`,
+    },
+      element("div", { klasse: "zielbereich", style: `left: ${prozent(SEITEN_MINIMUM)}; width: ${prozent(SEITEN_MAXIMUM - SEITEN_MINIMUM)}` }),
+      element("div", { klasse: "fuellung " + stand, style: `width: ${prozent(ist.summe)}` }),
+    ),
+    kapitel.length
+      ? element("ul", { klasse: "eintragsliste" }, ...kapitel)
+      : element("p", {}, element("a", { klasse: "textlink", href: "#/schreiben/gliederung" }, "Gliederung anlegen")),
+  );
+}
+
+
+/* -------------------------------------------------------------------------
+   Karte 5: Termine
+
+   Die nächsten drei Termine stehen da, der Rest lässt sich aufklappen.
    Jede Zeile ist ein Knopf. Antippen öffnet an derselben Stelle ein
    kleines Formular. Die festen Termine (Themenvergabe, Abgabe usw.)
-   lassen sich ändern, aber nicht löschen, weil die Phase daran hängt.
+   lassen sich ändern, aber nicht löschen. Am Abgabetermin hängen der
+   Countdown und die Checkliste.
    ------------------------------------------------------------------------- */
+
+const SICHTBARE_TERMINE = 3;
+
+/* Was auf- oder zugeklappt wurde, bleibt so, bis die App neu geladen wird.
+   null heißt bei der Checkliste: noch nicht angetippt, dann gilt die Regel. */
+let termineAufgeklappt = false;
+let checklisteAufgeklappt = null;
 
 function termineKarte(werkzeug) {
   const { zustand, heute } = werkzeug;
@@ -328,7 +410,8 @@ function termineKarte(werkzeug) {
   }
   if (!zustand.bearbeiteterTermin) zustand.terminFormular = null;
 
-  const zeilen = termineSortieren(heute, zustand.termine).map(termin => {
+  const sortiert = termineSortieren(heute, zustand.termine);
+  const zeilen = sortiert.map(termin => {
     if (zustand.bearbeiteterTermin === termin.id) return element("li", {}, offenesFormular(termin));
 
     const countdown = countdownBestimmen(heute, termin);
@@ -347,13 +430,27 @@ function termineKarte(werkzeug) {
     );
   });
 
+  const oben = zeilen.slice(0, SICHTBARE_TERMINE);
+  const rest = zeilen.slice(SICHTBARE_TERMINE);
   if (zustand.bearbeiteterTermin === "neu") {
-    zeilen.unshift(element("li", {}, offenesFormular({ id: null, bezeichnung: "", beginn: null, ende: null, hinweis: "" })));
+    oben.unshift(element("li", {}, offenesFormular({ id: null, bezeichnung: "", beginn: null, ende: null, hinweis: "" })));
+  }
+
+  const weitere = rest.length ? element("details", { klasse: "aufklappen" },
+    element("summary", { klasse: "leise" }, `${rest.length} weitere`),
+    element("ul", { klasse: "terminliste" }, ...rest),
+  ) : null;
+  if (weitere) {
+    // Ein Termin, der gerade bearbeitet wird, ist immer zu sehen.
+    weitere.open = termineAufgeklappt
+      || sortiert.slice(SICHTBARE_TERMINE).some(termin => termin.id === zustand.bearbeiteterTermin);
+    weitere.addEventListener("toggle", () => { if (weitere.isConnected) termineAufgeklappt = weitere.open; });
   }
 
   return element("section", { klasse: "karte" },
     kartenkopf("Termine", zustand.bearbeiteterTermin === "neu" ? null : knopfNeu),
-    element("ul", { klasse: "terminliste" }, ...zeilen),
+    element("ul", { klasse: "terminliste" }, ...oben),
+    weitere,
   );
 }
 
@@ -449,48 +546,16 @@ function terminFormular(werkzeug, termin) {
 
 
 /* -------------------------------------------------------------------------
-   Karte 4: Seitenstand
+   Karte 6: Abgabe-Checkliste
 
-   Der Balken reicht bis 60 Seiten (oder weiter, falls es mehr sind).
-   Der Zielbereich ist hinterlegt. Zu wenige Seiten sind erst in den
-   letzten 14 Tagen rot, zu viele immer (Regel in regeln/seiten.js).
-   Antippen führt zur Gliederung.
-   ------------------------------------------------------------------------- */
-
-function seitenKarte({ zustand, heute }) {
-  const summe = gliederungSumme(zustand.gliederung, "ist_seiten");
-  const abgabe = zustand.termine.find(termin => termin.schluessel === "abgabe");
-  const stand = seitenStand(summe, abgabe && abgabe.beginn ? tageZwischen(heute, abgabe.beginn) : null);
-  const skala = Math.max(60, summe);
-  const prozent = wert => (wert / skala * 100).toFixed(2) + "%";
-  const seitenzahl = String(summe).replace(".", ",");
-
-  return element("a", { klasse: "karte seitenkarte", href: "#/schreiben" },
-    kartenkopf("Seiten",
-      element("span", { klasse: SEITEN_STAND_KLASSE[stand] }, `${seitenzahl} / ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}`),
-    ),
-    element("div", {
-      klasse: "seitenbalken",
-      role: "img",
-      "aria-label": `${seitenzahl} Seiten, Ziel ${SEITEN_MINIMUM} bis ${SEITEN_MAXIMUM}`,
-    },
-      element("div", { klasse: "zielbereich", style: `left: ${prozent(SEITEN_MINIMUM)}; width: ${prozent(SEITEN_MAXIMUM - SEITEN_MINIMUM)}` }),
-      element("div", { klasse: "fuellung " + stand, style: `width: ${prozent(summe)}` }),
-    ),
-    element("p", { klasse: "leise klein" }, "inkl. Abbildungen und Tabellen"),
-  );
-}
-
-
-/* -------------------------------------------------------------------------
-   Karte 5: Abgabe-Checkliste
-
+   Eingeklappt mit Zähler, ab 30 Tagen vor der Abgabe offen.
    Der Punkt "Digitaler Anhang vollständig" wird nicht von Hand abgehakt.
    Er ergibt sich aus dem Anhang-Register im Modul Nachweise.
    ------------------------------------------------------------------------- */
 
 function checklisteKarte(werkzeug) {
-  const { zustand, kontext } = werkzeug;
+  const { zustand, kontext, heute } = werkzeug;
+  const abgabe = zustand.termine.find(termin => termin.schluessel === "abgabe");
   const anhang = anhangStand(zustand.anhang);
 
   const istErledigt = punkt => punkt.automatik === "anhang_vollstaendig" ? anhang.vollstaendig : punkt.erledigt;
@@ -524,111 +589,15 @@ function checklisteKarte(werkzeug) {
     );
   });
 
-  return element("section", { klasse: "karte" },
-    kartenkopf("Abgabe-Checkliste",
-      element("span", { klasse: anzahlErledigt === zustand.checkpunkte.length ? "gut" : "leise" },
-        `${anzahlErledigt}/${zustand.checkpunkte.length}`),
-    ),
+  const karte = element("details", { klasse: "karte aufklappen" },
+    element("summary", {},
+      kartenkopf("Abgabe-Checkliste",
+        element("span", { klasse: anzahlErledigt === zustand.checkpunkte.length ? "gut" : "leise" },
+          `${anzahlErledigt}/${zustand.checkpunkte.length}`),
+      )),
     element("ul", { klasse: "checkliste" }, ...zeilen),
   );
-}
-
-
-/* -------------------------------------------------------------------------
-   Karte 6: Verbindung zu Claude
-
-   Über den Connector (supabase/functions/ba-mcp) kann Claude Fragen,
-   Quellen, Termine und mehr eintragen. Nicht verbunden: die Adresse zum
-   Kopieren, die in Claude unter Connectors eingefügt wird. Verbunden:
-   ein Knopf, der alle Schlüssel löscht und Claude damit trennt.
-   ------------------------------------------------------------------------- */
-
-const CLAUDE_CONNECTOR = "https://copydwpdqpnwjvknsakz.supabase.co/functions/v1/ba-mcp";
-
-function claudeKarte(werkzeug) {
-  const { zustand, kontext } = werkzeug;
-
-  async function trennen() {
-    const erfolg = await werkzeug.speichern(
-      kontext.datenbank.from("ba_mcp_tokens").delete().not("token_hash", "is", null),
-      () => {});
-    if (!erfolg) return;
-    zustand.claudeVerbunden = false;
-    werkzeug.neuZeichnen();
-  }
-
-  const inhalt = zustand.claudeVerbunden
-    ? element("div", { klasse: "claudezeile" },
-        element("span", { klasse: "leise" }, "Claude kann eintragen."),
-        element("button", { type: "button", klasse: "zweitrangig", beiKlick: trennen }, "Trennen"))
-    : element("div", { klasse: "claudezeile" },
-        element("code", { klasse: "adresse" }, CLAUDE_CONNECTOR),
-        kopierKnopf("Kopieren", () => CLAUDE_CONNECTOR));
-
-  return element("section", { klasse: "karte" },
-    kartenkopf("Claude",
-      element("span", { klasse: "etikett " + (zustand.claudeVerbunden ? "gut" : "") },
-        zustand.claudeVerbunden ? "verbunden" : "nicht verbunden")),
-    inhalt,
-  );
-}
-
-
-/* -------------------------------------------------------------------------
-   Karte 7: Datensicherung
-
-   Lädt alle eigenen Einträge als eine JSON-Datei herunter. Wann zuletzt
-   gesichert wurde, merkt sich der Browser dieses Geräts, denn auch die
-   Datei liegt nur dort.
-   ------------------------------------------------------------------------- */
-
-const MERKPLATZ_SICHERUNG = "ba-letzte-sicherung";
-
-/* Lädt eine Tabelle vollständig. Supabase liefert höchstens 1000 Zeilen
-   auf einmal, deshalb in Stücken. null bei einem Fehler. */
-async function tabelleVollstaendigLaden(datenbank, tabelle, sortierung) {
-  const STUECK = 1000;
-  const zeilen = [];
-  while (true) {
-    let abfrage = datenbank.from(tabelle).select("*");
-    for (const spalte of sortierung) abfrage = abfrage.order(spalte);
-    const { data: stueck, error: fehler } = await abfrage.range(zeilen.length, zeilen.length + STUECK - 1);
-    if (fehler) return null;
-    zeilen.push(...stueck);
-    if (stueck.length < STUECK) return zeilen;
-  }
-}
-
-function sicherungKarte({ kontext }) {
-  const stand = element("span", { klasse: "leise" });
-  const merkplatz = `${MERKPLATZ_SICHERUNG}-${kontext.sitzung.user.id}`;
-
-  function standZeigen() {
-    const zuletzt = localStorage.getItem(merkplatz);
-    stand.textContent = zuletzt ? "Zuletzt " + datumAnzeigen(zuletzt) : "Noch nie auf diesem Gerät";
-  }
-
-  async function sichern() {
-    knopf.disabled = true;
-    const geladen = await Promise.all(SICHERUNG_TABELLEN.map(([tabelle, sortierung]) =>
-      tabelleVollstaendigLaden(kontext.datenbank, tabelle, sortierung)));
-    knopf.disabled = false;
-    // Lieber keine Datei als eine unvollständige.
-    if (geladen.includes(null)) {
-      kontext.hinweisZeigen("Sichern fehlgeschlagen.");
-      return;
-    }
-    const tabellen = Object.fromEntries(SICHERUNG_TABELLEN.map(([tabelle], stelle) => [tabelle, geladen[stelle]]));
-    const heute = heuteAlsText();
-    dateiHerunterladen(sicherungDateiname(heute), sicherungInhalt(tabellen, new Date().toISOString()), "application/json");
-    localStorage.setItem(merkplatz, heute);
-    standZeigen();
-  }
-
-  const knopf = element("button", { type: "button", klasse: "zweitrangig", beiKlick: sichern }, "Sichern");
-  standZeigen();
-  return element("section", { klasse: "karte" },
-    kartenkopf("Sicherung"),
-    element("div", { klasse: "claudezeile" }, stand, knopf),
-  );
+  karte.open = checklisteAufgeklappt ?? checklisteOffen(heute, abgabe ? abgabe.beginn : null);
+  karte.addEventListener("toggle", () => { if (karte.isConnected) checklisteAufgeklappt = karte.open; });
+  return karte;
 }
