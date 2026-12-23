@@ -8,7 +8,7 @@ werden und dass die Schluesseltabellen fuer die oeffentliche Seite
 gesperrt sind.
 
 Den vollen Ablauf mit allen Werkzeugen spielt ein lokaler Test gegen eine
-Attrappe der Datenbank durch (79 Pruefungen, 23.12.2026), damit kein
+Attrappe der Datenbank durch (105 Pruefungen, 23.12.2026), damit kein
 Testkonto im gemeinsamen Supabase-Projekt noetig ist.
 
 Aufruf:  python3 tests/test_ba_mcp.py

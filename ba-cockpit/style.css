@@ -1385,24 +1385,32 @@ a.knopf { display: inline-flex; align-items: center; justify-content: center; mi
 .pdfkopf > button { flex: none; }
 .pdftitel { margin: 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .pdfzurueck { display: grid; place-items: center; text-decoration: none; }
+/* Über der Leiste soll keine Seite hervorschauen. Deshalb deckt der
+   Hintergrund der Kopfzeile hier genau bis an ihre Oberkante. */
+:root { --pdfleiste-oben: calc(env(safe-area-inset-top) + 74px); }
+@media (min-width: 768px) { :root { --pdfleiste-oben: 88px; } }
+body:has(.pdfleiste) .kopf::before {
+  -webkit-mask: linear-gradient(#000 var(--pdfleiste-oben), transparent 0);
+  mask: linear-gradient(#000 var(--pdfleiste-oben), transparent 0);
+}
+
 .pdfleiste {
   position: sticky;
-  top: calc(env(safe-area-inset-top) + 74px);
+  top: var(--pdfleiste-oben);
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 16px;
-  margin-bottom: 12px;
+  margin: 0 -10px 12px;
   padding: 6px 8px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--glas-dicht);
   -webkit-backdrop-filter: blur(9px) saturate(150%);
   backdrop-filter: blur(9px) saturate(150%);
   box-shadow: var(--schatten), inset 0 0 0 1px var(--linie);
 }
-@media (min-width: 768px) { .pdfleiste { top: 88px; } }
 .pdfleiste > span { display: flex; align-items: center; gap: 4px; }
 .pdfleiste input { min-height: 38px; padding: 4px 10px; font-size: 16px; }
 .pdfseitenwahl input { width: 58px; text-align: right; }

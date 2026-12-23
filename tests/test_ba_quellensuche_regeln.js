@@ -155,6 +155,22 @@ gleich("Kein Titel", regeln.titelAusPdf(null, "a.pdf"), "a");
 gleich("Größe", [regeln.groesseText(3565158), regeln.groesseText(20480), regeln.groesseText(10)], ["3,4 MB", "20 KB", "1 KB"]);
 
 
+/* --- Kopie im Connector ------------------------------------------------- */
+
+const quelltext = lies(WURZEL + "/ba-cockpit/regeln/quellensuche.js").replace(/\((\w+)\) =>/g, "$1 =>");
+const connector = lies(WURZEL + "/supabase/functions/ba-mcp/index.ts").replace(/: any(\[\])?/g, "").replace(/\((\w+)\) =>/g, "$1 =>");
+gleich("Connector sucht mit denselben Regeln",
+  [["const KURZES_WORT", "/* -----"], ["const UMLAUT_ERSATZ", "/* Kommen alle Teile"], ["function fundstellen", "/* -----"]].map(function (grenzen) {
+    const beginn = quelltext.indexOf(grenzen[0]);
+    const teil = quelltext.slice(beginn, quelltext.indexOf(grenzen[1], beginn)).trim();
+    return beginn > 0 && teil.length > 20 && connector.includes(teil);
+  }), [true, true, true]);
+
+/* Eine Worttrennung direkt vor dem Treffer, aus dem Test des Connectors. */
+gleich("Ausschnitt: Trennung vor dem Treffer fällt weg",
+  regeln.ausschnitt("Die Kapazitäts-\nauslastung steigt.", regeln.sucheVerstehen("Auslastung")).map(function (teil) { return teil.text; }).join(""), "Die Kapazitätsauslastung steigt.");
+
+
 ausgabe.push(fehlschlaege === 0
   ? "BA-Cockpit Quellensuche: alle " + geprueft + " Prüfungen bestanden"
   : "BA-Cockpit Quellensuche: " + fehlschlaege + " von " + geprueft + " Prüfungen fehlgeschlagen");

@@ -101,10 +101,11 @@ function suchtextMitStellen(text) {
 const suchtext = text => suchtextMitStellen(String(text || "")).such;
 
 /* Macht aus kopiertem Text eine Zeile: Trennungen weg, Umbrüche als
-   Leerzeichen. Für eingefügte Textstellen und für Ausschnitte. */
-function zeilenVerbinden(text) {
+   Leerzeichen. Für eingefügte Textstellen und für Ausschnitte. "von" und
+   "bis" begrenzen auf einen Teil. Eine Trennung an dessen Rand fällt auch weg. */
+function zeilenVerbinden(text, von = 0, bis = text.length) {
   let ergebnis = "";
-  for (let stelle = 0; stelle < text.length;) {
+  for (let stelle = von; stelle < bis;) {
     const trennung = /\p{L}/u.test(text[stelle - 1] || "") ? TRENNUNG.exec(text.slice(stelle, stelle + 40)) : null;
     if (trennung) stelle += trennung[0].length;
     else ergebnis += text[stelle++];
@@ -195,7 +196,7 @@ function ausschnitt(text, suche, laenge = 200) {
   }
 
   const teile = [];
-  const hinzufuegen = (von, bis, treffer) => { if (bis > von) teile.push({ text: zeilenVerbinden(text.slice(von, bis)), treffer }); };
+  const hinzufuegen = (von, bis, treffer) => { if (bis > von) teile.push({ text: zeilenVerbinden(text, von, bis), treffer }); };
   let stelle = anfang;
   for (const fund of funde) {
     if (fund.von < stelle || fund.bis > ende) continue;
