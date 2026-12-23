@@ -35,6 +35,47 @@ function zeitraumAnzeigen({ beginn, ende }) {
   return "ohne Zeitraum";
 }
 
+const naechsteReihenfolge = eintraege => Math.max(0, ...eintraege.map(eintrag => eintrag.reihenfolge || 0)) + 1;
+
+/* Eine Liste von Schritten. Fahrplan und Kapitelseite nutzen sie beide.
+   "punkte" und "etappen" liefern Gliederung und Etappen für die Auswahl,
+   "zusatzText" je Zeile, was die Seite nicht schon zeigt. */
+function schrittEinstellung(punkte, etappen, zusatzText) {
+  return {
+    tabelle: "ba_schritte",
+    spalten: SCHRITT_SPALTEN,
+    titel: "Schritte",
+    leer: "Keine Schritte.",
+    sortieren: schritteSortieren,
+    zeile: schritt => {
+      const frist = schrittFrist(schritt, heuteAlsText());
+      return {
+        titel: schritt.text,
+        details: [[
+          schritt.erledigt
+            ? schritt.erledigt_am && "erledigt " + datumAnzeigen(schritt.erledigt_am)
+            : schritt.faellig_am && "fällig " + datumAnzeigen(schritt.faellig_am),
+          zusatzText(schritt),
+        ].filter(Boolean).join(" · ")],
+        marken: [{ text: frist, klasse: frist === "überfällig" ? "fehler" : "" }],
+      };
+    },
+    schnellHaken: {
+      feld: "erledigt",
+      beschriftung: "erledigt",
+      ergaenzen: erledigt => ({ erledigt_am: erledigt ? heuteAlsText() : null }),
+    },
+    ergaenzen: (werte, schritt, schritte) => schritt.id ? {} : { reihenfolge: naechsteReihenfolge(schritte) },
+    felder: [
+      { name: "text", beschriftung: "Schritt", art: "text", pflicht: true },
+      { name: "faellig_am", beschriftung: "Fällig am", art: "datum" },
+      { name: "etappe_id", beschriftung: "Etappe", art: "auswahl", leerOption: true,
+        optionen: () => etappenSortieren(etappen()).map(etappe => [etappe.id, etappe.name]) },
+      { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: () => kapitelAuswahl(punkte()) },
+    ],
+  };
+}
+
 async function fahrplanZeigen(inhalt, kontext) {
   const { datenbank } = kontext;
   const antworten = await Promise.all([
@@ -51,8 +92,6 @@ async function fahrplanZeigen(inhalt, kontext) {
 
   const [etappen, alleSchritte, gliederung, abgabe] = antworten.map(antwort => antwort.data);
   const abgabeDatum = abgabe ? abgabe.beginn : null;
-  const kapitel = gliederungBaum(gliederung).map(({ punkt, nummer }) => [punkt.id, `${nummer} ${punkt.titel}`]);
-  const kapitelName = new Map(kapitel);
 
   // Der Zustand der Etappen hat dieselbe Form wie in der Eintragsliste.
   const zustand = { eintraege: etappen, bearbeitet: null, formular: null };
@@ -67,7 +106,7 @@ async function fahrplanZeigen(inhalt, kontext) {
   function schrittliste(etappeKennung) {
     if (!listen.has(etappeKennung)) {
       const eintraege = alleSchritte.filter(schritt => (schritt.etappe_id || OHNE_ETAPPE) === etappeKennung);
-      const liste = { bereich: element("div"), zustand: { eintraege, bearbeitet: null }, einstellung: schrittEinstellung(etappeKennung) };
+      const liste = { bereich: element("div"), zustand: { eintraege, bearbeitet: null }, einstellung: listenEinstellung(etappeKennung) };
       listen.set(etappeKennung, liste);
       eintragslisteZeichnen(liste.bereich, kontext, liste.einstellung, liste.zustand);
     }
@@ -87,48 +126,16 @@ async function fahrplanZeigen(inhalt, kontext) {
     zeichnen();
   }
 
-  function schrittEinstellung(etappeKennung) {
+  function listenEinstellung(etappeKennung) {
     return {
-      tabelle: "ba_schritte",
-      spalten: SCHRITT_SPALTEN,
-      titel: "Schritte",
-      leer: "Keine Schritte.",
+      ...schrittEinstellung(() => gliederung, () => zustand.eintraege, schritt => kapitelName(gliederung, schritt.kapitel_id)),
       eingebettet: true,
-      sortieren: schritteSortieren,
       neu: () => ({ etappe_id: etappeKennung || null }),
-      zeile: schritt => {
-        const frist = schrittFrist(schritt, heuteAlsText());
-        return {
-          titel: schritt.text,
-          details: [[
-            schritt.erledigt
-              ? schritt.erledigt_am && "erledigt " + datumAnzeigen(schritt.erledigt_am)
-              : schritt.faellig_am && "fällig " + datumAnzeigen(schritt.faellig_am),
-            kapitelName.get(schritt.kapitel_id),
-          ].filter(Boolean).join(" · ")],
-          marken: [{ text: frist, klasse: frist === "überfällig" ? "fehler" : "" }],
-        };
-      },
-      schnellHaken: {
-        feld: "erledigt",
-        beschriftung: "erledigt",
-        ergaenzen: erledigt => ({ erledigt_am: erledigt ? heuteAlsText() : null }),
-      },
       // Neue Schritte kommen ans Ende, über alle Etappen gezählt.
-      ergaenzen: (werte, schritt) => {
-        if (schritt.id) return {};
-        const alle = [...listen.values()].flatMap(liste => liste.zustand.eintraege);
-        return { reihenfolge: Math.max(0, ...alle.map(anderer => anderer.reihenfolge || 0)) + 1 };
-      },
+      ergaenzen: (werte, schritt) => schritt.id ? {}
+        : { reihenfolge: naechsteReihenfolge([...listen.values()].flatMap(liste => liste.zustand.eintraege)) },
       nachSpeichern: schritt => einsortieren(schritt, etappeKennung),
       nachAenderung: () => { if (karten.has(etappeKennung)) karten.get(etappeKennung)(); },
-      felder: [
-        { name: "text", beschriftung: "Schritt", art: "text", pflicht: true },
-        { name: "faellig_am", beschriftung: "Fällig am", art: "datum" },
-        { name: "etappe_id", beschriftung: "Etappe", art: "auswahl", leerOption: true,
-          optionen: () => etappenSortieren(zustand.eintraege).map(etappe => [etappe.id, etappe.name]) },
-        { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: kapitel },
-      ],
     };
   }
 
@@ -170,7 +177,7 @@ async function fahrplanZeigen(inhalt, kontext) {
       ],
       pruefen: werte => werte.beginn && werte.ende && werte.ende < werte.beginn ? "Ende liegt vor Beginn." : null,
       ergaenzen: (werte, etappe) => etappe.id ? {} : {
-        reihenfolge: Math.max(0, ...zustand.eintraege.map(andere => andere.reihenfolge || 0)) + 1,
+        reihenfolge: naechsteReihenfolge(zustand.eintraege),
       },
       zusatzKnoepfe: etappe => verschiebeKnoepfe(richtung =>
         eintragVerschieben(werkzeug, etappenSortieren(zustand.eintraege), etappe, richtung, "reihenfolge")),

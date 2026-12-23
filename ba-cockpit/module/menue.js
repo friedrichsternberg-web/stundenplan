@@ -1,7 +1,8 @@
 /* =========================================================================
-   Das Menü oben rechts: Claude, Sichern, Abmelden
+   Das Zahnrad oben rechts: Einstellungen
 
-   Es gehört zum Gerüst und steht deshalb in jedem Modul. app.js setzt es
+   Verbindung zu Claude, Datensicherung und Konto.
+   Das Menü gehört zum Gerüst und steht deshalb in jedem Modul. app.js setzt es
    in die Kopfzeile. Der Inhalt entsteht bei jedem Öffnen neu, damit die
    Verbindung zu Claude immer aktuell angezeigt wird.
    ========================================================================= */
@@ -12,16 +13,20 @@
 function menueBauen(kontext) {
   const feld = element("div", { klasse: "menuefeld karte", id: "menuefeld", hidden: "" });
   const knopf = element("button", {
-    type: "button", klasse: "symbolknopf", "aria-label": "Menü", "aria-expanded": "false", "aria-controls": "menuefeld",
+    type: "button", klasse: "symbolknopf", "aria-label": "Einstellungen", "aria-expanded": "false", "aria-controls": "menuefeld",
     beiKlick: () => (feld.hidden ? oeffnen() : schliessen()),
-  }, symbol("menue"));
+  }, symbol("einstellungen"));
   const menue = element("div", { klasse: "menue" }, knopf, feld);
 
   function oeffnen() {
     feld.replaceChildren(
       claudeBereich(kontext),
       sicherungBereich(kontext),
-      element("button", { type: "button", klasse: "zweitrangig", beiKlick: kontext.abmelden }, "Abmelden"),
+      element("section", {},
+        kartenkopf("Konto"),
+        element("div", { klasse: "menuezeile" },
+          element("span", { klasse: "leise konto" }, kontext.sitzung.user.email || ""),
+          element("button", { type: "button", klasse: "zweitrangig", beiKlick: kontext.abmelden }, "Abmelden"))),
     );
     feld.hidden = false;
     knopf.setAttribute("aria-expanded", "true");

@@ -72,8 +72,11 @@ function reiterleiste(modul, reiter, gewaehlt) {
    ------------------------------------------------------------------------- */
 
 const SYMBOL_LINIEN = {
-  // Drei Punkte
-  menue: ["M5 12h.01", "M12 12h.01", "M19 12h.01"],
+  // Zahnrad
+  einstellungen: [
+    "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
+    "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
+  ],
   // Tacho
   cockpit: ["M3.5 17a8.5 8.5 0 1 1 17 0", "M12 17l4.5-5.5", "M12 17h.01"],
   // Aufgeschlagenes Buch
@@ -155,6 +158,13 @@ const GLIEDERUNG_STATUS_KLASSE = { offen: "fehlt", entwurf: "warnung", ueberarbe
 
 /* Seitenzahl mit Komma: 2.5 → "2,5". */
 const seitenzahl = wert => wert === null || wert === undefined ? "–" : String(Number(wert)).replace(".", ",");
+
+
+/* Dünner Balken. "anteil" liegt zwischen 0 und 1, mehr füllt ihn ganz. */
+function fortschrittsbalken(anteil) {
+  return element("span", { klasse: "fortschritt" },
+    element("span", { style: `width: ${Math.min(1, anteil) * 100}%` }));
+}
 
 
 /* Ein Knopf, der Text in die Zwischenablage legt und kurz "Kopiert" zeigt. */

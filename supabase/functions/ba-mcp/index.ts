@@ -338,6 +338,7 @@ const belegKurz = (q: Record<string, unknown> | undefined) =>
   q ? `${personenKurz(q.autoren)} (${q.jahr ?? "o.J."})` : "unbekannte Quelle";
 const seiten = (von: unknown, bis: unknown) => von ? `S. ${von}${bis && bis !== von ? "-" + bis : ""}` : "";
 const teile = (...stuecke: unknown[]) => stuecke.filter(s => s !== null && s !== undefined && s !== "" && s !== false).join(" · ");
+const kapitelText = (z: Record<string, unknown>, d: Daten) => z.kapitel_id ? "Kapitel: " + (d.kapitel.get(String(z.kapitel_id)) ?? "?") : "";
 const datum = (t: unknown) => typeof t === "string" && ISTTAG.test(t) ? tagText(t) : "";
 
 const zeitraum = (von: unknown, bis: unknown) =>
@@ -364,9 +365,10 @@ const BEREICHE: Record<string, Bereich> = {
       thema: { art: "text", text: "Stichwort zum Thema" },
       status: { art: "wahl", werte: ["offen", "angefragt", "geklaert"], text: "Stand, Vorgabe offen" },
       datum: { art: "datum", text: "Wann gefragt oder geklärt (YYYY-MM-DD)" },
+      kapitel_id: { art: "bezug", bezug: "gliederung", text: "Kennung des Kapitels, zu dem die Frage gehört" },
       ergebnis: { art: "lang", text: "Antwort als Stichwort, keine Zahlen von Karls" },
     },
-    zeile: z => teile(z.frage, z.status, z.ansprechpartner, z.thema, datum(z.datum), z.ergebnis ? "Ergebnis: " + z.ergebnis : ""),
+    zeile: (z, d) => teile(z.frage, z.status, z.ansprechpartner, z.thema, datum(z.datum), kapitelText(z, d), z.ergebnis ? "Ergebnis: " + z.ergebnis : ""),
     sortieren: "&order=erstellt_am",
   },
   ki: {
@@ -459,7 +461,7 @@ const BEREICHE: Record<string, Bereich> = {
       z.erledigt ? (z.erledigt_am ? "erledigt " + datum(z.erledigt_am) : "")
         : (z.faellig_am ? `fällig ${datum(z.faellig_am)}${schrittUeberfaellig(z, heuteBerlin()) ? " ÜBERFÄLLIG" : ""}` : ""),
       z.etappe_id ? "Etappe: " + (d.etappen.get(String(z.etappe_id))?.name ?? "?") : "",
-      z.kapitel_id ? "Kapitel: " + (d.kapitel.get(String(z.kapitel_id)) ?? "?") : ""),
+      kapitelText(z, d)),
     // Das Erledigt-Datum folgt dem Haken, wie in der App.
     ergaenzen: (werte, alt) => {
       if (werte.erledigt === undefined || werte.erledigt === (alt?.erledigt ?? false)) return;
@@ -501,7 +503,7 @@ const BEREICHE: Record<string, Bereich> = {
     zeile: (z, d) => {
       const fehlt = fehlendeAngaben(z);
       return teile(belegKurz(z), z.titel, z.typ, z.status, z.wissenschaftlich === false ? "nicht wissenschaftlich" : "", z.primaerquelle === false ? "Sekundärquelle" : "",
-        z.kapitel_id ? "Kapitel: " + (d.kapitel.get(String(z.kapitel_id)) ?? "?") : "", fehlt.length ? "fehlt: " + fehlt.join(", ") : "");
+        kapitelText(z, d), fehlt.length ? "fehlt: " + fehlt.join(", ") : "");
     },
     sortieren: "&order=erstellt_am",
   },
@@ -511,12 +513,13 @@ const BEREICHE: Record<string, Bereich> = {
     felder: {
       quelle_id: { art: "bezug", bezug: "quelle", text: "Kennung der Quelle (aus lesen quellen)", pflicht: true },
       inhalt: { art: "lang", text: "Zitat oder sinngemäße Notiz", pflicht: true },
+      kapitel_id: { art: "bezug", bezug: "gliederung", text: "Kennung des Kapitels, in dem das Zitat stehen soll" },
       seite_von: { art: "ganz", text: "Seite" },
       seite_bis: { art: "ganz", text: "Bis Seite (nie ff.)" },
       woertlich: { art: "haken", text: "Wörtliches Zitat" },
       geprueft: { art: "haken", text: "Am Original geprüft" },
     },
-    zeile: (z, d) => teile(belegKurz(d.quellen.get(String(z.quelle_id))), seiten(z.seite_von, z.seite_bis), z.woertlich ? "wörtlich" : "sinngemäß", z.geprueft ? "geprüft" : "", `„${String(z.inhalt).slice(0, 160)}“`),
+    zeile: (z, d) => teile(belegKurz(d.quellen.get(String(z.quelle_id))), seiten(z.seite_von, z.seite_bis), z.woertlich ? "wörtlich" : "sinngemäß", z.geprueft ? "geprüft" : "", kapitelText(z, d), `„${String(z.inhalt).slice(0, 160)}“`),
     sortieren: "&order=erstellt_am",
   },
   gliederung: {
@@ -731,7 +734,7 @@ async function datenFuer(schluessel: string, nutzer: string): Promise<Daten> {
   const [quellen, etappen, gliederung, schritte] = await Promise.all([
     laden("ba_quellen", ["zitat"]),
     laden("ba_etappen", ["schritt"]),
-    laden("ba_gliederung", ["schritt", "quelle"]),
+    laden("ba_gliederung", ["schritt", "quelle", "zitat", "frage"]),
     laden("ba_schritte", ["etappe"]),
   ]);
   const kapitel = new Map(gliederungBaum(gliederung).map(({ punkt, nummer }) => [String(punkt.id), `${nummer} ${punkt.titel}`]));
@@ -1048,7 +1051,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.2.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.3.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

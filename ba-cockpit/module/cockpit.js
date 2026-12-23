@@ -129,19 +129,15 @@ function cockpitZeichnen(bereich, kontext, zustand) {
     ? { feld: aktivesFeld.dataset.feld, wert: aktivesFeld.value }
     : null;
 
-  // Am Laptop stehen die beiden Gruppen nebeneinander, am iPhone
-  // untereinander.
-  bereich.replaceChildren(element("div", { klasse: "spalten" },
-    element("div", {},
-      abgabeKarte(werkzeug),
-      schritteKarte(werkzeug),
-      haktKarte(werkzeug),
-    ),
-    element("div", {},
-      kapitelKarte(werkzeug),
-      termineKarte(werkzeug),
-      checklisteKarte(werkzeug),
-    ),
+  // Am iPhone stehen die Karten untereinander. Am PC ordnet style.css sie in
+  // gleich hohen Reihen an.
+  bereich.replaceChildren(element("div", { klasse: "raster startraster" },
+    abgabeKarte(werkzeug),
+    schritteKarte(werkzeug),
+    haktKarte(werkzeug),
+    kapitelKarte(werkzeug),
+    termineKarte(werkzeug),
+    checklisteKarte(werkzeug),
   ));
 
   if (gemerkt) {
@@ -187,8 +183,7 @@ function abgabeKarte({ zustand, heute }) {
           element("span", {}, etappe.name),
           element("span", { klasse: "leise klein" }, `${etappe.ende ? zeitraumAnzeigen({ ende: etappe.ende }) + " · " : ""}${erledigt}/${gesamt}`),
         ),
-        element("span", { klasse: "fortschritt" },
-          element("span", { style: `width: ${gesamt ? erledigt / gesamt * 100 : 0}%` })),
+        fortschrittsbalken(gesamt ? erledigt / gesamt : 0),
       ));
   });
 
@@ -311,7 +306,7 @@ function schritteKarte(werkzeug) {
 function haktKarte({ zustand, heute }) {
   const hinweise = haktGerade(zustand, heute);
   if (!hinweise.length) return null;
-  return element("section", { klasse: "karte hakt" },
+  return element("section", { klasse: "karte hakt breit" },
     kartenkopf("Hakt gerade"),
     element("ul", { klasse: "eintragsliste" }, ...hinweise.map(({ text, details, ziel }) =>
       element("li", {},
@@ -330,7 +325,7 @@ function haktKarte({ zustand, heute }) {
    Der Balken reicht bis 60 Seiten (oder weiter, falls es mehr sind).
    Der Zielbereich ist hinterlegt. Zu wenige Seiten sind erst in den
    letzten 14 Tagen rot, zu viele immer (Regel in regeln/seiten.js).
-   Darunter stehen die Hauptkapitel. Antippen führt zur Gliederung.
+   Darunter stehen die Hauptkapitel. Antippen öffnet ihre Seite.
    ------------------------------------------------------------------------- */
 
 function kapitelKarte({ zustand, heute }) {
@@ -343,7 +338,7 @@ function kapitelKarte({ zustand, heute }) {
 
   const kapitel = gliederungBaum(zustand.gliederung).filter(({ ebene }) => ebene === 0).map(({ punkt, nummer }) =>
     element("li", {},
-      element("a", { klasse: "eintragszeile", href: "#/schreiben/gliederung" },
+      element("a", { klasse: "eintragszeile", href: "#/schreiben/kapitel/" + punkt.id },
         element("span", { klasse: "eintragstext" },
           element("span", {}, `${nummer} ${punkt.titel}`),
           element("span", { klasse: "leise klein" },
@@ -589,7 +584,7 @@ function checklisteKarte(werkzeug) {
     );
   });
 
-  const karte = element("details", { klasse: "karte aufklappen" },
+  const karte = element("details", { klasse: "karte aufklappen breit" },
     element("summary", {},
       kartenkopf("Abgabe-Checkliste",
         element("span", { klasse: anzahlErledigt === zustand.checkpunkte.length ? "gut" : "leise" },
