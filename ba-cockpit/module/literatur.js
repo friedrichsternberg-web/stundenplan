@@ -392,7 +392,10 @@ async function pruefungZeigen(inhalt, kontext) {
       : element("p", { klasse: "leise" }, "Keine."),
   );
 
-  inhalt.replaceChildren(bausteinBereich, alterKarte, warnKarte);
+  inhalt.replaceChildren(element("div", { klasse: "spalten" },
+    bausteinBereich,
+    element("div", {}, alterKarte, warnKarte),
+  ));
 
   const AMPEL_KLASSE = { gruen: "gut", gelb: "warnung", rot: "fehler" };
   eintragslisteZeigen(bausteinBereich, kontext, {

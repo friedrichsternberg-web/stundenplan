@@ -69,6 +69,9 @@ h1 {
 
 .leise { color: var(--schrift-leise); }
 
+/* Rahmen für die Bedienung mit der Tastatur, in der Farbe der App. */
+:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
 .ladehinweis { padding: calc(env(safe-area-inset-top) + 24px) 16px; }
 
 .karte {
@@ -290,6 +293,40 @@ button.zweitrangig {
   .kopf { padding: 24px 32px 8px; max-width: 720px; }
   .hinweisleiste { margin: 0 32px 12px; }
   .modulbereich { padding: 8px 32px 32px; }
+
+  /* Der Rahmen soll nicht über den Rand der Seitenleiste ragen. */
+  .navigation a:focus-visible { outline-offset: -2px; }
+}
+
+
+/* -------------------------------------------------------------------------
+   Laptop und PC: Der Inhalt nutzt die Breite und steht in der Mitte.
+   Formulare und Fließtext bleiben schmal, damit sie gut lesbar sind.
+   ------------------------------------------------------------------------- */
+
+@media (min-width: 1100px) {
+  /* Unter Windows nimmt die Scrollleiste Platz weg. Er bleibt immer
+     reserviert, sonst spränge der Inhalt beim Wechsel der Reiter. */
+  html { scrollbar-gutter: stable; }
+
+  .kopf, .hinweisleiste, .modulbereich {
+    width: 100%;
+    max-width: 1240px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .hinweisleiste { width: calc(100% - 64px); max-width: 1176px; }
+
+  .spalten {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* Der Abstand nach unten kommt schon von den Karten. */
+    gap: 0 16px;
+    align-items: start;
+  }
+
+  .reiterleiste { max-width: 560px; }
+  .eintragsformular { max-width: 640px; }
 }
 
 
@@ -434,6 +471,10 @@ input.still:focus { border-color: var(--linie); background: var(--flaeche); }
 .neuer-schritt { margin-top: 4px; }
 .neuer-schritt input { flex: 1; }
 .neuer-schritt button { min-width: 44px; padding: 0; font-size: 22px; }
+
+.schrittzeile .frist { flex: none; }
+
+.textlink { color: var(--akzent); text-decoration: none; }
 
 /* Termine */
 .terminliste li + li { border-top: 1px solid var(--linie); }
@@ -816,3 +857,53 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 .importvorschau summary { cursor: pointer; }
 .importvorschau details li { padding: 4px 0 4px 18px; font-size: 15px; overflow-wrap: anywhere; }
 .importvorschau .knopfzeile { padding-top: 12px; }
+
+
+/* -------------------------------------------------------------------------
+   Fahrplan
+   ------------------------------------------------------------------------- */
+
+.fahrplankopf { margin: 0 4px 8px; }
+
+.etappe summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  /* Ohne das Dreieck, das der Browser sonst davor setzt. */
+  list-style: none;
+}
+.etappe summary::-webkit-details-marker { display: none; }
+.etappe summary .etikett { margin-left: auto; }
+/* Ein Pfeil rechts, der beim Aufklappen nach unten zeigt. */
+.etappe summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border-right: 2px solid var(--schrift-leise);
+  border-bottom: 2px solid var(--schrift-leise);
+  transform: rotate(-45deg);
+}
+.etappe[open] summary::after { transform: rotate(45deg); }
+
+.etappeninhalt { margin-top: 12px; }
+.etappenangaben p { margin: 0 0 8px; }
+.etappenangaben .hinweisliste { margin: 0 0 8px; }
+.eingebettet { border-top: 1px solid var(--linie); padding-top: 4px; }
+.eingebettet .kartenkopf { margin-bottom: 0; }
+.ohne-etappe { margin: 0 0 8px; }
+
+/* Am PC stehen die Angaben links und die Schritte rechts daneben. */
+@media (min-width: 1100px) {
+  .etappeninhalt {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 32px;
+    align-items: start;
+  }
+  .etappeninhalt .eingebettet { border-top: none; padding-top: 0; }
+}

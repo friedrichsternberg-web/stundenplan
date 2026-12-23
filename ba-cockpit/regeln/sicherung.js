@@ -15,6 +15,7 @@
    Reihenfolge ist nötig, weil große Tabellen in Stücken geladen werden. */
 const SICHERUNG_TABELLEN = [
   ["ba_termine", ["id"]],
+  ["ba_etappen", ["id"]],
   ["ba_schritte", ["id"]],
   ["ba_checkpunkte", ["id"]],
   ["ba_gliederung", ["id"]],

@@ -226,6 +226,12 @@ function geruestAnzeigen(sitzung) {
       element("span", {}, modul.titel),
     ),
   );
+  // Nach einem Mausklick bliebe der Reiter im Fokus, und der Browser zeichnete
+  // bei der nächsten Taste einen Rahmen darum. Mit der Tastatur geöffnet
+  // (detail ist dann 0) behält er den Fokus.
+  for (const link of reiter) {
+    link.addEventListener("click", ereignis => { if (ereignis.detail > 0) link.blur(); });
+  }
 
   seitenkoerper.replaceChildren(
     element("div", { klasse: "app" },
@@ -335,13 +341,14 @@ window.addEventListener("hashchange", () => modulAusAdresseAnzeigen());
 /* -------------------------------------------------------------------------
    Aktualisieren nach einer Pause
 
-   Kommt die App nach mehr als fünf Minuten wieder in den Vordergrund, lädt
-   sie das offene Modul neu. So erscheinen Einträge vom anderen Gerät oder
+   Kommt die App nach mehr als zehn Sekunden wieder in den Vordergrund, lädt
+   sie das offene Modul neu. Die Pause ist kurz, damit man im Gespräch mit
+   Claude nach jedem Eintrag in die App wechseln und ihn sehen kann. So erscheinen Einträge vom anderen Gerät oder
    von Claude. Ist gerade etwas in Bearbeitung oder keine Verbindung da,
    bleibt alles, wie es ist, und der nächste Wechsel versucht es wieder.
    ------------------------------------------------------------------------- */
 
-const PAUSE_BIS_AKTUALISIEREN = 5 * 60 * 1000;
+const PAUSE_BIS_AKTUALISIEREN = 10 * 1000;
 let imHintergrundSeit = null;
 
 /* Ein offenes Formular, die Import-Vorschau oder ein Feld mit Text, in dem
