@@ -4637,3 +4637,494 @@ button:active:not(:disabled),
    eine Zeile Knöpfe. Lange Dozentennamen dürfen umbrechen. */
 #faecherBereich .gruppen-titel { margin: 14px 0 6px; }
 #faecherBereich .schalter button { flex: 1 1 0; white-space: normal; line-height: 1.25; }
+
+
+/* =========================================================================
+   DESIGN WIE IM BA-COCKPIT (23.12.2026)
+
+   Der Planer sieht jetzt aus wie das BA-Cockpit (ba-cockpit/style.css):
+   - Hinter allem ein weicher Verlauf aus vier Farbflecken, fest stehend.
+   - Karten aus durchscheinendem Glas mit Innenlicht, weichem Schatten und
+     einer feinen Lichtkante, die oben links und unten rechts heller ist.
+   - Leisten und Fenster dichteres Glas mit kleiner Unschärfe.
+   - Hauptknöpfe als blauer Verlauf, Umschalter als Rinne mit heller Kapsel,
+     Kartenköpfe in kleinen grauen Großbuchstaben.
+   - Federnde Bewegung beim Drücken und beim Wechsel der Reiter.
+
+   Nur das Aussehen ändert sich, Inhalt und Anordnung bleiben gleich. Alles
+   steht in diesem einen Abschnitt am Ende, damit es die älteren Regeln
+   oben sicher überstimmt. Die Farben und Werte stammen aus dem Cockpit.
+   Wer dort etwas umfärbt, sollte es hier nachziehen.
+
+   Bleiben dürfen die Farben, die etwas bedeuten: Wochentage in der Liste,
+   neu / geändert / entfällt, Notizen in Lila, Wichtiges in Rot.
+   ========================================================================= */
+
+:root {
+  --hintergrund: #e9effb;
+  --fleck-1: #bcd4ff;
+  --fleck-2: #dccbff;
+  --fleck-3: #bfeee6;
+  --fleck-4: #ffdfcc;
+  --verlauf:
+    radial-gradient(55vmax 45vmax at 8% 4%, var(--fleck-1), transparent 70%),
+    radial-gradient(50vmax 45vmax at 96% 14%, var(--fleck-2), transparent 70%),
+    radial-gradient(55vmax 45vmax at 82% 98%, var(--fleck-3), transparent 70%),
+    radial-gradient(45vmax 40vmax at 12% 92%, var(--fleck-4), transparent 70%),
+    var(--hintergrund);
+
+  --glas: rgba(255, 255, 255, .56);
+  --glas-stark: rgba(250, 252, 255, .84);
+  --glas-leiste: rgba(246, 249, 255, .82);
+  --kante-hell: rgba(255, 255, 255, .95);
+  --kante-matt: rgba(255, 255, 255, .28);
+  --glas-rand: rgba(38, 60, 112, .13);
+  --glas-linie: rgba(38, 60, 112, .13);
+  --glas-licht: inset 0 1px 1px rgba(255, 255, 255, .7), inset 0 -10px 24px -16px rgba(255, 255, 255, .9);
+  --glas-schatten: 0 1px 2px rgba(31, 48, 92, .06), 0 10px 30px -8px rgba(31, 48, 92, .16);
+  --schatten: var(--glas-schatten);
+  --schatten-hoch: 0 2px 4px rgba(31, 48, 92, .07), 0 20px 44px -10px rgba(31, 48, 92, .26);
+
+  --flaeche: #ffffff;
+  --flaeche-gedaempft: #e2e8f4;
+  --feld: rgba(255, 255, 255, .6);
+  --rinne: rgba(38, 60, 112, .1);
+  --hauch: rgba(255, 255, 255, .6);
+  --linie: rgba(38, 60, 112, .13);
+  --feldrand: rgba(38, 60, 112, .2);
+
+  --schrift: #161b26;
+  --schrift-leise: #535d72;
+  /* --akzent ist Schrift- und Füllfarbe zugleich, --knopf-verlauf die
+     Füllung der Hauptknöpfe und kleiner gefüllter Marken. */
+  --akzent: #1b54c9;
+  --akzent-schrift: #ffffff;
+  --akzent-flaeche: color-mix(in srgb, #1b54c9 13%, transparent);
+  --knopf-verlauf: linear-gradient(180deg, #4381f7, #1f5fe0);
+  --knopf-schatten: inset 0 1px 1px rgba(255, 255, 255, .45), 0 6px 16px -6px rgba(31, 95, 224, .6);
+  --theorie: #1b54c9;
+
+  --rundung: 14px;
+  --rundung-gross: 24px;
+  --feder: cubic-bezier(.34, 1.5, .64, 1);
+  --ruhig: cubic-bezier(.22, .8, .3, 1);
+}
+
+:root[data-thema="dunkel"] {
+  --hintergrund: #0d111c;
+  --fleck-1: #1a3272;
+  --fleck-2: #39236b;
+  --fleck-3: #0c434b;
+  --fleck-4: #38203a;
+  /* Muss hier noch einmal stehen: Der dunkle Block im Abschnitt Liquid
+     Glass setzt den Verlauf sonst auf reines Schwarz. */
+  --verlauf:
+    radial-gradient(55vmax 45vmax at 8% 4%, var(--fleck-1), transparent 70%),
+    radial-gradient(50vmax 45vmax at 96% 14%, var(--fleck-2), transparent 70%),
+    radial-gradient(55vmax 45vmax at 82% 98%, var(--fleck-3), transparent 70%),
+    radial-gradient(45vmax 40vmax at 12% 92%, var(--fleck-4), transparent 70%),
+    var(--hintergrund);
+
+  --glas: rgba(255, 255, 255, .075);
+  --glas-stark: rgba(27, 32, 48, .86);
+  --glas-leiste: rgba(27, 32, 48, .82);
+  --kante-hell: rgba(255, 255, 255, .42);
+  --kante-matt: rgba(255, 255, 255, .07);
+  --glas-rand: rgba(255, 255, 255, .11);
+  --glas-linie: rgba(255, 255, 255, .11);
+  --glas-licht: inset 0 1px 1px rgba(255, 255, 255, .1), inset 0 -10px 24px -16px rgba(255, 255, 255, .14);
+  --glas-schatten: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -8px rgba(0, 0, 0, .5);
+  --schatten-hoch: 0 2px 4px rgba(0, 0, 0, .35), 0 22px 48px -10px rgba(0, 0, 0, .7);
+
+  --flaeche: #1b2030;
+  --flaeche-gedaempft: #252b3c;
+  --feld: rgba(255, 255, 255, .07);
+  --rinne: rgba(255, 255, 255, .1);
+  --hauch: rgba(255, 255, 255, .08);
+  --linie: rgba(255, 255, 255, .11);
+  --feldrand: rgba(255, 255, 255, .17);
+
+  --schrift: #eef1f8;
+  --schrift-leise: #a9b2c6;
+  --akzent: #9dbfff;
+  --akzent-schrift: #0d111c;
+  --akzent-flaeche: rgba(157, 191, 255, .16);
+  --knopf-verlauf: linear-gradient(180deg, #4a80f0, #2f63d8);
+  --knopf-schatten: inset 0 1px 1px rgba(255, 255, 255, .3), 0 6px 16px -6px rgba(0, 0, 0, .6);
+  --theorie: #9dbfff;
+}
+
+html { background: var(--hintergrund); }
+body { background: transparent; }
+body::before { background: var(--verlauf); }
+
+h1 { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+
+
+/* --- Glas: Karten ------------------------------------------------------- */
+
+.start-karte,
+.tag,
+.zettel-karte,
+.kalender-rahmen,
+.start-zahl,
+.training-alle,
+.start-geaendert,
+.vergangene-knopf {
+  background: var(--glas);
+  border: 0;
+  box-shadow: var(--glas-schatten), var(--glas-licht);
+}
+.start-karte, .tag, .zettel-karte, .start-geaendert, .training-alle {
+  position: relative;
+  border-radius: var(--rundung-gross);
+  transition: transform .45s var(--ruhig), box-shadow .45s var(--ruhig);
+}
+/* Der Kalender scrollt in sich. Eine Lichtkante als eigene Ebene liefe
+   dort mit, deshalb bekommt er stattdessen einen feinen Rand. */
+.kalender-rahmen { border: 1px solid var(--kante-matt); border-radius: var(--rundung-gross); }
+
+/* Die Lichtkante: ein Verlauf, der nur den Rand füllt. Die Maske schneidet
+   die Mitte heraus. Wie im Cockpit, .karte::after. */
+.start-karte::after,
+.tag::after,
+.zettel-karte::after,
+.start-geaendert::after,
+.training-alle::after,
+.start-zahl::after,
+.reiter::after,
+.filter-fenster::after,
+.kopf-knoepfe > .knopf-schlicht:not(.claude-knopf)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--kante-hell), var(--kante-matt) 35%, var(--kante-matt) 65%, var(--kante-hell));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+.start-zahl { position: relative; }
+
+/* Heute bleibt erkennbar, jetzt mit einem Ring statt eines Rahmens. */
+.tag-heute, #tage .tag-heute {
+  border: 0;
+  box-shadow: 0 0 0 2px var(--akzent), var(--glas-schatten), var(--glas-licht);
+}
+
+/* Köpfe ohne eigene Fläche und Trennlinie, wie im Cockpit. */
+.start-karte-kopf { border-bottom-color: transparent; padding: 14px 18px; }
+.start-karte-inhalt { padding: 0 18px 16px; }
+.start-karte-kopf h2,
+.start-geaendert h2 {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--schrift-leise);
+}
+.start-geaendert h2 { color: var(--geaendert); }
+.start-geaendert { padding: 18px; }
+
+/* Das Symbol im Kopf: rund wie die Knöpfe im Cockpit. */
+.start-symbol { border-radius: 50%; box-shadow: var(--glas-licht); }
+
+.start-weiter, .textlink { color: var(--akzent); font-weight: 500; }
+
+/* Mit der Maus hebt sich eine Karte leicht. Auf dem iPhone nicht, dort
+   bliebe der Zustand nach dem Tippen hängen. */
+@media (hover: hover) and (pointer: fine) {
+  .start-karte:hover, .zettel-karte:hover, .start-geaendert:hover, .training-alle:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--schatten-hoch), var(--glas-licht);
+  }
+}
+
+
+/* --- "Als Nächstes": gefüllt wie ein Hauptknopf ------------------------- */
+
+.naechster-karte {
+  position: relative;
+  background: var(--knopf-verlauf);
+  border: 0;
+  border-radius: var(--rundung-gross);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45), 0 14px 34px -12px rgba(31, 95, 224, .65);
+  color: #fff;
+}
+
+
+/* --- Knöpfe --------------------------------------------------------------- */
+
+.knopf-schlicht,
+.knopf-pfeil {
+  border: 0;
+  border-radius: 999px;
+  background: var(--glas);
+  color: var(--schrift);
+  box-shadow: var(--glas-schatten), var(--glas-licht);
+  font-weight: 500;
+  transition: transform .35s var(--feder), box-shadow .3s, filter .25s, background-color .25s;
+}
+.knopf-schlicht:hover, .knopf-pfeil:hover { background: var(--glas-stark); }
+
+.knopf-betont,
+.knopf-aktiv,
+.training-filter-aktiv,
+.erinnerung-kapsel.ist-gewaehlt {
+  background: var(--knopf-verlauf);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: var(--knopf-schatten);
+}
+.knopf-betont:hover, .knopf-aktiv:hover { background: var(--knopf-verlauf); filter: brightness(1.07); }
+
+/* Die runden Knöpfe oben rechts: Glas mit kleiner Unschärfe, wie das
+   Zahnrad im Cockpit. */
+.kopf-knoepfe { gap: 10px; }
+.kopf-knoepfe > .knopf-schlicht,
+.kopf-knoepfe .claude-knopf,
+.kopf-knoepfe > #neuLaden {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--schrift);
+}
+.kopf-knoepfe > .knopf-schlicht:not(.claude-knopf) {
+  -webkit-backdrop-filter: blur(9px) saturate(150%);
+  backdrop-filter: blur(9px) saturate(150%);
+}
+.kopf-knoepfe .claude-knopf { background: var(--knopf-verlauf); color: #fff; box-shadow: var(--knopf-schatten); }
+.kopf-knoepfe .claude-knopf:hover { background: var(--knopf-verlauf); }
+.kopf-knoepfe .claude-knopf[hidden] { display: none; }
+.kopf-symbol {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .6s var(--feder);
+}
+@media (hover: hover) and (pointer: fine) {
+  #geraeteOeffnen:hover .kopf-symbol { transform: rotate(60deg); }
+  #neuLaden:hover .kopf-symbol { transform: rotate(120deg); }
+}
+
+
+/* --- Umschalter: Rinne mit heller Kapsel ---------------------------------- */
+
+.schalter {
+  border: 0;
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--rinne);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .08);
+}
+.schalter button {
+  border-radius: 999px;
+  color: var(--schrift);
+  font-size: 14px;
+  transition: transform .35s var(--feder), color .25s, background-color .25s;
+}
+.schalter button:hover { color: var(--akzent); }
+.schalter .schalter-aktiv {
+  background: var(--glas-stark);
+  color: var(--schrift);
+  font-weight: 600;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .22), inset 0 1px 1px var(--kante-hell);
+}
+:root[data-thema="dunkel"] .schalter .schalter-aktiv { background: rgba(255, 255, 255, .17); }
+
+
+/* --- Eingabefelder -------------------------------------------------------- */
+
+input[type="text"], input[type="search"], input[type="date"], input[type="time"],
+input[type="number"], input[type="email"], input[type="password"], input[type="url"],
+textarea, select,
+.form-feld input, .form-feld textarea, .form-feld select,
+.einkauf-neu input, .zettel-leiste input[type="search"] {
+  background-color: var(--feld);
+  border: 1px solid var(--feldrand);
+  border-radius: var(--rundung);
+  color: var(--schrift);
+  transition: border-color .2s, box-shadow .25s, background-color .2s;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--akzent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--akzent) 22%, transparent);
+}
+input::placeholder, textarea::placeholder { color: var(--schrift-leise); opacity: 1; }
+option { background: var(--flaeche); color: var(--schrift); }
+
+/* Abhaken: rundes Kästchen, erledigt mit blauem Verlauf. */
+.todo-haken {
+  border: 1px solid var(--feldrand);
+  border-radius: 8px;
+  background: var(--feld);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08);
+  transition: transform .35s var(--feder), border-color .2s, box-shadow .2s;
+}
+.todo-erledigt .todo-haken {
+  background: var(--knopf-verlauf);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: var(--knopf-schatten);
+}
+.form-haken:has(input:checked)::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.3 2.3 4.7-5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat,
+    var(--knopf-verlauf);
+  border-color: transparent;
+}
+.schalter-zeile input[type="checkbox"] { background: var(--rinne); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .08); }
+.schalter-zeile input[type="checkbox"]:checked { background: var(--knopf-verlauf); }
+
+
+/* --- Marken: getönte Kapseln wie die Etiketten im Cockpit ------------------ */
+
+.marke {
+  border: 0;
+  padding: 2px 9px;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+
+/* Kleine gefüllte Flächen mit weißer Schrift: blau wie die Hauptknöpfe. */
+.reiter-zahl, .heute-marke, .kalender-tag-plus,
+.monat-tag-heute .monat-zahl,
+.kalender-tagkopf.kalender-tagkopf-heute,
+.tag-heute .tag-kachel {
+  background: var(--knopf-verlauf);
+  color: #fff;
+}
+/* Arbeit im Betrieb: leicht getönt, damit das Glas durchscheint. */
+.termin-arbeit, .kalender-termin-arbeit { background: color-mix(in srgb, var(--arbeit) 12%, var(--glas-stark)); }
+
+
+/* --- Reiterleiste ----------------------------------------------------------- */
+
+.reiter {
+  position: relative;
+  border: 0;
+  background: var(--glas-leiste);
+  -webkit-backdrop-filter: blur(9px) saturate(150%);
+  backdrop-filter: blur(9px) saturate(150%);
+  box-shadow: var(--glas-schatten), var(--glas-licht);
+}
+.reiter button {
+  position: relative;
+  z-index: 1;
+  color: var(--schrift-leise);
+  font-weight: 500;
+  transition: color .3s;
+}
+.reiter button:hover { color: var(--akzent); }
+.reiter .reiter-aktiv {
+  background: var(--hauch);
+  color: var(--akzent);
+  box-shadow: var(--glas-licht), 0 2px 8px -2px rgba(0, 0, 0, .18);
+}
+.reiter-symbol { stroke-width: 1.8; transition: transform .4s var(--feder); }
+.reiter button:active .reiter-symbol { transform: scale(.86); }
+
+/* Auf dem Handy gleitet die Markierung von Reiter zu Reiter. --platz ist
+   die Nummer des offenen Reiters, --platzzahl die Zahl der sichtbaren. */
+@media (max-width: 700px) {
+  .reiter {
+    --platz: 0;
+    --platzzahl: 4;
+    position: fixed;
+    gap: 0;
+    bottom: max(12px, calc(env(safe-area-inset-bottom) - 6px));
+    left: 12px;
+    right: 12px;
+  }
+  .reiter:has(button[data-seite="training"]:not([hidden])) { --platzzahl: 5; }
+  .reiter:has(> button:nth-of-type(2)[aria-selected="true"]) { --platz: 1; }
+  .reiter:has(> button:nth-of-type(3)[aria-selected="true"]) { --platz: 2; }
+  .reiter:has(> button:nth-of-type(4)[aria-selected="true"]) { --platz: 3; }
+  .reiter:has(> button:nth-of-type(5)[aria-selected="true"]) { --platz: 4; }
+  .reiter::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 5px;
+    width: calc((100% - 10px) / var(--platzzahl));
+    border-radius: 999px;
+    background: var(--hauch);
+    box-shadow: var(--glas-licht), 0 2px 8px -2px rgba(0, 0, 0, .18);
+    transform: translateX(calc(100% * var(--platz)));
+    transition: transform .5s var(--feder);
+  }
+  .reiter .reiter-aktiv { background: transparent; box-shadow: none; }
+  .reiter button { font-size: 11px; font-weight: 500; }
+  .reiter-symbol { width: 25px; height: 25px; }
+}
+
+
+/* --- Fenster ------------------------------------------------------------- */
+
+.filter-hintergrund { background: rgba(10, 14, 30, .28); }
+.filter-fenster {
+  background: var(--glas-stark);
+  -webkit-backdrop-filter: blur(9px) saturate(150%);
+  backdrop-filter: blur(9px) saturate(150%);
+  border: 0;
+  border-radius: var(--rundung-gross);
+  box-shadow: var(--schatten-hoch), var(--glas-licht);
+}
+@media (max-width: 520px) {
+  .filter-fenster { border-radius: var(--rundung-gross) var(--rundung-gross) 0 0; }
+  .filter-fenster::before { background: var(--feldrand); }
+}
+#geraeteHintergrund .filter-fenster > div:not(.filter-kopf) {
+  background: var(--feld);
+  border-color: var(--linie);
+  border-radius: 18px;
+  box-shadow: var(--glas-licht);
+}
+
+
+/* --- Kalender ---------------------------------------------------------------- */
+
+.kalender-tagkopf, .kalender-ecke, .kalender-ganztag-ecke, .kalender-zeitachse {
+  background: var(--glas-stark);
+}
+
+
+/* --- Drücken: federndes Nachgeben ----------------------------------------- */
+
+.knopf-schlicht:not(:disabled):active,
+.knopf-pfeil:not(:disabled):active,
+.knopf-betont:not(:disabled):active,
+.schalter button:active { transform: scale(.95); }
+@media (hover: hover) and (pointer: fine) {
+  .knopf-betont:not(:disabled):not(:active):hover,
+  .knopf-schlicht:not(:disabled):not(:active):hover { transform: translateY(-1px); }
+}
+
+
+/* --- Rückfall: deckend statt Glas --------------------------------------- */
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  :root:root { --glas: var(--glas-stark); --glas-leiste: var(--glas-stark); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root:root { --glas: var(--flaeche); --glas-stark: var(--flaeche); --glas-leiste: var(--flaeche); --verlauf: var(--hintergrund); }
+  .reiter, .filter-fenster, .kopf-knoepfe > .knopf-schlicht { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reiter::before, .start-karte, .knopf-schlicht, .schalter button, .kopf-symbol { transition: none; }
+}

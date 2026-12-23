@@ -69,6 +69,29 @@ An „To-dos" steht eine Zahl, sobald dort etwas offen ist. Einen Reiter
 abhaken. Die ganze Liste steht im ⚙-Fenster unter **Änderungen am
 Stundenplan**.
 
+## Aussehen wie das BA-Cockpit (seit 23.12.2026)
+
+Der Planer trägt jetzt dieselbe Gestaltung wie das BA-Cockpit
+(`ba-cockpit/style.css`). Inhalt und Anordnung sind unverändert. Alles
+steht als letzter Block in `style.css` („DESIGN WIE IM BA-COCKPIT“) und
+überstimmt die älteren Regeln darüber. Die Farbwerte sind aus dem Cockpit
+übernommen. Wer dort umfärbt, zieht sie hier nach.
+
+- Hinter allem wieder ein weicher Verlauf aus vier Farbflecken (hell: blau,
+  lila, mint, pfirsich; dunkel: dieselben Töne gedämpft auf Nachtblau). Er
+  ersetzt das reine Weiß bzw. Schwarz aus dem Abschnitt darunter.
+- Karten aus durchscheinendem Glas ohne Unschärfe, mit Innenlicht, weichem
+  Schatten und einer Lichtkante, die oben links und unten rechts heller ist.
+  Kartenköpfe in kleinen grauen Großbuchstaben, Rundung 24 px.
+- Hauptknöpfe, „Als Nächstes“, erledigte Haken und kleine Marken als blauer
+  Verlauf. Umschalter (Liste/Woche/Monat, Gruppe, Hell/Dunkel) als Rinne mit
+  heller Kapsel. Eingabefelder mit leuchtendem Rand beim Tippen.
+- Zahnrad und Neuladen oben rechts als runde Glasknöpfe mit Strichsymbolen.
+- Auf dem Handy gleitet die Markierung in der Reiterleiste federnd zum
+  gewählten Reiter (reines CSS über `:has()`, `--platz`/`--platzzahl`).
+- Geblieben sind die Farben, die etwas bedeuten: Wochentage in der Liste,
+  neu/geändert/entfällt, Notizen lila, Wichtiges rot, Arbeit grau.
+
 ## Liquid Glass (seit 02.10.2026)
 
 Das Aussehen folgt den aktuellen Apple-Apps. Alles dazu steht als ein
