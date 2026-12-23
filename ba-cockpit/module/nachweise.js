@@ -33,7 +33,7 @@ const MODUL_NACHWEISE = {
       ? kontext.unterseite
       : NACHWEIS_REITER[0][0];
 
-    const listenbereich = element("div", {}, element("p", { klasse: "leise" }, "Lädt …"));
+    const listenbereich = element("div", {}, ladeanzeige());
     bereich.replaceChildren(reiterleiste("nachweise", NACHWEIS_REITER, gewaehlt), listenbereich);
 
     if (gewaehlt === "fragen") fragenZeigen(listenbereich, kontext);

@@ -49,6 +49,12 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 - **Sicherung:** *Sichern* in den Einstellungen (Zahnrad oben rechts) lädt alle Einträge als JSON-Datei. Das
   Datum der letzten Sicherung merkt sich jedes Gerät für sich. Eine neue
   Tabelle muss in `regeln/sicherung.js` stehen, sonst schlägt der Test fehl.
+- **Darstellung:** In den Einstellungen Auto, Hell oder Dunkel. Auto folgt dem
+  Gerät. Die Auswahl gilt je Gerät (`farbschema.js`). Alle Farben und das Glas
+  stehen oben in `style.css`.
+- **Bewegung:** Animationen stehen am Ende von `style.css`, der Rest in
+  `bausteine/bewegung.js`. Ist am Gerät „Bewegung reduzieren“ oder
+  „Transparenz reduzieren“ eingestellt, richtet sich die App danach.
 - **Aktualisieren:** Nach mehr als zehn Sekunden im Hintergrund lädt die App
   neu, außer ein Formular ist offen. So erscheint sofort, was Claude
   eingetragen hat.

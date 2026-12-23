@@ -343,9 +343,9 @@ function eintragsformular(werkzeug, eintrag) {
     if (einstellung.ergaenzen) Object.assign(werte, einstellung.ergaenzen(alle, eintrag, zustand.eintraege));
 
     meldung.textContent = "";
-    knopfSpeichern.disabled = true;
+    knopfArbeitet(knopfSpeichern, true);
     const ok = await eintragSpeichern(werte, alle);
-    knopfSpeichern.disabled = false;
+    knopfArbeitet(knopfSpeichern, false);
     if (!ok) {
       meldung.textContent = "Nicht gespeichert. Bitte erneut versuchen.";
       return;

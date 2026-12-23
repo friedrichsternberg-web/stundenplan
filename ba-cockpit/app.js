@@ -144,7 +144,7 @@ function loginAnzeigen(hinweis) {
     // und die Seite neu lädt.
     ereignis.preventDefault();
 
-    knopfSenden.disabled = true;
+    knopfArbeitet(knopfSenden, true);
     meldungsZeile.className = "meldung";
     meldungsZeile.textContent = mitPasswort ? "Melde an …" : "Sende …";
 
@@ -154,7 +154,7 @@ function loginAnzeigen(hinweis) {
       // Klappt es, meldet Supabase die neue Anmeldung, und das Gerüst
       // erscheint von selbst (siehe Start am Ende dieser Datei).
       const { error: fehler } = await datenbank.auth.signInWithPassword({ email, password: eingabePasswort.value });
-      knopfSenden.disabled = false;
+      knopfArbeitet(knopfSenden, false);
       if (fehler) {
         fehlerZeigen(fehler.status === 429
           ? "Zu viele Versuche. Bitte später erneut."
@@ -171,7 +171,7 @@ function loginAnzeigen(hinweis) {
       options: { emailRedirectTo: ruecksprungAdresse },
     });
 
-    knopfSenden.disabled = false;
+    knopfArbeitet(knopfSenden, false);
 
     if (fehler) {
       // Supabase verschickt über den eingebauten Mailserver nur wenige
@@ -303,7 +303,10 @@ function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
   const bereich = geruest.modulbereich;
   bereich.style.minHeight = aktualisieren ? bereich.offsetHeight + "px" : "";
   if (aktualisieren) setTimeout(() => { bereich.style.minHeight = ""; }, 3000);
-  else window.scrollTo(0, 0);
+  else {
+    window.scrollTo(0, 0);
+    auftrittStarten(bereich);
+  }
   geruest.hinweisLeiste.hidden = true;
 
   // Jeder Aufruf bekommt eine eigene Nummer. Lädt ein Modul noch Daten,

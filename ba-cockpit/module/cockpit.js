@@ -31,7 +31,7 @@ const MODUL_COCKPIT = {
 
   anzeigen(bereich, kontext) {
     const gewaehlt = kontext.unterseite === "fahrplan" ? "fahrplan" : "uebersicht";
-    const inhalt = element("div", {}, element("p", { klasse: "leise" }, "Lädt …"));
+    const inhalt = element("div", {}, ladeanzeige(gewaehlt === "uebersicht" ? 4 : 1));
     bereich.replaceChildren(reiterleiste("cockpit", COCKPIT_REITER, gewaehlt), inhalt);
 
     if (gewaehlt === "fahrplan") fahrplanZeigen(inhalt, kontext);
@@ -485,11 +485,11 @@ function terminFormular(werkzeug, termin) {
     // Während des Speicherns gesperrt, damit doppeltes Tippen keinen
     // Termin doppelt anlegt.
     meldung.textContent = "";
-    knopfSpeichern.disabled = true;
+    knopfArbeitet(knopfSpeichern, true);
 
     // Bei einem Fehler bleibt das Formular mit allen Eingaben offen.
     function nichtGespeichert() {
-      knopfSpeichern.disabled = false;
+      knopfArbeitet(knopfSpeichern, false);
       meldung.textContent = "Nicht gespeichert. Bitte erneut versuchen.";
     }
 
