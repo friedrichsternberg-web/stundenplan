@@ -14,7 +14,7 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 | Modul | Inhalt |
 |---|---|
 | Cockpit | Übersicht: Countdown mit laufenden Etappen, die drei nächsten Schritte, „Hakt gerade“, Kapitel mit Seiten, Termine, Abgabe-Checkliste. Fahrplan: Etappen mit Schritten |
-| Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau, PDFs hochladen, lesen und durchsuchen |
+| Literatur | Quellen mit Lesestatus und Filter, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau, PDFs hochladen, lesen und durchsuchen |
 | Schreiben | Gliederung mit Seitenregeln und einer Seite je Kapitel, Leseansicht der Word-Datei, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
 | Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
 | Notizen | Mehrere Boards für Gedanken, links als Spalte. Je Board Notizfelder nebeneinander, am iPhone untereinander |
@@ -85,6 +85,11 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
   - Gelesen und angezeigt werden sie mit pdf.js von Mozilla, das erst beim
     ersten PDF geladen wird. Die Regeln stehen in `regeln/quellensuche.js` und
     noch einmal im Connector.
+- **Mehrere Quellen bearbeiten:** *Auswählen* über der Liste, Quellen
+  ankreuzen, unten Status, Lesestatus oder Baustein setzen. Ein Baustein kommt
+  dazu, vorhandene bleiben. Ausgeblendete Quellen ändern sich nie mit.
+- **Ohne Zitat:** Im Verzeichnis sind Quellen gekennzeichnet, zu denen im Reiter
+  *Zitate* noch nichts steht. Kopiert werden sie trotzdem, ohne die Kennzeichnung.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
@@ -158,6 +163,7 @@ Die Migrationen liegen in `datenbank/`:
 9. `009_quellen_dateien.sql`: Speicher für PDFs, ihr Text und die Suche
 10. `010_boards.sql`: mehrere Boards für Notizen
 11. `011_word_adresse.sql`: Adresse der Arbeit in OneDrive
+12. `012_lesestand.sql`: Lesestatus und Kernaussage je Quelle
 
 ## Tests
 

@@ -2,11 +2,12 @@
    Modul 4: Literatur-Board
 
    Vier Reiter, jeder mit eigener Adresse:
-     #/literatur/quellen      alle Quellen, Suche, Zotero-Import, PDFs hochladen
+     #/literatur/quellen      alle Quellen, Suche, Filter, Zotero-Import, PDFs hochladen
      #/literatur/zitate       Zitate mit fertigem Kurzbeleg
      #/literatur/pruefung     Ampel je Theoriebaustein, Alter, Warnungen
      #/literatur/verzeichnis  Literaturverzeichnis zum Kopieren
 
+   #/literatur/quellen/<Kennung> öffnet gleich das Formular dieser Quelle.
    Dazu #/literatur/datei/<Kennung> mit einer PDF (pdf_ansicht.js).
 
    Die Regeln für Kurzbeleg und Verzeichnis stehen in regeln/literatur.js.
@@ -22,7 +23,7 @@ const LITERATUR_REITER = [
 ];
 
 const QUELLEN_SPALTEN = "id, erstellt_am, typ, autoren, jahr, titel, herausgeber, sammelwerk, zeitschrift, jahrgang, heft, "
-  + "ort, auflage, seite_von, seite_bis, website_name, doi, url, abrufdatum, status, wissenschaftlich, "
+  + "ort, auflage, seite_von, seite_bis, website_name, doi, url, abrufdatum, status, lesestatus, kernaussage, wissenschaftlich, "
   + "primaerquelle, standardwerk, kapitel_id, pdf_vorhanden, pdf_dateiname";
 const ZITAT_SPALTEN = "id, erstellt_am, quelle_id, kapitel_id, seite_von, seite_bis, inhalt, woertlich, geprueft";
 
@@ -78,6 +79,9 @@ function quellenKurzname(quelle, zusaetze) {
   return `${personenKurz(quelle.autoren)} (${jahrMitZusatz(quelle, zusaetze)})`;
 }
 
+/* Die Adresse, die das Formular einer Quelle öffnet. */
+const quellenAdresse = quelle => "#/literatur/quellen/" + quelle.id;
+
 const QUELLEN_STATUS_KLASSE = { kernquelle: "gut", ergaenzung: "akzent", aussortiert: "fehlt" };
 
 
@@ -93,34 +97,69 @@ async function quellenZeigen(inhalt, kontext) {
     return;
   }
 
+  const zustand = { eintraege: daten.quellen, bearbeitet: verlangteQuelle(kontext, daten) };
+
   // Zwischen Suche und Liste erscheinen beim Zotero-Import die Vorschau und
   // beim Hochladen die gewählten PDFs.
   const vorschauBereich = element("div");
   const pdfBereich = element("div");
   const listenBereich = element("div");
   const grundlage = quellenEinstellung(kontext, daten);
-  const zustand = { eintraege: daten.quellen, bearbeitet: null };
   let gesucht = null;
 
-  const passtZurSuche = quelle => !gesucht || suchePasst(gesucht, quelle.titel + " " + personenAlsText(quelle.autoren) + " " + (quelle.jahr || ""));
+  const passtZurSuche = quelle => !gesucht || suchePasst(gesucht,
+    [quelle.titel, personenAlsText(quelle.autoren), quelle.jahr, quelle.kernaussage].filter(Boolean).join(" "));
+  const passt = quelle => passtZurSuche(quelle) && quellePasstZumFilter(quelle, quellenfilter);
   const einstellung = {
     ...grundlage,
-    // Bei einer Suche bleiben die Quellen, zu deren Titel oder Autor sie passt.
-    // Ein offenes Formular bleibt immer stehen.
-    sortieren: quellen => grundlage.sortieren(quellen).filter(quelle => quelle.id === zustand.bearbeitet || passtZurSuche(quelle)),
+    get leer() { return daten.quellen.length ? "Keine Quelle passt zum Filter." : grundlage.leer; },
+    // Ein offenes Formular bleibt immer stehen, auch wenn Suche oder Filter
+    // nicht dazu passen.
+    sortieren: quellen => grundlage.sortieren(quellen).filter(quelle => quelle.id === zustand.bearbeitet || passt(quelle)),
+    // Eine neue Quelle bekommt gleich, wonach gerade gefiltert ist.
+    neu: () => ({ ...grundlage.neu(), ...startwerteAusFilter() }),
+    nachAenderung: quellen => { neueQuellenZeigen(quellen); grundlage.nachAenderung(quellen); filterzeileErneuern(); },
+    get auswahl() { return mehrere.auswahl; },
     kopfZusatz: (quellen, werkzeug) => element("span", { klasse: "kopfknoepfe" },
       pdfAuswahlKnopf("PDF", { klasse: "zweitrangig klein-knopf", title: "PDF-Dateien hochladen" }, pdfsHochladen),
       zoteroKnopf(kontext, werkzeug, daten, vorschauBereich)),
   };
+  const sichtbareQuellen = () => daten.quellen.filter(passt);
   function listeZeichnen() {
     eintragslisteZeichnen(listenBereich, kontext, einstellung, zustand);
     listenBereich.hidden = !!gesucht && !zustand.bearbeitet && !daten.quellen.some(passtZurSuche);
+    filterzeileErneuern();
   }
+  function filterzeileErneuern() {
+    filterleiste.erneuern();
+    filterleiste.bereich.hidden = listenBereich.hidden || !daten.quellen.length;
+  }
+
+  /* Import und PDFs legen Quellen an, die der Filter verstecken würde. Dann
+     fällt er weg, damit nichts verschwunden scheint. */
+  const bekannt = new Set(daten.quellen.map(quelle => quelle.id));
+  function neueQuellenZeigen(quellen) {
+    const neue = quellen.filter(quelle => !bekannt.has(quelle.id));
+    for (const quelle of neue) bekannt.add(quelle.id);
+    if (neue.some(quelle => !quellePasstZumFilter(quelle, quellenfilter))) quellenfilterLeeren();
+  }
+
+  const mehrere = quellenAuswahlBauen(kontext, daten, { sichtbareQuellen, listeZeichnen });
+  const filterleiste = quellenFilterBauen(daten, {
+    sichtbareQuellen,
+    beiAenderung: () => { mehrere.abgleichen(); listeZeichnen(); },
+    // Ein offenes Formular ginge sonst verloren.
+    auswaehlen: () => {
+      if (zustand.bearbeitet) kontext.hinweisZeigen("Erst das offene Formular speichern oder abbrechen.");
+      else mehrere.umschalten();
+    },
+    waehltAus: () => !!mehrere.auswahl,
+  });
 
   let offeneKarte = null;
   function pdfsHochladen(dateien) {
     if (!offeneKarte) {
-      offeneKarte = pdfKarte(kontext, daten, () => { listeZeichnen(); suchleiste.erneut(); },
+      offeneKarte = pdfKarte(kontext, daten, () => { neueQuellenZeigen(daten.quellen); listeZeichnen(); suchleiste.erneut(); },
         () => { offeneKarte = null; pdfBereich.replaceChildren(); });
       pdfBereich.replaceChildren(offeneKarte.karte);
     }
@@ -129,9 +168,27 @@ async function quellenZeigen(inhalt, kontext) {
   }
 
   listeZeichnen();
-  const suchleiste = quellenSucheBauen(kontext, daten, suche => { gesucht = suche; listeZeichnen(); });
-  inhalt.replaceChildren(suchleiste.bereich, vorschauBereich, pdfBereich, listenBereich);
+  const suchleiste = quellenSucheBauen(kontext, daten, suche => { gesucht = suche; mehrere.abgleichen(); listeZeichnen(); });
+  inhalt.replaceChildren(suchleiste.bereich, vorschauBereich, pdfBereich, filterleiste.bereich, listenBereich, mehrere.bereich);
   pdfAblageEinrichten(inhalt, pdfsHochladen);
+
+  const offen = zustand.bearbeitet && listenBereich.querySelector(".eintragsformular");
+  if (offen) offen.closest("li").scrollIntoView({ block: "start" });
+}
+
+/* Nennt die Adresse eine Quelle, etwa aus dem Reiter Prüfung, öffnet sich ihr
+   Formular. Danach steht wieder die Liste in der Adresse. So bleibt die
+   Quelle nach dem Speichern zu, und "Zurück" führt zur Prüfung. */
+function verlangteQuelle(kontext, daten) {
+  if (!kontext.eintrag) return null;
+  history.replaceState(null, "", "#/literatur/quellen");
+  if (!daten.quellen.some(quelle => quelle.id === kontext.eintrag)) {
+    kontext.hinweisZeigen("Diese Quelle gibt es nicht mehr.");
+    return null;
+  }
+  quellensuche.eingabe = "";
+  quellenfilterLeeren();
+  return kontext.eintrag;
 }
 
 /* Die Quellenliste. Die Kapitelseite nutzt dieselbe Einstellung. */
@@ -150,7 +207,7 @@ function quellenEinstellung(kontext, daten) {
         || personenKurz(erste.autoren).localeCompare(personenKurz(zweite.autoren), "de")
         || (erste.jahr || 0) - (zweite.jahr || 0));
     },
-    neu: () => ({ typ: "buch", status: "ergaenzung", wissenschaftlich: true, primaerquelle: true, autoren: [], herausgeber: [], bausteine: [] }),
+    neu: () => ({ typ: "buch", status: "ergaenzung", lesestatus: "ungelesen", wissenschaftlich: true, primaerquelle: true, autoren: [], herausgeber: [], bausteine: [] }),
     zeile: quelle => {
       const zusaetze = jahresZusaetze(daten.quellen);
       const warnungen = quellenWarnungen(quelle);
@@ -158,9 +215,14 @@ function quellenEinstellung(kontext, daten) {
         titel: quelle.titel,
         details: [
           [quellenKurzname(quelle, zusaetze), bezeichnungVon(QUELLEN_TYPEN, quelle.typ)].join(" · "),
+          quelle.kernaussage ? element("span", { klasse: "leise klein kernaussage" }, quelle.kernaussage) : null,
           warnungen.length ? "⚠ " + warnungen.join(", ") : "",
         ],
-        marken: [{ text: bezeichnungVon(QUELLEN_STATUS, quelle.status), klasse: QUELLEN_STATUS_KLASSE[quelle.status] }],
+        marken: [
+          // Ungelesen ist der Normalfall und bekommt kein Etikett.
+          quelle.lesestatus && quelle.lesestatus !== "ungelesen" ? { text: bezeichnungVon(LESESTATUS, quelle.lesestatus) } : null,
+          { text: bezeichnungVon(QUELLEN_STATUS, quelle.status), klasse: QUELLEN_STATUS_KLASSE[quelle.status] },
+        ],
         titelKlasse: quelle.status === "aussortiert" ? "leise" : "",
       };
     },
@@ -222,6 +284,8 @@ function quellenEinstellung(kontext, daten) {
       { name: "abrufdatum", beschriftung: "Abgerufen am", art: "datum", sichtbar: typIst("internetquelle", "datenquelle") },
       { name: "doi", beschriftung: "DOI", art: "text", sichtbar: werte => werte.typ !== "internetquelle" },
       { name: "status", beschriftung: "Status", art: "auswahl", optionen: QUELLEN_STATUS },
+      { name: "lesestatus", beschriftung: "Lesestatus", art: "auswahl", optionen: LESESTATUS },
+      { name: "kernaussage", beschriftung: "Kernaussage", art: "mehrzeilig", platzhalter: "In eigenen Stichworten" },
       { name: "bausteine", beschriftung: "Theoriebausteine", art: "mehrfach", speichern: false,
         optionen: () => daten.bausteine.map(baustein => [baustein.id, baustein.name]) },
       { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: () => kapitelAuswahl(daten.gliederung) },
@@ -445,7 +509,7 @@ async function pruefungZeigen(inhalt, kontext) {
     mitWarnung.length
       ? element("ul", { klasse: "eintragsliste" },
           ...mitWarnung.map(({ quelle, warnungen }) => element("li", {},
-            element("a", { klasse: "eintragszeile", href: "#/literatur/quellen" },
+            element("a", { klasse: "eintragszeile", href: quellenAdresse(quelle) },
               element("span", { klasse: "eintragstext" },
                 element("span", {}, quelle.titel),
                 element("span", { klasse: "leise klein" }, quellenKurzname(quelle, zusaetze)),
@@ -476,6 +540,7 @@ async function pruefungZeigen(inhalt, kontext) {
       const [ergebnis] = bausteinAmpeln([baustein], daten.quellen, daten.zuordnungen);
       return {
         titel: baustein.name,
+        details: [ergebnis.anzahl ? `${ergebnis.gelesen} von ${ergebnis.anzahl} gelesen` : ""],
         marken: [{ text: `${ergebnis.anzahl} Kern`, klasse: "ampel " + AMPEL_KLASSE[ergebnis.ampel] }],
       };
     },
@@ -489,23 +554,27 @@ async function pruefungZeigen(inhalt, kontext) {
    ------------------------------------------------------------------------- */
 
 async function verzeichnisZeigen(inhalt, kontext) {
-  const daten = await literaturLaden(kontext);
+  const [daten, zitate] = await Promise.all([literaturLaden(kontext), tabelleLaden(kontext, "ba_zitate", ZITAT_SPALTEN)]);
   if (!kontext.istNochAktuell()) return;
-  if (!daten) {
+  if (!daten || !zitate) {
     inhalt.replaceChildren(element("p", { klasse: "karte fehler" }, "Laden fehlgeschlagen."));
     return;
   }
   const eintraege = literaturverzeichnis(daten.quellen);
+  const ohneZitat = quellenOhneZitat(daten.quellen, zitate);
 
   inhalt.replaceChildren(element("section", { klasse: "karte" },
     kartenkopf("Literaturverzeichnis",
       eintraege.length
         ? kopierKnopf("Kopieren",
-            () => eintraege.join("\n"),
-            () => eintraege.map(eintrag => `<p style="margin:0 0 6pt;padding-left:1.25cm;text-indent:-1.25cm">${htmlSicher(eintrag)}</p>`).join(""))
+            () => eintraege.map(({ text }) => text).join("\n"),
+            () => eintraege.map(({ text }) => `<p style="margin:0 0 6pt;padding-left:1.25cm;text-indent:-1.25cm">${htmlSicher(text)}</p>`).join(""))
         : null),
+    ohneZitat.size ? element("p", { klasse: "leise klein" }, `${ohneZitat.size} ohne Zitat`) : null,
     eintraege.length
-      ? element("ol", { klasse: "verzeichnis" }, ...eintraege.map(eintrag => element("li", {}, eintrag)))
+      ? element("ol", { klasse: "verzeichnis" }, ...eintraege.map(({ quelle, text }) => element("li", {}, text,
+          // Das Etikett öffnet die Quelle, etwa um sie auszusortieren.
+          ohneZitat.has(quelle.id) ? element("a", { klasse: "etikett warnung", href: quellenAdresse(quelle) }, "ohne Zitat") : null)))
       : element("p", { klasse: "leise" }, "Noch keine Quellen."),
   ));
 }

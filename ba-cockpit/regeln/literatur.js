@@ -27,6 +27,15 @@ const QUELLEN_STATUS = [
   ["aussortiert", "aussortiert"],
 ];
 
+const LESESTATUS = [
+  ["ungelesen", "ungelesen"],
+  ["angelesen", "angelesen"],
+  ["gelesen", "gelesen"],
+];
+
+/* Filter für Quellen, die noch keinem Theoriebaustein zugeordnet sind. */
+const OHNE_BAUSTEIN = "ohne";
+
 
 /* -------------------------------------------------------------------------
    Personen
@@ -226,7 +235,8 @@ function eintragAbschliessen(text, doiTeil) {
 }
 
 /* Ganzes Verzeichnis: alphabetisch nach Verfasser, gleicher Verfasser
-   chronologisch, gleiches Jahr nach Zusatz a, b, c. */
+   chronologisch, gleiches Jahr nach Zusatz a, b, c. Jeder Eintrag nennt
+   seine Quelle und den fertigen Text. */
 function literaturverzeichnis(quellen) {
   const zusaetze = jahresZusaetze(quellen);
   return quellen
@@ -236,7 +246,30 @@ function literaturverzeichnis(quellen) {
       erster.sortierung.localeCompare(zweiter.sortierung, "de", { sensitivity: "base" })
       || (erster.quelle.jahr || 0) - (zweiter.quelle.jahr || 0)
       || jahrMitZusatz(erster.quelle, zusaetze).localeCompare(jahrMitZusatz(zweiter.quelle, zusaetze)))
-    .map(({ quelle }) => verzeichnisEintrag(quelle, zusaetze));
+    .map(({ quelle }) => ({ quelle, text: verzeichnisEintrag(quelle, zusaetze) }));
+}
+
+/* Kennungen der Quellen, aus denen noch kein Zitat eingetragen ist. Ins
+   Verzeichnis gehört nur, was in der Arbeit verwendet wird. Aussortierte
+   stehen dort ohnehin nicht. */
+function quellenOhneZitat(quellen, zitate) {
+  const zitiert = new Set(zitate.map(zitat => zitat.quelle_id));
+  return new Set(quellen.filter(quelle => quelle.status !== "aussortiert" && !zitiert.has(quelle.id)).map(quelle => quelle.id));
+}
+
+
+/* -------------------------------------------------------------------------
+   Filter der Quellenliste
+
+   Ein leerer Filter lässt alles durch. Sind mehrere gesetzt, müssen alle
+   zutreffen.
+   ------------------------------------------------------------------------- */
+
+function quellePasstZumFilter(quelle, { status, lesestatus, baustein }) {
+  const zugeordnet = quelle.bausteine || [];
+  return (!status || quelle.status === status)
+    && (!lesestatus || quelle.lesestatus === lesestatus)
+    && (!baustein || (baustein === OHNE_BAUSTEIN ? !zugeordnet.length : zugeordnet.includes(baustein)));
 }
 
 
@@ -244,13 +277,17 @@ function literaturverzeichnis(quellen) {
    Prüfungen
    ------------------------------------------------------------------------- */
 
-/* Ampel je Baustein: grün ab 3 Kernquellen, gelb bei weniger, rot bei 0. */
+/* Ampel je Baustein: grün ab 3 Kernquellen, gelb bei weniger, rot bei 0.
+   "gelesen" sagt, wie viele dieser Kernquellen schon gelesen sind. */
 function bausteinAmpeln(bausteine, quellen, zuordnungen) {
-  const kernquellen = new Set(quellen.filter(quelle => quelle.status === "kernquelle").map(quelle => quelle.id));
+  const kernquellen = new Map(quellen.filter(quelle => quelle.status === "kernquelle").map(quelle => [quelle.id, quelle]));
   return bausteine.map(baustein => {
-    const anzahl = zuordnungen.filter(zuordnung =>
-      zuordnung.baustein_id === baustein.id && kernquellen.has(zuordnung.quelle_id)).length;
-    return { baustein, anzahl, ampel: anzahl >= KERNQUELLEN_JE_BAUSTEIN ? "gruen" : anzahl >= 1 ? "gelb" : "rot" };
+    const zugeordnet = zuordnungen
+      .filter(zuordnung => zuordnung.baustein_id === baustein.id && kernquellen.has(zuordnung.quelle_id))
+      .map(zuordnung => kernquellen.get(zuordnung.quelle_id));
+    const anzahl = zugeordnet.length;
+    const gelesen = zugeordnet.filter(quelle => quelle.lesestatus === "gelesen").length;
+    return { baustein, anzahl, gelesen, ampel: anzahl >= KERNQUELLEN_JE_BAUSTEIN ? "gruen" : anzahl >= 1 ? "gelb" : "rot" };
   });
 }
 

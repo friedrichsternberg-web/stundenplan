@@ -494,6 +494,8 @@ const BEREICHE: Record<string, Bereich> = {
       url: { art: "text", text: "Internetadresse" },
       abrufdatum: { art: "datum", text: "Abrufdatum (Internetquellen)" },
       status: { art: "wahl", werte: ["kernquelle", "ergaenzung", "aussortiert"], text: "Bedeutung, Vorgabe ergaenzung" },
+      lesestatus: { art: "wahl", werte: ["ungelesen", "angelesen", "gelesen"], text: "Wie weit Friedrich die Quelle gelesen hat, nur nach seiner Angabe; Vorgabe ungelesen" },
+      kernaussage: { art: "lang", text: "Friedrichs eigene Stichworte zur Quelle, nur in seinen Worten. Nichts selbst formulieren." },
       wissenschaftlich: { art: "haken", text: "Wissenschaftlich, Vorgabe ja" },
       primaerquelle: { art: "haken", text: "Primärquelle, Vorgabe ja" },
       standardwerk: { art: "haken", text: "Standardwerk (zählt nicht zum Durchschnittsalter)" },
@@ -504,7 +506,7 @@ const BEREICHE: Record<string, Bereich> = {
     },
     zeile: (z, d) => {
       const fehlt = fehlendeAngaben(z);
-      return teile(belegKurz(z), z.titel, z.typ, z.status, z.wissenschaftlich === false ? "nicht wissenschaftlich" : "", z.primaerquelle === false ? "Sekundärquelle" : "",
+      return teile(belegKurz(z), z.titel, z.typ, z.status, z.lesestatus, z.wissenschaftlich === false ? "nicht wissenschaftlich" : "", z.primaerquelle === false ? "Sekundärquelle" : "",
         kapitelText(z, d), fehlt.length ? "fehlt: " + fehlt.join(", ") : "");
     },
     sortieren: "&order=erstellt_am",
@@ -1318,7 +1320,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.5.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.6.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

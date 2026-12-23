@@ -35,7 +35,7 @@ const regeln = eval(
   "({ personenAusText, personenAlsText, personenKurz, jahresZusaetze, seitenText, kurzbeleg," +
   "   doiAdresse, verzeichnisEintrag, literaturverzeichnis, bausteinAmpeln, durchschnittsalter," +
   "   quellenWarnungen, csvLesen, zoteroImport, auflageAusschreiben, importVorschau, fehlendeAngaben," +
-  "   doiKern, titelVergleichbar, istDieselbeQuelle })",
+  "   doiKern, titelVergleichbar, istDieselbeQuelle, quellenOhneZitat, quellePasstZumFilter, OHNE_BAUSTEIN, LESESTATUS })",
 );
 
 let fehlschlaege = 0;
@@ -102,7 +102,7 @@ const verzeichnis = regeln.literaturverzeichnis([
   { id: "4", typ: "buch", autoren: regeln.personenAusText("Abel, Zoe"), jahr: 2022, titel: "Z", ort: "Köln", status: "ergaenzung" },
   { id: "5", typ: "buch", autoren: mueller, jahr: 2018, titel: "Früh", ort: "Köln", status: "ergaenzung" },
 ]);
-gleich("Verzeichnis: alphabetisch, chronologisch, a vor b, ohne aussortierte", verzeichnis.map(zeile => zeile.slice(0, zeile.indexOf(":"))), [
+gleich("Verzeichnis: alphabetisch, chronologisch, a vor b, ohne aussortierte", verzeichnis.map(({ text }) => text.slice(0, text.indexOf(":"))), [
   "Abel, Zoe (2022)", "Müller, Anna (2018)", "Müller, Anna (2020a)", "Müller, Anna (2020b)",
 ]);
 
@@ -116,6 +116,34 @@ const zuordnungen = [
   { quelle_id: "k1", baustein_id: "b2" }, { quelle_id: "k4", baustein_id: "b2" }, { quelle_id: "k4", baustein_id: "b3" },
 ];
 gleich("Ampeln", regeln.bausteinAmpeln(bausteine, quellen, zuordnungen).map(z => z.ampel + z.anzahl), ["gruen3", "gelb1", "rot0"]);
+gleich("Ampeln: nur gelesene Kernquellen zählen als gelesen", regeln.bausteinAmpeln(bausteine, [
+  { id: "k1", status: "kernquelle", lesestatus: "gelesen" }, { id: "k2", status: "kernquelle", lesestatus: "angelesen" },
+  { id: "k3", status: "kernquelle", lesestatus: "ungelesen" }, { id: "k4", status: "ergaenzung", lesestatus: "gelesen" },
+], zuordnungen).map(z => `${z.gelesen}/${z.anzahl}`), ["1/3", "1/1", "0/0"]);
+
+
+/* --- Ohne Zitat ---------------------------------------------------------- */
+
+const ohneZitat = (quellenHier, zitate) => [...regeln.quellenOhneZitat(quellenHier, zitate)];
+gleich("Ohne Zitat: nur Quellen, aus denen keins eingetragen ist",
+  ohneZitat([{ id: "a", status: "kernquelle" }, { id: "b", status: "ergaenzung" }], [{ quelle_id: "a" }, { quelle_id: "a" }]), ["b"]);
+gleich("Ohne Zitat: aussortierte stehen nicht im Verzeichnis", ohneZitat([{ id: "a", status: "aussortiert" }], []), []);
+gleich("Ohne Zitat: noch gar keine Zitate", ohneZitat([{ id: "a", status: "kernquelle" }], []), ["a"]);
+
+
+/* --- Filter ---------------------------------------------------------------- */
+
+const gefiltert = filter => [
+  { id: "a", status: "kernquelle", lesestatus: "gelesen", bausteine: ["b1", "b2"] },
+  { id: "b", status: "kernquelle", lesestatus: "ungelesen", bausteine: [] },
+  { id: "c", status: "ergaenzung", lesestatus: "gelesen" },
+].filter(quelle => regeln.quellePasstZumFilter(quelle, { status: "", lesestatus: "", baustein: "", ...filter })).map(quelle => quelle.id).join("");
+gleich("Filter: leer lässt alles durch", gefiltert({}), "abc");
+gleich("Filter: Status", gefiltert({ status: "kernquelle" }), "ab");
+gleich("Filter: Lesestatus", gefiltert({ lesestatus: "gelesen" }), "ac");
+gleich("Filter: einer von mehreren Bausteinen", gefiltert({ baustein: "b2" }), "a");
+gleich("Filter: ohne Baustein", gefiltert({ baustein: regeln.OHNE_BAUSTEIN }), "bc");
+gleich("Filter: alle müssen zutreffen", gefiltert({ status: "kernquelle", lesestatus: "gelesen", baustein: regeln.OHNE_BAUSTEIN }), "");
 
 gleich("Alter ohne Standardwerk und aussortierte", regeln.durchschnittsalter([
   { jahr: 2020, status: "kernquelle" }, { jahr: 2024, status: "ergaenzung" },
