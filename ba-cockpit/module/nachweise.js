@@ -7,6 +7,8 @@
      #/nachweise/gespraeche  Gesprächsprotokolle
      #/nachweise/anhang      Register des digitalen Anhangs
 
+   Mit einer Kennung dahinter öffnet sich gleich das Formular des Eintrags.
+
    Alle vier Listen nutzen den Baustein Eintragsliste. Hier steht nur,
    welche Felder es gibt und wie eine Zeile aussieht.
 

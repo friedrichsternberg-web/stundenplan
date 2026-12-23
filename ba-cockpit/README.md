@@ -90,6 +90,17 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
   dazu, vorhandene bleiben. Ausgeblendete Quellen ändern sich nie mit.
 - **Ohne Zitat:** Im Verzeichnis sind Quellen gekennzeichnet, zu denen im Reiter
   *Zitate* noch nichts steht. Kopiert werden sie trotzdem, ohne die Kennzeichnung.
+- **Suche über alles:** Die Lupe oben rechts oder am Laptop die Taste `/`.
+  Durchsucht Quellen (Titel, Autoren, Jahr, Kernaussage), Zitate, Kapitel,
+  Schritte, Fragen, Gespräche, KI-Einträge, Anhang und Notizen. Antippen öffnet
+  genau diesen Eintrag. Alle Wörter müssen vorkommen, Text in Anführungszeichen
+  genau so. Gesucht wird im Browser über die beim Öffnen geladenen Einträge. Der
+  Text der PDFs steht nur in der Suche unter *Literatur → Quellen*. Die Regeln
+  stehen in `regeln/suche.js`.
+- **Adressen einzelner Einträge:** `#/nachweise/fragen/<Kennung>` öffnet gleich
+  das Formular. Das geht auch mit `ki`, `gespraeche` und `anhang`, mit
+  `#/literatur/quellen/…`, `#/literatur/zitate/…`, `#/cockpit/fahrplan/…` (Schritt)
+  und `#/notizen/notiz/…`.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein

@@ -7,7 +7,8 @@
      #/literatur/pruefung     Ampel je Theoriebaustein, Alter, Warnungen
      #/literatur/verzeichnis  Literaturverzeichnis zum Kopieren
 
-   #/literatur/quellen/<Kennung> öffnet gleich das Formular dieser Quelle.
+   #/literatur/quellen/<Kennung> öffnet gleich das Formular dieser Quelle,
+   #/literatur/zitate/<Kennung> das eines Zitats.
    Dazu #/literatur/datei/<Kennung> mit einer PDF (pdf_ansicht.js).
 
    Die Regeln für Kurzbeleg und Verzeichnis stehen in regeln/literatur.js.
@@ -172,23 +173,17 @@ async function quellenZeigen(inhalt, kontext) {
   inhalt.replaceChildren(suchleiste.bereich, vorschauBereich, pdfBereich, filterleiste.bereich, listenBereich, mehrere.bereich);
   pdfAblageEinrichten(inhalt, pdfsHochladen);
 
-  const offen = zustand.bearbeitet && listenBereich.querySelector(".eintragsformular");
-  if (offen) offen.closest("li").scrollIntoView({ block: "start" });
+  if (zustand.bearbeitet) zumOffenenFormular(listenBereich);
 }
 
-/* Nennt die Adresse eine Quelle, etwa aus dem Reiter Prüfung, öffnet sich ihr
-   Formular. Danach steht wieder die Liste in der Adresse. So bleibt die
-   Quelle nach dem Speichern zu, und "Zurück" führt zur Prüfung. */
+/* Die Quelle aus der Adresse, etwa aus dem Reiter Prüfung. Suche und Filter
+   fallen dafür weg, sonst stünde sie zwischen Unpassendem. */
 function verlangteQuelle(kontext, daten) {
-  if (!kontext.eintrag) return null;
-  history.replaceState(null, "", "#/literatur/quellen");
-  if (!daten.quellen.some(quelle => quelle.id === kontext.eintrag)) {
-    kontext.hinweisZeigen("Diese Quelle gibt es nicht mehr.");
-    return null;
-  }
+  const kennung = verlangterEintrag(kontext, daten.quellen);
+  if (!kennung) return null;
   quellensuche.eingabe = "";
   quellenfilterLeeren();
-  return kontext.eintrag;
+  return kennung;
 }
 
 /* Die Quellenliste. Die Kapitelseite nutzt dieselbe Einstellung. */

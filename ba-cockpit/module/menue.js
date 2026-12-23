@@ -13,7 +13,7 @@
 function menueBauen(kontext) {
   const feld = element("div", { klasse: "menuefeld karte", id: "menuefeld", hidden: "" });
   const knopf = element("button", {
-    type: "button", klasse: "symbolknopf", "aria-label": "Einstellungen", "aria-expanded": "false", "aria-controls": "menuefeld",
+    type: "button", klasse: "symbolknopf rundknopf", "aria-label": "Einstellungen", "aria-expanded": "false", "aria-controls": "menuefeld",
     beiKlick: () => (feld.hidden ? oeffnen() : schliessen()),
   }, symbol("einstellungen"));
   const menue = element("div", { klasse: "menue" }, knopf, feld);

@@ -1,5 +1,6 @@
 /* =========================================================================
    Modul Notizen (#/notizen/<Kennung des Boards>)
+   Aus der Suche: #/notizen/notiz/<Kennung> zeigt eine bestimmte Notiz.
 
    Boards für Gedanken. Links steht eine Spalte mit allen Boards, am iPhone
    eine Reihe darüber. Am PC: auf eine freie Stelle klicken und
@@ -161,21 +162,23 @@ function boardsZeigen(bereich, boards, alle, kontext) {
   const spalte = element("nav", { klasse: "boards", "aria-label": "Boards" });
   const platz = element("div", { klasse: "boardplatz" });
   bereich.replaceChildren(element("div", { klasse: "notizseite" }, spalte, platz));
-  let offen = boardWaehlen(boards, kontext.eintrag || kontext.unterseite, localStorage.getItem(MERKPLATZ_BOARD));
+  const gesucht = alle.get(kontext.eintrag);
+  if (kontext.eintrag && !gesucht) hinweisZeigen("Diese Notiz gibt es nicht mehr.");
+  let offen = boardWaehlen(boards, gesucht ? gesucht.board_id : kontext.unterseite, localStorage.getItem(MERKPLATZ_BOARD));
   let umbenannt = null; // Das Board, dessen Name gerade bearbeitet wird
 
   const adresse = board => "#/notizen/" + board.id;
   const anzahl = board => [...alle.values()].filter(notiz => notiz.board_id === board.id && !notiz.entwurf).length;
 
-  function oeffnen(board, { verlauf = true } = {}) {
+  function oeffnen(board, { verlauf = true, zeigen = null } = {}) {
     offen = board;
     localStorage.setItem(MERKPLATZ_BOARD, board.id);
     history[verlauf ? "pushState" : "replaceState"](null, "", adresse(board));
     spalteZeichnen();
-    brettZeichnen();
+    brettZeichnen(zeigen);
   }
 
-  function brettZeichnen() {
+  function brettZeichnen(zeigen = null) {
     notizbrettBauen(platz, alle, offen, kontext, {
       nachAenderung: spalteZeichnen,
       boardUnter: (x, y) => {
@@ -185,6 +188,7 @@ function boardsZeigen(bereich, boards, alle, kontext) {
         ziel.classList.add("ziel");
         return ziel.dataset.board;
       },
+      zeigen,
     });
   }
 
@@ -283,12 +287,12 @@ function boardsZeigen(bereich, boards, alle, kontext) {
     oeffnen(boards[Math.min(stelle, boards.length - 1)], { verlauf: false });
   }
 
-  oeffnen(offen, { verlauf: false });
+  oeffnen(offen, { verlauf: false, zeigen: gesucht?.id });
 }
 
 /* Zeichnet ein Board. "alle" sind die Notizen aller Boards, Änderungen
-   landen auch dort. */
-function notizbrettBauen(bereich, alle, board, kontext, { nachAenderung, boardUnter }) {
+   landen auch dort. "zeigen" nennt eine Notiz, die in die Mitte rückt. */
+function notizbrettBauen(bereich, alle, board, kontext, { nachAenderung, boardUnter, zeigen }) {
   const notizen = new Map([...alle].filter(([, notiz]) => notiz.board_id === board.id));
   const alsBrett = NOTIZEN_ALS_BRETT.matches;
   const kaesten = new Map();
@@ -607,6 +611,13 @@ function notizbrettBauen(bereich, alle, board, kontext, { nachAenderung, boardUn
   flaecheAnpassen();
   const stelle = notizenStellen.get(board.id) || { links: 0, oben: 0 };
   brett.scrollTo(stelle.links, stelle.oben);
+  const gezeigt = kaesten.get(zeigen);
+  if (gezeigt) {
+    gezeigt.scrollIntoView({ block: "center", inline: "center" });
+    gezeigt.style.zIndex = ++oberste;
+    gezeigt.classList.add("gefunden");
+    setTimeout(() => gezeigt.classList.remove("gefunden"), 2500);
+  }
 
   // Wird die Liste schmaler, etwa beim Drehen, brechen die Texte anders um.
   if (!alsBrett) {
