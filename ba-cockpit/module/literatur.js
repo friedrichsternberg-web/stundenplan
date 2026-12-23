@@ -2,10 +2,12 @@
    Modul 4: Literatur-Board
 
    Vier Reiter, jeder mit eigener Adresse:
-     #/literatur/quellen      alle Quellen, Zotero-Import
+     #/literatur/quellen      alle Quellen, Suche, Zotero-Import, PDFs hochladen
      #/literatur/zitate       Zitate mit fertigem Kurzbeleg
      #/literatur/pruefung     Ampel je Theoriebaustein, Alter, Warnungen
      #/literatur/verzeichnis  Literaturverzeichnis zum Kopieren
+
+   Dazu #/literatur/datei/<Kennung> mit einer PDF (pdf_ansicht.js).
 
    Die Regeln für Kurzbeleg und Verzeichnis stehen in regeln/literatur.js.
    ========================================================================= */
@@ -29,6 +31,10 @@ const MODUL_LITERATUR = {
   titel: "Literatur",
 
   anzeigen(bereich, kontext) {
+    if (kontext.unterseite === "datei") {
+      pdfZeigen(bereich, kontext);
+      return;
+    }
     const gewaehlt = LITERATUR_REITER.some(([schluessel]) => schluessel === kontext.unterseite)
       ? kontext.unterseite
       : LITERATUR_REITER[0][0];
@@ -46,8 +52,8 @@ const MODUL_LITERATUR = {
 /* -------------------------------------------------------------------------
    Gemeinsames Laden
 
-   Quellen, Theoriebausteine, ihre Zuordnung und die Gliederung (für die
-   Auswahl des Kapitels) werden zusammen geladen.
+   Quellen, ihre Dateien, Theoriebausteine, ihre Zuordnung und die Gliederung
+   (für die Auswahl des Kapitels) werden zusammen geladen.
    ------------------------------------------------------------------------- */
 
 async function literaturLaden(kontext) {
@@ -56,11 +62,13 @@ async function literaturLaden(kontext) {
     kontext.datenbank.from("ba_bausteine").select("id, erstellt_am, name, reihenfolge").order("reihenfolge").order("erstellt_am"),
     kontext.datenbank.from("ba_quellen_bausteine").select("quelle_id, baustein_id"),
     kontext.datenbank.from("ba_gliederung").select(GLIEDERUNG_SPALTEN),
+    kontext.datenbank.from("ba_quellen_dateien").select(DATEI_SPALTEN).order("erstellt_am"),
   ]);
   if (antworten.some(antwort => antwort.error)) return null;
-  const [quellen, bausteine, zuordnungen, gliederung] = antworten.map(antwort => antwort.data);
+  const [quellen, bausteine, zuordnungen, gliederung, dateien] = antworten.map(antwort => antwort.data);
   for (const quelle of quellen) {
     quelle.bausteine = zuordnungen.filter(zuordnung => zuordnung.quelle_id === quelle.id).map(zuordnung => zuordnung.baustein_id);
+    quelle.dateien = dateien.filter(datei => datei.quelle_id === quelle.id);
   }
   return { quellen, bausteine, zuordnungen, gliederung };
 }
@@ -85,16 +93,45 @@ async function quellenZeigen(inhalt, kontext) {
     return;
   }
 
-  // Über der Liste erscheint beim Zotero-Import die Vorschau.
+  // Zwischen Suche und Liste erscheinen beim Zotero-Import die Vorschau und
+  // beim Hochladen die gewählten PDFs.
   const vorschauBereich = element("div");
+  const pdfBereich = element("div");
   const listenBereich = element("div");
-  inhalt.replaceChildren(vorschauBereich, listenBereich);
+  const grundlage = quellenEinstellung(kontext, daten);
+  const zustand = { eintraege: daten.quellen, bearbeitet: null };
+  let gesucht = null;
 
-  eintragslisteZeigen(listenBereich, kontext, {
-    ...quellenEinstellung(kontext, daten),
-    laden: async () => daten.quellen,
-    kopfZusatz: (quellen, werkzeug) => zoteroKnopf(kontext, werkzeug, daten, vorschauBereich),
-  });
+  const passtZurSuche = quelle => !gesucht || suchePasst(gesucht, quelle.titel + " " + personenAlsText(quelle.autoren) + " " + (quelle.jahr || ""));
+  const einstellung = {
+    ...grundlage,
+    // Bei einer Suche bleiben die Quellen, zu deren Titel oder Autor sie passt.
+    // Ein offenes Formular bleibt immer stehen.
+    sortieren: quellen => grundlage.sortieren(quellen).filter(quelle => quelle.id === zustand.bearbeitet || passtZurSuche(quelle)),
+    kopfZusatz: (quellen, werkzeug) => element("span", { klasse: "kopfknoepfe" },
+      pdfAuswahlKnopf("PDF", { klasse: "zweitrangig klein-knopf", title: "PDF-Dateien hochladen" }, pdfsHochladen),
+      zoteroKnopf(kontext, werkzeug, daten, vorschauBereich)),
+  };
+  function listeZeichnen() {
+    eintragslisteZeichnen(listenBereich, kontext, einstellung, zustand);
+    listenBereich.hidden = !!gesucht && !zustand.bearbeitet && !daten.quellen.some(passtZurSuche);
+  }
+
+  let offeneKarte = null;
+  function pdfsHochladen(dateien) {
+    if (!offeneKarte) {
+      offeneKarte = pdfKarte(kontext, daten, () => { listeZeichnen(); suchleiste.erneut(); },
+        () => { offeneKarte = null; pdfBereich.replaceChildren(); });
+      pdfBereich.replaceChildren(offeneKarte.karte);
+    }
+    offeneKarte.karte.scrollIntoView({ block: "nearest" });
+    offeneKarte.hinzufuegen(dateien);
+  }
+
+  listeZeichnen();
+  const suchleiste = quellenSucheBauen(kontext, daten, suche => { gesucht = suche; listeZeichnen(); });
+  inhalt.replaceChildren(suchleiste.bereich, vorschauBereich, pdfBereich, listenBereich);
+  pdfAblageEinrichten(inhalt, pdfsHochladen);
 }
 
 /* Die Quellenliste. Die Kapitelseite nutzt dieselbe Einstellung. */
@@ -127,7 +164,13 @@ function quellenEinstellung(kontext, daten) {
         titelKlasse: quelle.status === "aussortiert" ? "leise" : "",
       };
     },
+    zeilenZusatz: quelle => {
+      const [datei] = quelle.dateien || [];
+      return datei ? element("a", { klasse: "etikett akzent pdflink", href: dateiAdresse(datei.id), "aria-label": `PDF öffnen: ${quelle.titel}` }, "PDF") : null;
+    },
+    vorLoeschen: quelle => dateienAusSpeicherLoeschen(kontext, quelle.dateien || []),
     pruefen: werte => {
+      if (werte.dateien.some(datei => datei.laeuft)) return "Eine Datei wird noch gelesen.";
       if (werte.jahr !== null && (!Number.isInteger(werte.jahr) || werte.jahr < 1500 || werte.jahr > 2100)) return "Jahr ungültig.";
       for (const feld of ["seite_von", "seite_bis"]) {
         if (werte[feld] !== null && (!Number.isInteger(werte[feld]) || werte[feld] < 1)) return "Seite ungültig.";
@@ -138,6 +181,8 @@ function quellenEinstellung(kontext, daten) {
     // Nach Löschen und Import mit derselben Liste weiterrechnen, etwa für
     // den Zusatz a und b bei gleichem Jahr.
     nachAenderung: quellen => { daten.quellen = quellen; },
+    // Liegt eine Datei bei der Quelle, ist die PDF vorhanden.
+    ergaenzen: werte => werte.dateien.length ? { pdf_vorhanden: true, pdf_dateiname: werte.dateien[0].name } : {},
     // Die Theoriebausteine stehen in einer eigenen Tabelle. Erst kommen die
     // gewählten Zuordnungen hinzu, dann fallen die übrigen weg. Bricht die
     // Verbindung dazwischen ab, ist keine Zuordnung verloren.
@@ -149,6 +194,13 @@ function quellenEinstellung(kontext, daten) {
       const { error: fehler } = await entfernen;
       if (fehler) return false;
       quelle.bausteine = gewaehlt;
+      // Bei einer neuen Quelle haben die Dateien auf das Speichern gewartet.
+      quelle.dateien = quelle.dateien || [];
+      for (const datei of werte.dateien) {
+        if (quelle.dateien.some(vorhandene => vorhandene.id === datei.id)) continue;
+        try { quelle.dateien.push(await dateiHochladen(kontext, datei, quelle)); }
+        catch { return false; }
+      }
       return true;
     },
     felder: [
@@ -176,8 +228,11 @@ function quellenEinstellung(kontext, daten) {
       { name: "wissenschaftlich", beschriftung: "Wissenschaftlich", art: "haken" },
       { name: "primaerquelle", beschriftung: "Primärquelle", art: "haken" },
       { name: "standardwerk", beschriftung: "Standardwerk", art: "haken" },
-      { name: "pdf_vorhanden", beschriftung: "PDF vorhanden", art: "haken" },
-      { name: "pdf_dateiname", beschriftung: "Dateiname", art: "text", sichtbar: werte => werte.pdf_vorhanden },
+      { name: "dateien", beschriftung: "Dateien", art: "eigen", speichern: false,
+        bauen: (quelle, werkzeug) => quellenDateienFeld(kontext, quelle, werkzeug) },
+      // Für PDFs, die woanders liegen, etwa in Zotero.
+      { name: "pdf_vorhanden", beschriftung: "PDF vorhanden", art: "haken", sichtbar: werte => !werte.dateien.length },
+      { name: "pdf_dateiname", beschriftung: "Dateiname", art: "text", sichtbar: werte => !werte.dateien.length && werte.pdf_vorhanden },
     ],
   };
 }

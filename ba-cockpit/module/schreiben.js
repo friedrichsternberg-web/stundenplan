@@ -85,6 +85,7 @@ async function gliederungZeigen(inhalt, kontext) {
         `${seitenzahl(ist)} / ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}`)),
       element("p", { klasse: "leise klein" }, `Soll ${seitenzahl(soll)} · inkl. Abbildungen und Tabellen`),
       wordStand ? element("a", { klasse: "textlink klein", href: "#/schreiben/word" }, "Word · " + wordStandText(wordStand.gespeichert_am)) : null,
+      wordStand?.adresse ? element("p", { klasse: "klein" }, element("a", { klasse: "textlink", href: wordStartlink(wordStand.adresse) }, "In Word öffnen")) : null,
       hinweise.length
         ? element("ul", { klasse: "hinweisliste" }, ...hinweise.map(hinweis => element("li", {}, hinweis)))
         : punkte.length ? element("p", { klasse: "gut klein" }, "Gliederung entspricht den Regeln.") : null,

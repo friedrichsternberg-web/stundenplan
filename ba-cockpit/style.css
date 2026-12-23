@@ -169,7 +169,7 @@ h1 {
    Durchscheinende Füllung, innere Lichter, eine feine Lichtkante (::after)
    und bei Karten ein Glanz, der der Maus folgt (::before).
 
-   Unschärfe bekommen nur Navigation, Kopfzeile und Einstellungen, denn nur
+   Unschärfe bekommen nur Navigation und Einstellungen, denn nur
    unter ihnen läuft Inhalt durch. Hinter den Karten liegt allein der weiche
    Farbverlauf. Dort sähe man die Unschärfe nicht, sie würde nur bremsen.
    ------------------------------------------------------------------------- */
@@ -260,7 +260,7 @@ input:not([type="checkbox"]):focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--akzent) 22%, transparent);
 }
 
-button {
+button, a.knopf {
   position: relative;
   padding: 10px 20px;
   border: none;
@@ -340,21 +340,19 @@ button.zweitrangig {
   padding: calc(env(safe-area-inset-top) + 12px) 16px 8px;
 }
 
-/* Was unter die Kopfzeile scrollt, verschwimmt und läuft unten und an den
-   Seiten weich aus. Die Klasse "gescrollt" setzt bewegung.js. Es ist eine
-   eigene Schicht, denn das Glas des Menüs würde sonst nur die Kopfzeile
-   sehen und nicht die Seite dahinter. */
+/* Was unter die Kopfzeile scrollt, läuft weich in den Hintergrund aus. Die
+   Schicht ist so groß wie das Fenster und trägt denselben Farbverlauf wie
+   die Seite, deshalb passt ihre Farbe an jeder Stelle. Die Maske lässt davon
+   nur den oberen Rand stehen. Die Klasse "gescrollt" setzt bewegung.js. */
 .kopf::before {
+  --kopfhoehe: calc(env(safe-area-inset-top) + 64px);
   content: "";
-  position: absolute;
-  inset: 0 0 -12px;
+  position: fixed;
+  inset: 0;
   z-index: -1;
-  background: linear-gradient(var(--hintergrund) 40%, transparent);
-  -webkit-backdrop-filter: blur(9px);
-  backdrop-filter: blur(9px);
-  -webkit-mask: linear-gradient(#000 72%, transparent), linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent);
-  -webkit-mask-composite: source-in;
-  mask: linear-gradient(#000 72%, transparent) intersect, linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent);
+  background: var(--verlauf);
+  -webkit-mask: linear-gradient(#000 calc(var(--kopfhoehe) - 12px), transparent calc(var(--kopfhoehe) + 14px));
+  mask: linear-gradient(#000 calc(var(--kopfhoehe) - 12px), transparent calc(var(--kopfhoehe) + 14px));
   opacity: 0;
   transition: opacity .3s;
   pointer-events: none;
@@ -532,6 +530,7 @@ button.zweitrangig {
   /* Kopf so breit wie der Inhalt, damit das Menü nicht am
      äußersten Rand steht. */
   .kopf { padding: 24px 32px 8px; max-width: 720px; }
+  .kopf::before { --kopfhoehe: 76px; }
   .hinweisleiste { margin: 0 32px 12px; }
   .modulbereich { padding: 8px 32px 32px; }
 
@@ -1282,6 +1281,10 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 .wordstart p { margin: 0 0 12px; }
 .wordhinweis { margin: 0 0 12px; padding: 12px 0 0; border-top: 1px solid var(--linie); }
 .wordhinweis p { margin: 0 0 8px; }
+.wordadresse { display: grid; gap: 8px; }
+.wordadresse p { margin: 0; }
+.wordadresse .knopfzeile { padding: 0; }
+a.knopf { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; }
 .wordkapitel .eintragszeile { padding-top: 7px; padding-bottom: 7px; font-size: 15px; }
 .wordkapitel .eintragszeile > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .wordkapitel .eintragszeile > span:last-child:not(:first-child) { flex: none; }
@@ -1346,6 +1349,115 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 
 
 /* -------------------------------------------------------------------------
+   Quellen: Dateien, Suche und PDF-Ansicht
+   ------------------------------------------------------------------------- */
+
+.kopfknoepfe { display: flex; gap: 12px; }
+.pdflink { flex: none; padding: 7px 14px; text-decoration: none; }
+
+.dateiliste li { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+.dateiliste .eintragstext { flex: 1; }
+.hochladeliste li { flex-wrap: wrap; padding: 10px 0; }
+.hochladeliste li + li { border-top: 1px solid var(--linie); }
+.hochladeliste .eintragstext { flex-basis: calc(100% - 60px); }
+.hochladeliste select { order: 1; width: 100%; }
+@media (min-width: 900px) {
+  .hochladeliste li { flex-wrap: nowrap; }
+  .hochladeliste .eintragstext { flex-basis: 0; }
+  .hochladeliste select { order: 0; width: 46%; }
+}
+/* Beim Ziehen einer Datei über das Fenster. */
+.ablageziel { border-radius: var(--rundung-karte); outline: 2px dashed var(--akzent); outline-offset: 6px; }
+
+.quellensuche { margin-bottom: 16px; }
+.suchergebnis:not(:empty) { margin-top: 16px; }
+.suchumfang { margin: 0 4px; }
+.trefferkarte .kartenkopf { align-items: flex-start; }
+.trefferkarte .kartenkopf h2 { min-width: 0; overflow-wrap: anywhere; }
+.trefferkarte .kartenkopf .etikett { flex: none; }
+.trefferkarte > p { margin: -4px 0 4px; }
+.trefferkarte .eintragszeile { justify-content: flex-start; align-items: baseline; }
+.trefferseite { flex: none; min-width: 76px; }
+.treffertext { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.treffertext mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, #f5b81e 38%, transparent); color: inherit; }
+
+.pdfkopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.pdfkopf > button { flex: none; }
+.pdftitel { margin: 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.pdfzurueck { display: grid; place-items: center; text-decoration: none; }
+/* Über der Leiste soll keine Seite hervorschauen. Deshalb deckt der
+   Hintergrund der Kopfzeile hier genau bis an ihre Oberkante. */
+:root { --pdfleiste-oben: calc(env(safe-area-inset-top) + 74px); }
+@media (min-width: 768px) { :root { --pdfleiste-oben: 88px; } }
+body:has(.pdfleiste) .kopf::before {
+  -webkit-mask: linear-gradient(#000 var(--pdfleiste-oben), transparent 0);
+  mask: linear-gradient(#000 var(--pdfleiste-oben), transparent 0);
+}
+
+.pdfleiste {
+  position: sticky;
+  top: var(--pdfleiste-oben);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin: 0 -10px 12px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: var(--glas-dicht);
+  -webkit-backdrop-filter: blur(9px) saturate(150%);
+  backdrop-filter: blur(9px) saturate(150%);
+  box-shadow: var(--schatten), inset 0 0 0 1px var(--linie);
+}
+.pdfleiste > span { display: flex; align-items: center; gap: 4px; }
+.pdfleiste input { min-height: 38px; padding: 4px 10px; font-size: 16px; }
+.pdfseitenwahl input { width: 58px; text-align: right; }
+.pdfleiste .symbolknopf { min-width: 38px; min-height: 38px; padding: 0; font-size: 20px; }
+.pdfsuche { flex: 1 1 260px; min-width: 0; }
+.pdfsuche input { flex: 1; min-width: 0; }
+.trefferzahl { flex: none; padding: 0 4px; font-variant-numeric: tabular-nums; }
+
+/* Herangezoomt scrollt die PDF im Rahmen zur Seite, nicht die ganze App. */
+.pdfrahmen { overflow-x: auto; overflow-y: hidden; }
+.pdfstapel { display: flex; flex-direction: column; gap: 14px; width: var(--seitenbreite); margin: 0 auto; padding-bottom: 4px; }
+/* Eine PDF-Seite ist Papier und bleibt auch im Dunkelmodus weiß. */
+.pdfseite { position: relative; width: 100%; background: #fff; color: #333; border-radius: 3px; box-shadow: 0 1px 6px rgba(20, 30, 60, .28); overflow: hidden; }
+.pdfseite canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pdffehler { padding: 24px; text-align: center; }
+
+/* Der unsichtbare Text über dem Seitenbild. Lage und Größe jedes Stücks
+   setzt pdf.js über diese Variablen (nach pdf_viewer.css). */
+.textLayer {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  /* Marken färben wie ein Textmarker, die Schrift bleibt schwarz. */
+  mix-blend-mode: multiply;
+  line-height: 1;
+  text-align: initial;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+.textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; }
+.textLayer span {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(calc(1 / var(--min-font-size)));
+}
+.textLayer mark { border-radius: 2px; background: rgba(255, 196, 0, .42); color: transparent; }
+.textLayer mark.aktiv { background: rgba(255, 110, 0, .55); }
+.textLayer ::selection { background: rgba(40, 110, 255, .3); }
+
+
+/* -------------------------------------------------------------------------
    Notizen: ein Brett am PC, eine Liste am iPhone
    ------------------------------------------------------------------------- */
 
@@ -1382,6 +1494,34 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 .notizgriff { display: flex; align-items: center; justify-content: flex-end; height: 32px; padding: 0 4px; }
 .notizgriff button { position: relative; flex: none; width: 32px; min-width: 0; height: 32px; min-height: 0; padding: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--schrift-leise); font-size: 20px; font-weight: 400; line-height: 1; }
 .notizfarbe::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 1px solid var(--schrift-leise); background: color-mix(in srgb, var(--notizfarbe) 75%, var(--papier)); }
+
+/* Die Spalte mit den Boards, am iPhone eine Reihe zum Wischen. */
+.boards { display: flex; align-items: center; gap: 8px; margin: 0 -16px 12px; padding: 4px 16px; overflow-x: auto; scrollbar-width: none; }
+.boards::-webkit-scrollbar { display: none; }
+.board { flex: none; display: flex; align-items: center; border-radius: 999px; background: var(--mulde); box-shadow: inset 0 0 0 1px var(--linie); }
+.board:has([aria-current]) { background: color-mix(in srgb, var(--akzent) 16%, var(--papier)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--akzent) 35%, transparent); }
+.board.ziel { outline: 2px solid var(--akzent); }
+.boardlink { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; min-height: 44px; padding: 0 16px; color: var(--schrift-leise); font-weight: 500; text-decoration: none; }
+.boardlink > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60vw; }
+.boardlink[aria-current] { color: var(--akzent); font-weight: 600; padding-right: 4px; }
+.board button { flex: none; display: grid; place-items: center; width: 40px; min-width: 0; min-height: 44px; padding: 0; background: none; box-shadow: none; color: var(--schrift-leise); }
+.boardstift svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.board .boardweg { color: var(--fehler); font-size: 22px; font-weight: 400; }
+.board.bearbeitet { padding-left: 4px; }
+.board.bearbeitet input { width: 170px; min-height: 36px; padding: 4px 12px; border-radius: 999px; }
+.boardneu { flex: none; white-space: nowrap; }
+.als-brett .notiz.wandert { opacity: .55; }
+@media (min-width: 768px) {
+  .notizseite { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
+  .boards { flex-direction: column; align-items: stretch; gap: 4px; max-height: calc(100vh - 116px); margin: 0; padding: 10px; overflow: hidden auto; border-radius: var(--rundung-karte); border: 1px solid var(--linie); background: var(--glas); }
+  .board { border-radius: var(--rundung); }
+  .board:not(:has([aria-current]), .bearbeitet) { background: none; box-shadow: none; }
+  .boardlink { flex: 1; padding: 0 12px; }
+  .boardlink > span:first-child { max-width: none; }
+  .board.bearbeitet input { flex: 1; width: 0; min-width: 0; border-radius: var(--rundung); }
+  .boards .boardneu { text-align: left; padding: 0 12px; }
+}
+@media (hover: hover) { .board:not(:has([aria-current])):hover { background: var(--hauch); } }
 
 .als-liste .notizleiste { margin-bottom: 12px; }
 .als-liste .notiz { margin-bottom: 12px; }
@@ -1450,7 +1590,7 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 
 /* Drücken: Das Element gibt nach und leuchtet unter dem Finger auf. Das
    Leuchten kommt sofort und klingt langsam ab. */
-button:not(:disabled):active, .schalter:active, .reiterleiste a:active { transform: scale(.95); }
+button:not(:disabled):active, a.knopf:active, .schalter:active, .reiterleiste a:active { transform: scale(.95); }
 .terminzeile:not(:disabled):active, .eintragszeile:active { transform: scale(.985); }
 .navigation a:active svg { transform: scale(.86); }
 input[type="checkbox"]:not(:disabled):active { transform: scale(.85); }

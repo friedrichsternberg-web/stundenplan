@@ -30,6 +30,42 @@ async function wordZeigen(inhalt, kontext) {
   const zeile = (...teile) => teile.filter(Boolean).join(" · ");
   const meldung = word.fehler ? element("p", { klasse: "meldung fehler", role: "alert" }, word.fehler) : null;
 
+  /* Der Link startet Word. Fehlt die Adresse der Datei, fragt er danach. */
+  const oeffnen = element("div", { klasse: "wordoeffnen" });
+  function oeffnenZeichnen({ bearbeiten = false } = {}) {
+    if (!stand) return;
+    if (!bearbeiten) {
+      oeffnen.replaceChildren(element("div", { klasse: "knopfzeile" },
+        stand.adresse
+          ? element("a", { klasse: "knopf", href: wordStartlink(stand.adresse) }, "In Word öffnen")
+          : element("button", { type: "button", beiKlick: () => oeffnenZeichnen({ bearbeiten: true }) }, "In Word öffnen"),
+        stand.adresse
+          ? element("button", { type: "button", klasse: "zweitrangig", beiKlick: () => oeffnenZeichnen({ bearbeiten: true }) }, "Pfad ändern") : null));
+      return;
+    }
+    const feld = element("input", { type: "text", inputmode: "url", autocomplete: "off", "aria-label": "Pfad aus Word", placeholder: "https://…" });
+    feld.value = stand.adresse || "";
+    const fehlerzeile = element("p", { klasse: "meldung fehler", role: "alert" });
+    const formular = element("form", { klasse: "wordadresse", "data-eingabe-offen": "" },
+      element("p", { klasse: "klein" }, "Einmalig: in Word auf Datei › Informationen › Pfad kopieren, dann hier einfügen. Die Datei muss in OneDrive liegen."),
+      feld, fehlerzeile,
+      element("div", { klasse: "knopfzeile" },
+        element("button", { type: "submit" }, "Speichern"),
+        element("button", { type: "button", klasse: "zweitrangig", beiKlick: () => oeffnenZeichnen() }, "Abbrechen")));
+    formular.addEventListener("submit", async ereignis => {
+      ereignis.preventDefault();
+      const { adresse, fehler } = wordAdressePruefen(feld.value);
+      fehlerzeile.textContent = fehler || "";
+      if (fehler) return;
+      if (!await wordAdresseSpeichern(adresse)) { fehlerzeile.textContent = "Nicht gespeichert. Bitte erneut versuchen."; return; }
+      stand.adresse = adresse;
+      oeffnenZeichnen();
+    });
+    oeffnen.replaceChildren(formular);
+    feld.focus();
+  }
+  oeffnenZeichnen();
+
   if (!dokument) {
     inhalt.replaceChildren(element("section", { klasse: "karte wordstart" },
       kartenkopf("Word"),
@@ -39,7 +75,8 @@ async function wordZeigen(inhalt, kontext) {
         ? "Zum Lesen die Datei auf diesem Gerät öffnen. Sie bleibt hier und wird nicht hochgeladen."
         : "Zeigt deine Arbeit hier an und füllt Gliederung und Ist-Seiten. Die Datei bleibt auf diesem Gerät und wird nicht verändert."),
       meldung,
-      element("div", { klasse: "knopfzeile" }, knopf("Word-Datei auswählen", wordAuswaehlen))));
+      element("div", { klasse: "knopfzeile" }, knopf("Word-Datei auswählen", wordAuswaehlen, stand ? "zweitrangig" : "")),
+      oeffnen));
     return;
   }
 
@@ -56,6 +93,7 @@ async function wordZeigen(inhalt, kontext) {
     element("p", { klasse: "leise klein" }, zeile(
       `${dokument.seitenGesamt || dokument.seiten.length} Seiten`,
       dokument.woerter && `${dokument.woerter.toLocaleString("de-DE")} Wörter`)),
+    oeffnen,
     meldung,
     word.freigabeFehlt ? element("div", { klasse: "wordhinweis" },
       element("p", { klasse: "klein" }, "Der Browser braucht wieder deine Erlaubnis. Mit „Bei jedem Besuch zulassen“ fragt er nicht mehr."),

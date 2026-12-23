@@ -6,7 +6,9 @@
    ba_-Tabelle hier fehlt (tests/test_ba_sicherung_regeln.js).
 
    ba_mcp_codes und ba_mcp_tokens fehlen mit Absicht: Darin stehen nur die
-   Schlüssel der Claude-Verbindung, keine Einträge.
+   Schlüssel der Claude-Verbindung, keine Einträge. Auch ba_quellen_texte
+   fehlt: Der Text entsteht aus den PDFs und wäre bei vielen Quellen zu groß.
+   Die PDFs selbst sind nicht in der Sicherung.
    ========================================================================= */
 
 "use strict";
@@ -22,6 +24,7 @@ const SICHERUNG_TABELLEN = [
   ["ba_word_stand", ["user_id"]],
   ["ba_fuellwoerter", ["id"]],
   ["ba_quellen", ["id"]],
+  ["ba_quellen_dateien", ["id"]],
   ["ba_bausteine", ["id"]],
   ["ba_quellen_bausteine", ["quelle_id", "baustein_id"]],
   ["ba_zitate", ["id"]],
@@ -29,6 +32,7 @@ const SICHERUNG_TABELLEN = [
   ["ba_ki_protokoll", ["id"]],
   ["ba_gespraeche", ["id"]],
   ["ba_anhang", ["id"]],
+  ["ba_boards", ["id"]],
   ["ba_notizen", ["id"]],
 ];
 

@@ -5,7 +5,7 @@
    Gliederung aktuell.
 
    - Chrome und Edge am PC dürfen sich eine Datei merken. Die App sieht alle
-     paar Sekunden nach, ob Word sie neu gespeichert hat, und liest sie dann.
+     zwei Sekunden nach, ob Word sie neu gespeichert hat, und liest sie dann.
    - Safari und Firefox können das nicht. Dort öffnet man die Datei von Hand
      und sieht den Stand von diesem Moment.
 
@@ -17,7 +17,7 @@
 "use strict";
 
 const WORD_KANN_VERKNUEPFEN = "showOpenFilePicker" in window;
-const WORD_NACHSEHEN_ALLE = 5000;
+const WORD_NACHSEHEN_ALLE = 2000;
 const WORD_DATEIART = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /* Der Zustand auf diesem Gerät. "eintrag" ist, was im Browser gespeichert
@@ -152,6 +152,10 @@ async function wordEinlesen(datei, verweis) {
   }
 }
 
+/* Zurück aus Word: gleich nachsehen, nicht erst beim nächsten Durchgang. */
+window.addEventListener("focus", () => wordNachsehen());
+document.addEventListener("visibilitychange", () => wordNachsehen());
+
 /* Hat Word die Datei seit dem letzten Lesen neu gespeichert? Während Word
    schreibt, ist sie kurz gesperrt oder weg. Dann klappt es beim nächsten
    Mal, erst nach mehreren Versuchen erscheint eine Meldung. */
@@ -202,7 +206,7 @@ async function wordNachsehen() {
    ------------------------------------------------------------------------- */
 
 const WORD_ABGLEICH_FEHLER = "Abgleich fehlgeschlagen. Die App versucht es weiter.";
-const WORD_STAND_SPALTEN = "dateiname, gespeichert_am, gelesen_am, seiten, woerter";
+const WORD_STAND_SPALTEN = "dateiname, gespeichert_am, gelesen_am, seiten, woerter, adresse";
 const WORD_PUNKT_SPALTEN = "id, erstellt_am, parent_id, position, titel, soll_seiten, ist_seiten, status, rolle, word_id";
 
 function wordStandLaden(datenbank) {
@@ -262,8 +266,17 @@ async function wordAbgleichenJetzt(bestaetigt) {
     gelesen_am: new Date().toISOString(),
     seiten: dokument.seitenGesamt || dokument.seiten.length,
     woerter: dokument.woerter,
+    // Die Adresse gehört zur bisherigen Datei.
+    adresse: bekannt && bekannt.dateiname === eintrag.name ? bekannt.adresse : null,
   });
   return error ? gescheitert() : true;
+}
+
+/* Merkt sich, wo die Datei in OneDrive liegt. Ergebnis: true, wenn es klappt. */
+async function wordAdresseSpeichern(adresse) {
+  const { datenbank, nutzer } = word.kontext;
+  const { error } = await datenbank.from("ba_word_stand").update({ adresse }).eq("user_id", nutzer);
+  return !error;
 }
 
 /* "23.12., 14:10" in der Zeit des Geräts. */
