@@ -1154,6 +1154,8 @@ fieldset.mehrfach legend { padding: 0; margin-bottom: 6px; }
   user-select: text;
 }
 .verzeichnis li + li { border-top: 1px solid var(--linie); }
+/* Das Etikett "ohne Zitat" kommt beim Markieren von Hand nicht mit. */
+.verzeichnis .etikett { display: inline-block; margin-left: 8px; text-indent: 0; line-height: 1.3; text-decoration: none; user-select: none; }
 
 
 /* -------------------------------------------------------------------------
@@ -1370,6 +1372,41 @@ a.knopf { display: inline-flex; align-items: center; justify-content: center; mi
 .ablageziel { border-radius: var(--rundung-karte); outline: 2px dashed var(--akzent); outline-offset: 6px; }
 
 .quellensuche { margin-bottom: 16px; }
+
+/* Filter über der Quellenliste */
+.filterzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 12px; }
+.filterfelder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: 1 1 320px; max-width: 520px; }
+.filterfeld {
+  min-height: 40px;
+  padding: 6px 20px 6px 11px;
+  border-radius: 999px;
+  background-position: right 9px center;
+  background-size: 9px;
+  font-size: 16px;
+  letter-spacing: -.02em;
+  cursor: pointer;
+}
+.filterfeld.an { border-color: var(--akzent); color: var(--akzent); }
+.filterstand { display: flex; align-items: center; gap: 14px; flex: 1 0 auto; margin: 0 4px; }
+.filterstand button:last-child { margin-left: auto; }
+.kernaussage { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Beim Ankreuzen trägt die ganze Zeile den Haken. */
+.auswahlzeile { cursor: pointer; }
+.auswahlzeile input { flex: none; }
+/* Die Leiste schwebt über dem unteren Rand, auf dem iPhone über der Navigation. */
+.mehrfachplatz:not(:empty) { position: sticky; z-index: 5; bottom: calc(var(--leistenabstand) + var(--leistenhoehe) + 10px); margin-top: 16px; }
+.mehrfachleiste { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 14px 16px; background: color-mix(in srgb, var(--flaeche) 96%, transparent); box-shadow: var(--schatten-hoch); }
+.mehrfachleiste .meldung { margin: 0; }
+.mehrfachleiste :is(.zeile, .meldung) { grid-column: 1 / -1; }
+/* Schmal stehen die drei Felder und der Knopf zu zweit nebeneinander. */
+.mehrfachleiste .filterfelder { display: contents; }
+@media (min-width: 768px) {
+  .mehrfachplatz:not(:empty) { bottom: 16px; }
+  .mehrfachleiste { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+  .mehrfachleiste .filterfelder { display: grid; flex: 1 1 320px; max-width: none; }
+  .mehrfachleiste .meldung { flex-basis: 100%; }
+}
 .suchergebnis:not(:empty) { margin-top: 16px; }
 .suchumfang { margin: 0 4px; }
 .trefferkarte .kartenkopf { align-items: flex-start; }

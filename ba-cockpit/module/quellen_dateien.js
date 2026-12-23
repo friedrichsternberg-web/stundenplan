@@ -231,7 +231,7 @@ function pdfKarte(kontext, daten, beiAenderung, schliessen) {
     if (zeile.quelle) return zeile.quelle;
     zeile.kennung = zeile.kennung || crypto.randomUUID();
     const { data: quelle, error: fehler } = await kontext.datenbank.from("ba_quellen").upsert({
-      id: zeile.kennung, typ: "zeitschriftenartikel", titel: zeile.vorbereitet.titel, status: "ergaenzung",
+      id: zeile.kennung, typ: "zeitschriftenartikel", titel: zeile.vorbereitet.titel, status: "ergaenzung", lesestatus: "ungelesen",
       wissenschaftlich: true, primaerquelle: true, autoren: [], herausgeber: [],
     }).select(QUELLEN_SPALTEN).single();
     if (fehler) throw new PdfFehler("Quelle nicht angelegt. Bitte erneut versuchen.");
