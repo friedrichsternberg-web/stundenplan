@@ -13,7 +13,7 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 
 | Modul | Inhalt |
 |---|---|
-| Cockpit | Countdown zur Abgabe, Phase, nächste Schritte, Termine, Seiten, Abgabe-Checkliste, Claude-Verbindung, Sicherung |
+| Cockpit | Übersicht: Countdown zur Abgabe, Phase, die drei nächsten Schritte, Termine, Seiten, Abgabe-Checkliste, Claude-Verbindung, Sicherung. Fahrplan: Etappen mit Schritten |
 | Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau |
 | Schreiben | Gliederung mit Seitenregeln, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
 | Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
@@ -26,6 +26,12 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 - **Seiten:** Haben Unterpunkte eigene Werte, zählt ihre Summe. Sonst zählt
   der Wert des Oberkapitels. Die Regel steht in `regeln/seiten.js` und noch
   einmal im Connector.
+- **Fahrplan:** Etappen dürfen sich überlappen. Die App weist auf Überfälliges
+  hin, sperrt aber nichts und schließt keine Etappe von selbst ab. Wird eine
+  Etappe oder ein Kapitel gelöscht, bleiben die Schritte erhalten.
+- **Nächste Schritte:** Zuerst Schritte mit Datum, das früheste vorn. Dann
+  Schritte ohne Datum: eigene ohne Etappe, danach die laufender und
+  überfälliger Etappen. Die Regel steht in `regeln/fahrplan.js`.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
@@ -70,6 +76,7 @@ Die Migrationen liegen in `datenbank/`:
 2. `002_startdaten.sql`: Startdaten
 3. `003_fragen_leer.sql`: Fragen starten leer
 4. `004_claude_verbindung.sql`: Codes und Schlüssel des Connectors, nur als Prüfsummen
+5. `005_fahrplan.sql`: Etappen, neue Spalten der Schritte und die Vorbelegung
 
 ## Tests
 

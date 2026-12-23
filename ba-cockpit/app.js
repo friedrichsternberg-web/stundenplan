@@ -226,6 +226,12 @@ function geruestAnzeigen(sitzung) {
       element("span", {}, modul.titel),
     ),
   );
+  // Nach einem Mausklick bliebe der Reiter im Fokus, und der Browser zeichnete
+  // bei der nächsten Taste einen Rahmen darum. Mit der Tastatur geöffnet
+  // (detail ist dann 0) behält er den Fokus.
+  for (const link of reiter) {
+    link.addEventListener("click", ereignis => { if (ereignis.detail > 0) link.blur(); });
+  }
 
   seitenkoerper.replaceChildren(
     element("div", { klasse: "app" },
