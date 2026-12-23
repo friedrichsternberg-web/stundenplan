@@ -237,7 +237,7 @@ function geruestAnzeigen(sitzung) {
     element("div", { klasse: "app" },
       element("header", { klasse: "kopf" },
         ueberschrift,
-        element("button", { type: "button", klasse: "zweitrangig", beiKlick: abmelden }, "Abmelden"),
+        menueBauen({ datenbank, sitzung, hinweisZeigen, abmelden }),
       ),
       element("nav", { klasse: "navigation", "aria-label": "Module" },
         element("span", { klasse: "marke" }, "BA-Cockpit"),

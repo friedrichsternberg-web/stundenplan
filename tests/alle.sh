@@ -54,12 +54,16 @@ echo "== Notizbuch: freie Notizen und Verknuepfungen =="
 osascript -l JavaScript tests/test_zettel.js
 
 echo
-echo "== BA-Cockpit: Countdown, Phase, Anhang =="
+echo "== BA-Cockpit: Countdown, Checkliste, Anhang =="
 osascript -l JavaScript tests/test_ba_cockpit_regeln.js
 
 echo
 echo "== BA-Cockpit: Fahrplan mit Etappen und Schritten =="
 osascript -l JavaScript tests/test_ba_fahrplan_regeln.js
+
+echo
+echo "== BA-Cockpit: Hakt gerade =="
+osascript -l JavaScript tests/test_ba_hinweise_regeln.js
 
 echo
 echo "== BA-Cockpit: Seitenzahlen der Gliederung =="

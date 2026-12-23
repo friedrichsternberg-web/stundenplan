@@ -103,7 +103,7 @@ function tagText(tag: string): string {
   const d = new Date(tag + "T12:00:00Z");
   return WOCHENTAGE[d.getUTCDay()] + " " + tag.slice(8, 10) + "." + tag.slice(5, 7) + "." + tag.slice(0, 4);
 }
-function tageBis(von: string, bis: string): number {
+function tageZwischen(von: string, bis: string): number {
   return Math.round((Date.parse(bis + "T12:00:00Z") - Date.parse(von + "T12:00:00Z")) / 86400000);
 }
 
@@ -142,13 +142,15 @@ function zeilenLesen(tabelle: string, nutzer: string, zusatz = "") {
 
 /* --- Regeln aus der App ----------------------------------------------------
 
-   Wörtlich übernommen aus ba-cockpit/regeln/fahrplan.js und literatur.js,
-   die der Server nicht laden kann. Nur die Typangaben sind dazugekommen.
-   test_ba_fahrplan_regeln.js und test_ba_literatur_regeln.js schlagen
-   fehl, sobald beide Fassungen auseinanderlaufen. */
+   Wörtlich übernommen aus den Dateien fahrplan.js, literatur.js und
+   hinweise.js in ba-cockpit/regeln/, die der Server nicht laden kann.
+   Nur die Typangaben sind dazugekommen. Die Tests zu Fahrplan, Literatur
+   und Hinweisen schlagen fehl, sobald beide Fassungen auseinanderlaufen. */
 
 const NAECHSTE_SCHRITTE = 3;
 const OHNE_TITEL = "o.T.";
+const HOECHSTENS_HINWEISE = 5;
+const FRAGE_GEDULD_TAGE = 14;
 
 function etappeZustand(etappe: any, heute: any) {
   if (etappe.abgeschlossen) return "abgeschlossen";
@@ -221,6 +223,61 @@ function fehlendeAngaben(quelle: any) {
   if (quelle.typ === "internetquelle" && !quelle.url) fehlt.push("URL");
   if (quelle.typ === "internetquelle" && !quelle.abrufdatum) fehlt.push("Abrufdatum");
   return fehlt;
+}
+
+function namenAufzaehlen(namen: any) {
+  if (namen.length <= 2) return namen.join(", ");
+  return `${namen.slice(0, 2).join(", ")} und ${namen.length - 2} weitere`;
+}
+
+function frageWartetSeit(frage: any) {
+  return (frage.status === "angefragt" && frage.datum) || String(frage.erstellt_am).slice(0, 10);
+}
+
+function haktGerade(daten: Record<string, any[]>, heute: any) {
+  const hinweise: any[] = [];
+  const melden = (namen: any[], einzahl: any, mehrzahl: any, ziel: any) => {
+    if (!namen.length) return;
+    hinweise.push({ text: namen.length === 1 ? einzahl : `${namen.length} ${mehrzahl}`, details: namenAufzaehlen(namen), ziel });
+  };
+
+  melden(
+    etappenSortieren(daten.etappen).filter(etappe => etappeZustand(etappe, heute) === "ueberfaellig").map(etappe => etappe.name),
+    "Etappe überfällig", "Etappen überfällig", "#/cockpit/fahrplan");
+
+  // Erteilt ist die Erlaubnis, wenn sie als Datei im digitalen Anhang liegt.
+  const erlaubt = daten.anhang.some(datei => datei.art === "ki_erlaubnis" && datei.abgelegt);
+  if (daten.kiEintraege.length && !erlaubt) {
+    const anzahl = daten.kiEintraege.length;
+    hinweise.push({ text: "KI-Erlaubnis fehlt", details: anzahl === 1 ? "1 KI-Eintrag" : `${anzahl} KI-Einträge`, ziel: "#/nachweise/anhang" });
+  }
+
+  melden(
+    daten.fragen
+      .filter(frage => frage.status !== "geklaert" && tageZwischen(frageWartetSeit(frage), heute) > FRAGE_GEDULD_TAGE)
+      .map(frage => frage.frage),
+    `Frage länger als ${FRAGE_GEDULD_TAGE} Tage offen`, `Fragen länger als ${FRAGE_GEDULD_TAGE} Tage offen`, "#/nachweise/fragen");
+
+  const kernquellen = new Set(daten.quellen.filter(quelle => quelle.status === "kernquelle").map(quelle => quelle.id));
+  const versorgt = new Set(daten.zuordnungen.filter(zuordnung => kernquellen.has(zuordnung.quelle_id)).map(zuordnung => zuordnung.baustein_id));
+  melden(
+    daten.bausteine.filter(baustein => !versorgt.has(baustein.id)).map(baustein => baustein.name),
+    "Theoriebaustein ohne Kernquelle", "Theoriebausteine ohne Kernquelle", "#/literatur/pruefung");
+
+  melden(
+    daten.quellen
+      .filter(quelle => quelle.typ === "internetquelle" && quelle.status !== "aussortiert" && !(quelle.pdf_vorhanden && quelle.abrufdatum))
+      .map(quelle => quelle.titel),
+    "Internetquelle ohne PDF oder Abrufdatum", "Internetquellen ohne PDF oder Abrufdatum", "#/literatur/pruefung");
+
+  // Ein Gespräch, das erst noch stattfindet, braucht noch kein Protokoll.
+  melden(
+    daten.gespraeche
+      .filter(gespraech => gespraech.protokollart === "keins" && !(gespraech.datum && gespraech.datum > heute))
+      .map(gespraech => gespraech.partner),
+    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/nachweise/gespraeche");
+
+  return hinweise.slice(0, HOECHSTENS_HINWEISE);
 }
 
 
@@ -823,17 +880,24 @@ async function eintragAnlegen(schluessel: string, nutzer: string, eingabe: Recor
 const WERKZEUGE: Werkzeug[] = [
   {
     name: "ba_ueberblick", title: "Überblick über die Bachelorarbeit",
-    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, laufende und überfällige Etappen, überfällige und nächste Schritte, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
+    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, laufende und überfällige Etappen, überfällige und nächste Schritte, was gerade hakt, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
     inputSchema: OBJ({}), annotations: LESEN,
     ausfuehren: async (nutzer) => {
       const heute = heuteBerlin();
-      const [termine, gliederung, fragen, schritte, etappen] = await Promise.all([
+      const [termine, gliederung, fragen, schritte, etappen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang] = await Promise.all([
         zeilenLesen("ba_termine", nutzer, "&order=reihenfolge"),
         zeilenLesen("ba_gliederung", nutzer),
         zeilenLesen("ba_fragen", nutzer, "&status=neq.geklaert&order=erstellt_am"),
         zeilenLesen("ba_schritte", nutzer),
         zeilenLesen("ba_etappen", nutzer),
+        zeilenLesen("ba_bausteine", nutzer, "&order=reihenfolge"),
+        zeilenLesen("ba_quellen", nutzer, "&order=erstellt_am"),
+        zeilenLesen("ba_quellen_bausteine", nutzer),
+        zeilenLesen("ba_gespraeche", nutzer, "&order=erstellt_am"),
+        zeilenLesen("ba_ki_protokoll", nutzer),
+        zeilenLesen("ba_anhang", nutzer),
       ]);
+      const hakt = haktGerade({ etappen, fragen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang }, heute);
       const aktive = etappenSortieren(etappen).filter(etappe => ["laeuft", "ueberfaellig"].includes(etappeZustand(etappe, heute)));
       const ueberfaellig = schritte.filter(schritt => schrittUeberfaellig(schritt, heute))
         .sort((a, b) => String(a.faellig_am).localeCompare(String(b.faellig_am)));
@@ -850,10 +914,11 @@ const WERKZEUGE: Werkzeug[] = [
       }));
       return [
         `Heute: ${tagText(heute)} (Europe/Berlin).`,
-        abgabe?.beginn ? `Abgabe: ${tagText(String(abgabe.beginn))}, noch ${tageBis(heute, String(abgabe.beginn))} Tage.` : "Abgabe: noch kein Datum.",
+        abgabe?.beginn ? `Abgabe: ${tagText(String(abgabe.beginn))}, noch ${tageZwischen(heute, String(abgabe.beginn))} Tage.` : "Abgabe: noch kein Datum.",
         `Seiten: ${summe("ist_seiten")} geschrieben, ${summe("soll_seiten")} geplant (Ziel ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}).`,
         "", "Laufende Etappen:", ...(aktive.length ? aktive.map(etappe => BEREICHE.etappe.zeile(etappe, daten)) : ["keine"]),
         ...(ueberfaellig.length ? ["", "Überfällige Schritte:", ...ueberfaellig.slice(0, 10).map(s => teile(s.text, datum(s.faellig_am), etappeName(s)))] : []),
+        ...(hakt.length ? ["", "Hakt gerade:", ...hakt.map(hinweis => `${hinweis.text}: ${hinweis.details}`)] : []),
         "", "Offene Fragen:", ...(fragen.length ? fragen.slice(0, 10).map(f => `${f.frage} (${f.status})`) : ["keine"]),
         "", "Nächste Schritte:", ...(naechste.length ? naechste.map(s => teile(s.text, s.faellig_am ? "fällig " + datum(s.faellig_am) : "", etappeName(s))) : ["keine"]),
         "", "Einträge: " + anzahlen.join(", ") + ".",
@@ -983,7 +1048,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.1.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.2.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

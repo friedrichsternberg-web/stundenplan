@@ -9,6 +9,9 @@
    ========================================================================= */
 
 :root {
+  /* Kästchen und Datumsfelder zeichnet der Browser selbst. Damit sind sie
+     im Dunkelmodus ebenfalls dunkel. */
+  color-scheme: light dark;
   --hintergrund: #f4f5f7;
   --flaeche: #ffffff;
   --linie: #dcdfe4;
@@ -288,7 +291,7 @@ button.zweitrangig {
   .kopf { grid-row: 1; }
   .hinweisleiste { grid-row: 2; }
   .modulbereich { grid-row: 3; }
-  /* Kopf so breit wie der Inhalt, damit "Abmelden" nicht am
+  /* Kopf so breit wie der Inhalt, damit das Menü nicht am
      äußersten Rand steht. */
   .kopf { padding: 24px 32px 8px; max-width: 720px; }
   .hinweisleiste { margin: 0 32px 12px; }
@@ -395,6 +398,8 @@ input[type="checkbox"] {
 /* Eingabefeld ohne Rahmen, das wie normaler Text aussieht, bis man
    hineintippt. */
 input.still {
+  /* Zu lange Texte enden mit "…", bis man ins Feld tippt. */
+  text-overflow: ellipsis;
   border-color: transparent;
   background: transparent;
   padding-left: 4px;
@@ -412,12 +417,6 @@ input.still:focus { border-color: var(--linie); background: var(--flaeche); }
 /* -------------------------------------------------------------------------
    Cockpit
    ------------------------------------------------------------------------- */
-
-.abgabe .phase {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--akzent);
-}
 
 .countdown {
   margin: 0;
@@ -445,23 +444,22 @@ input.still:focus { border-color: var(--linie); background: var(--flaeche); }
   color: var(--warnung);
 }
 
-.phasenleiste {
-  display: flex;
-  gap: 4px;
-  margin-top: 12px;
-}
+/* Laufende Etappen mit einem dünnen Balken für die erledigten Schritte. */
+.laufende-etappen { margin-top: 12px; }
+.laufende-etappe { display: block; padding: 6px 0; color: inherit; text-decoration: none; }
+.laufende-etappe .zeile span:last-child { flex: none; }
 
-.phasenleiste li {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
+.fortschritt {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
   background: var(--linie);
+  overflow: hidden;
 }
+.fortschritt span { display: block; height: 100%; background: var(--akzent); }
 
-.phasenleiste li.erreicht { background: var(--akzent); opacity: .4; }
-.phasenleiste li.aktuell { background: var(--akzent); }
-
-/* Nächste Schritte */
+/* Als Nächstes */
 .schrittzeile, .neuer-schritt {
   display: flex;
   align-items: center;
@@ -528,13 +526,7 @@ input[type="date"] { min-height: 44px; -webkit-appearance: none; appearance: non
 
 .terminformular .meldung { margin: 0; }
 
-/* Seitenstand */
-.seitenkarte {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-
+/* Kapitel und Seitenstand */
 .seitenbalken {
   position: relative;
   height: 14px;
@@ -562,7 +554,8 @@ input[type="date"] { min-height: 44px; -webkit-appearance: none; appearance: non
 .seitenbalken .fuellung.gut { background: var(--gut); }
 .seitenbalken .fuellung.fehler { background: var(--fehler); }
 
-.seitenkarte p { margin: 6px 0 0; }
+.seitenkarte .eintragsliste { margin-top: 8px; }
+.seitenkarte p { margin: 12px 0 0; }
 
 /* Abgabe-Checkliste */
 .checkliste li + li { border-top: 1px solid var(--linie); }
@@ -660,6 +653,8 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
   background: transparent;
   color: var(--schrift);
   text-align: left;
+  /* Manche Zeilen sind Links zu einer anderen Seite. */
+  text-decoration: none;
   border-radius: 0;
 }
 
@@ -707,6 +702,37 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
 .eintragsformular .checkzeile { padding: 4px 0; }
 
 .formularfeld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+
+/* -------------------------------------------------------------------------
+   Gemeinsam: Karten und Listen zum Aufklappen
+   ------------------------------------------------------------------------- */
+
+.aufklappen > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  /* Ohne das Dreieck, das der Browser sonst davor setzt. */
+  list-style: none;
+}
+.aufklappen > summary::-webkit-details-marker { display: none; }
+/* Ein Pfeil rechts, der beim Aufklappen nach unten zeigt. */
+.aufklappen > summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border-right: 2px solid var(--schrift-leise);
+  border-bottom: 2px solid var(--schrift-leise);
+  transform: rotate(-45deg);
+}
+.aufklappen[open] > summary::after { transform: rotate(45deg); }
+.aufklappen .kartenkopf { flex: 1; margin-bottom: 0; }
+.terminliste + .aufklappen { border-top: 1px solid var(--linie); }
 
 
 /* -------------------------------------------------------------------------
@@ -828,16 +854,32 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 
 
 /* -------------------------------------------------------------------------
-   Karte "Claude" im Cockpit
+   Menü oben rechts
    ------------------------------------------------------------------------- */
 
-.claudezeile {
+.menue { position: relative; }
+.menue > .symbolknopf { display: flex; align-items: center; justify-content: center; margin-right: -10px; }
+.menue svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+
+.menuefeld {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  border: 1px solid var(--linie);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.menuefeld > * + * { border-top: 1px solid var(--linie); margin-top: 12px; padding-top: 12px; }
+.menuefeld > button { width: 100%; min-height: 0; padding-bottom: 0; text-align: left; border-radius: 0; }
+
+.menuezeile {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.claudezeile .adresse {
+.menuezeile .adresse {
   flex: 1 1 auto;
   min-width: 0;
   font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -845,7 +887,7 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
   overflow-wrap: anywhere;
   user-select: all;
 }
-.claudezeile button { flex: none; }
+.menuezeile button { flex: none; }
 
 
 /* -------------------------------------------------------------------------
@@ -865,30 +907,7 @@ mark.stil-anfang, .etikett.stil-anfang { --farbe: #2f6fed; }
 
 .fahrplankopf { margin: 0 4px 8px; }
 
-.etappe summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  cursor: pointer;
-  /* Ohne das Dreieck, das der Browser sonst davor setzt. */
-  list-style: none;
-}
-.etappe summary::-webkit-details-marker { display: none; }
 .etappe summary .etikett { margin-left: auto; }
-/* Ein Pfeil rechts, der beim Aufklappen nach unten zeigt. */
-.etappe summary::after {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin: 0 4px;
-  border-right: 2px solid var(--schrift-leise);
-  border-bottom: 2px solid var(--schrift-leise);
-  transform: rotate(-45deg);
-}
-.etappe[open] summary::after { transform: rotate(45deg); }
 
 .etappeninhalt { margin-top: 12px; }
 .etappenangaben p { margin: 0 0 8px; }
