@@ -32,7 +32,7 @@ const MODUL_SCHREIBEN = {
     const gewaehlt = SCHREIBEN_REITER.some(([schluessel]) => schluessel === kontext.unterseite)
       ? kontext.unterseite
       : SCHREIBEN_REITER[0][0];
-    const inhalt = element("div", {}, element("p", { klasse: "leise" }, "Lädt …"));
+    const inhalt = element("div", {}, ladeanzeige());
     // Auch auf einer Kapitelseite ist der Reiter Gliederung markiert.
     bereich.replaceChildren(reiterleiste("schreiben", SCHREIBEN_REITER, gewaehlt), inhalt);
 

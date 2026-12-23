@@ -52,13 +52,15 @@ function kartenkopf(titel, zusatz) {
    Jeder Reiter ist ein Link auf #/modul/reiter, damit Zurück-Taste und
    Neuladen funktionieren. */
 function reiterleiste(modul, reiter, gewaehlt) {
-  return element("nav", { klasse: "reiterleiste", "aria-label": "Bereiche" },
+  const leiste = element("nav", { klasse: "reiterleiste", "aria-label": "Bereiche" },
     ...reiter.map(([schluessel, anzeige]) =>
       element("a", Object.assign(
         { href: `#/${modul}/${schluessel}` },
         schluessel === gewaehlt ? { "aria-current": "page" } : {},
-      ), anzeige)),
+      ), element("span", {}, anzeige))),
   );
+  reiterGleitenLassen(modul, leiste);
+  return leiste;
 }
 
 
