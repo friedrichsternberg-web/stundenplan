@@ -19,6 +19,7 @@ const SICHERUNG_TABELLEN = [
   ["ba_schritte", ["id"]],
   ["ba_checkpunkte", ["id"]],
   ["ba_gliederung", ["id"]],
+  ["ba_word_stand", ["user_id"]],
   ["ba_fuellwoerter", ["id"]],
   ["ba_quellen", ["id"]],
   ["ba_bausteine", ["id"]],
@@ -28,6 +29,7 @@ const SICHERUNG_TABELLEN = [
   ["ba_ki_protokoll", ["id"]],
   ["ba_gespraeche", ["id"]],
   ["ba_anhang", ["id"]],
+  ["ba_notizen", ["id"]],
 ];
 
 function sicherungDateiname(heute) {

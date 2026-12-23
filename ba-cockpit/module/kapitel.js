@@ -125,7 +125,10 @@ async function kapitelZeigen(inhalt, kontext) {
       ),
       kopfZustand.formular || element("div", { klasse: "zeile" },
         element("span", { klasse: "leise" }, `${seitenzahl(ist)} / ${seitenzahl(soll || null)} S.`),
-        element("button", { type: "button", klasse: "zweitrangig", beiKlick: bearbeiten }, "Bearbeiten"),
+        element("span", { klasse: "knopfzeile" },
+          // Lesen geht nur, wenn die Word-Datei auf diesem Gerät geöffnet ist.
+          word.dokument ? element("a", { klasse: "textlink", href: "#/schreiben/word/" + kennung }, "In Word lesen") : null,
+          element("button", { type: "button", klasse: "zweitrangig", beiKlick: bearbeiten }, "Bearbeiten")),
       ),
       soll ? fortschrittsbalken(ist / soll) : "",
       unterpunkte.length ? element("ul", { klasse: "unterpunkte" }, ...unterpunkte.map(({ punkt, nummer }) =>
