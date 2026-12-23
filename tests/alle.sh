@@ -102,6 +102,10 @@ echo "== BA-Cockpit: Notizbrett =="
 osascript -l JavaScript tests/test_ba_notizen_regeln.js
 
 echo
+echo "== BA-Cockpit: Suche ueber alles =="
+osascript -l JavaScript tests/test_ba_suche_regeln.js
+
+echo
 echo "== Kalender-Feed fuer die Apple Kalender App =="
 python3 tests/test_kalenderfeed.py
 
