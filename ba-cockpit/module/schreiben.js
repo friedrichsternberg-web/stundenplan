@@ -38,11 +38,7 @@ const MODUL_SCHREIBEN = {
   },
 };
 
-const GLIEDERUNG_STATUS_KLASSE = { offen: "fehlt", entwurf: "warnung", ueberarbeitet: "akzent", fertig: "gut" };
 const AMPEL_ANZEIGE_KLASSE = { gruen: "gut", gelb: "warnung", rot: "fehler" };
-
-/* Seitenzahl mit Komma: 2.5 → "2,5". */
-const seitenzahl = wert => wert === null || wert === undefined ? "–" : String(Number(wert)).replace(".", ",");
 
 
 /* -------------------------------------------------------------------------

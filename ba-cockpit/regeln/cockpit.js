@@ -2,8 +2,9 @@
    Regeln für das Cockpit
 
    Reine Berechnungen ohne Oberfläche und ohne Datenbank: Tage bis zu
-   einem Termin, aktuelle Phase und Stand des digitalen Anhangs. Weil diese Funktionen nur Daten bekommen und Daten
-   zurückgeben, lassen sie sich mit festen Beispielen testen
+   einem Termin, Abgabe-Checkliste und Stand des digitalen Anhangs. Weil
+   diese Funktionen nur Daten bekommen und Daten zurückgeben, lassen sie
+   sich mit festen Beispielen testen
    (tests/test_ba_cockpit_regeln.js).
 
    Alle Datumsangaben sind Texte im Format JJJJ-MM-TT, genau wie die
@@ -13,7 +14,8 @@
 
 "use strict";
 
-const PHASEN = ["Vorbereitung", "Bearbeitung", "Schreibphase", "Endspurt", "Abgegeben"];
+/* So viele Tage vor der Abgabe klappt die Abgabe-Checkliste auf. */
+const CHECKLISTE_OFFEN_TAGE = 30;
 
 
 /* -------------------------------------------------------------------------
@@ -92,30 +94,13 @@ function termineSortieren(heute, termine) {
 
 
 /* -------------------------------------------------------------------------
-   Phase
+   Abgabe-Checkliste
 
-   Die festen Termine werden über ihren Schlüssel gefunden, nicht über
-   die Bezeichnung, damit Umbenennen nichts kaputt macht.
-   Ergebnis ist die Stelle in PHASEN (0 bis 4).
+   Sie ist erst kurz vor der Abgabe wichtig und bis dahin eingeklappt.
    ------------------------------------------------------------------------- */
 
-function phaseBestimmen(heute, termine) {
-  const datumVon = schluessel => {
-    const termin = termine.find(eintrag => eintrag.schluessel === schluessel);
-    return termin ? termin.beginn : null;
-  };
-  const abgabe = datumVon("abgabe");
-  const schreibbeginn = datumVon("schreibmonat");
-  const themenvergabe = datumVon("themenvergabe");
-
-  if (abgabe) {
-    const tageBisAbgabe = tageZwischen(heute, abgabe);
-    if (tageBisAbgabe < 0) return 4;
-    if (tageBisAbgabe < ENDSPURT_TAGE) return 3;
-  }
-  if (schreibbeginn && tageZwischen(schreibbeginn, heute) >= 0) return 2;
-  if (themenvergabe && tageZwischen(themenvergabe, heute) >= 0) return 1;
-  return 0;
+function checklisteOffen(heute, abgabe) {
+  return !!abgabe && tageZwischen(heute, abgabe) <= CHECKLISTE_OFFEN_TAGE;
 }
 
 

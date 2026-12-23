@@ -72,6 +72,8 @@ function reiterleiste(modul, reiter, gewaehlt) {
    ------------------------------------------------------------------------- */
 
 const SYMBOL_LINIEN = {
+  // Drei Punkte
+  menue: ["M5 12h.01", "M12 12h.01", "M19 12h.01"],
   // Tacho
   cockpit: ["M3.5 17a8.5 8.5 0 1 1 17 0", "M12 17l4.5-5.5", "M12 17h.01"],
   // Aufgeschlagenes Buch
@@ -147,6 +149,12 @@ function datumAnzeigen(beginn, ende) {
 
 /* Farbe zum Seitenstand aus regeln/seiten.js. */
 const SEITEN_STAND_KLASSE = { gut: "gut", fehler: "fehler", neutral: "leise" };
+
+/* Farbe zum Status eines Kapitels. */
+const GLIEDERUNG_STATUS_KLASSE = { offen: "fehlt", entwurf: "warnung", ueberarbeitet: "akzent", fertig: "gut" };
+
+/* Seitenzahl mit Komma: 2.5 → "2,5". */
+const seitenzahl = wert => wert === null || wert === undefined ? "–" : String(Number(wert)).replace(".", ",");
 
 
 /* Ein Knopf, der Text in die Zwischenablage legt und kurz "Kopiert" zeigt. */

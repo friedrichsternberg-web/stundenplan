@@ -1,6 +1,6 @@
 /* =========================================================================
    Prüft die Regeln des BA-Cockpits (ba-cockpit/regeln/cockpit.js):
-   Countdown, Phase und Stand des digitalen Anhangs.
+   Countdown, Abgabe-Checkliste und Stand des digitalen Anhangs.
 
    Läuft auf dem Mac wie die anderen Tests:
        osascript -l JavaScript tests/test_ba_cockpit_regeln.js
@@ -33,7 +33,7 @@ const regeln = eval(
   lies(WURZEL + "/ba-cockpit/regeln/vorgaben_hwr.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/cockpit.js") + "\n" +
   "({ heuteAlsText, tageZwischen, countdownBestimmen, countdownText, termineSortieren," +
-  "   phaseBestimmen, PHASEN, anhangStand })",
+  "   checklisteOffen, anhangStand })",
 );
 
 let fehlschlaege = 0;
@@ -99,26 +99,12 @@ gleich("Sortierung im Mai: Vergangenes ans Ende",
   ["Abgabe", "Mündliche Prüfung", "Schreibmonat", "Themenvergabe", "Beginn Praxisphase"]);
 
 
-/* --- Phase ------------------------------------------------------------- */
+/* --- Checkliste ---------------------------------------------------------- */
 
-const phase = (heute, liste) => regeln.PHASEN[regeln.phaseBestimmen(heute, liste)];
-const mitSchreibmonat = termine.map(t =>
-  t.schluessel === "schreibmonat" ? Object.assign({}, t, { beginn: "2027-06-01", ende: "2027-06-30" }) : t);
-
-gleich("Phase heute (Dezember 2026)", phase("2026-12-18", termine), "Vorbereitung");
-gleich("Phase am Tag vor der Themenvergabe", phase("2027-04-21", termine), "Vorbereitung");
-gleich("Phase am Tag der Themenvergabe", phase("2027-04-22", termine), "Bearbeitung");
-gleich("Ohne Schreibmonat bleibt es Bearbeitung", phase("2027-06-15", termine), "Bearbeitung");
-gleich("Schreibmonat beginnt", phase("2027-06-01", mitSchreibmonat), "Schreibphase");
-gleich("Tag vor Schreibmonat", phase("2027-05-31", mitSchreibmonat), "Bearbeitung");
-gleich("15 Tage vor Abgabe noch kein Endspurt", phase("2027-06-20", mitSchreibmonat), "Schreibphase");
-gleich("14 Tage inklusive Abgabetag: Endspurt ab 22.06.", phase("2027-06-22", mitSchreibmonat), "Endspurt");
-gleich("21.06. ist noch kein Endspurt", phase("2027-06-21", mitSchreibmonat), "Schreibphase");
-gleich("Abgabetag selbst ist Endspurt", phase("2027-07-05", mitSchreibmonat), "Endspurt");
-gleich("Tag nach der Abgabe", phase("2027-07-06", mitSchreibmonat), "Abgegeben");
-gleich("Ohne Termine: Vorbereitung", phase("2027-07-06", []), "Vorbereitung");
-gleich("Umbenannter Termin zählt über den Schlüssel",
-  phase("2027-07-06", [{ bezeichnung: "Upload S.A.M.", beginn: "2027-07-05", schluessel: "abgabe" }]), "Abgegeben");
+gleich("31 Tage vorher noch zu", regeln.checklisteOffen("2027-06-04", "2027-07-05"), false);
+gleich("30 Tage vorher offen", regeln.checklisteOffen("2027-06-05", "2027-07-05"), true);
+gleich("Nach der Abgabe weiter offen", regeln.checklisteOffen("2027-07-06", "2027-07-05"), true);
+gleich("Ohne Abgabedatum zu", regeln.checklisteOffen("2027-06-05", null), false);
 
 
 /* --- Anhang ------------------------------------------------------------ */

@@ -13,7 +13,7 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 
 | Modul | Inhalt |
 |---|---|
-| Cockpit | Übersicht: Countdown zur Abgabe, Phase, die drei nächsten Schritte, Termine, Seiten, Abgabe-Checkliste, Claude-Verbindung, Sicherung. Fahrplan: Etappen mit Schritten |
+| Cockpit | Übersicht: Countdown mit laufenden Etappen, die drei nächsten Schritte, „Hakt gerade“, Kapitel mit Seiten, Termine, Abgabe-Checkliste. Fahrplan: Etappen mit Schritten |
 | Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau |
 | Schreiben | Gliederung mit Seitenregeln, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
 | Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
@@ -32,11 +32,16 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 - **Nächste Schritte:** Zuerst Schritte mit Datum, das früheste vorn. Dann
   Schritte ohne Datum: eigene ohne Etappe, danach die laufender und
   überfälliger Etappen. Die Regel steht in `regeln/fahrplan.js`.
+- **Hakt gerade:** höchstens fünf Hinweise, je Regel einer: überfällige
+  Etappen, KI-Einträge ohne abgelegte KI-Erlaubnis, Fragen länger als
+  14 Tage offen, Theoriebausteine ohne Kernquelle, Internetquellen ohne PDF
+  oder Abrufdatum, Gespräche ohne Protokoll. Die Regeln stehen in
+  `regeln/hinweise.js`.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
   Theoriebaustein, wird die Quelle ihm zugeordnet.
-- **Sicherung:** *Sichern* im Cockpit lädt alle Einträge als JSON-Datei. Das
+- **Sicherung:** *Sichern* im Menü oben rechts lädt alle Einträge als JSON-Datei. Das
   Datum der letzten Sicherung merkt sich jedes Gerät für sich. Eine neue
   Tabelle muss in `regeln/sicherung.js` stehen, sonst schlägt der Test fehl.
 - **Aktualisieren:** Nach mehr als zehn Sekunden im Hintergrund lädt die App
@@ -57,12 +62,12 @@ Beispiele:
 - „Neuer Schritt: Messplan zeigen, fällig am 15. März, Etappe Methodik.“
 
 1. claude.ai öffnen, dann *Einstellungen → Connectors → Eigenen Connector hinzufügen*.
-2. Name: `BA-Cockpit`. Adresse (steht auch im Cockpit zum Kopieren):
+2. Name: `BA-Cockpit`. Adresse (steht auch im Menü oben rechts zum Kopieren):
    `https://copydwpdqpnwjvknsakz.supabase.co/functions/v1/ba-mcp`
 3. *Verbinden* tippen. Es öffnet sich `verbinden.html`. Dort anmelden, falls
    nötig, und *Verbinden* tippen.
 
-Trennen geht im Cockpit (Karte „Claude“ → *Trennen*).
+Trennen geht im Menü oben rechts (*Claude → Trennen*).
 
 Regeln, die Claude vom Connector mitbekommt:
 

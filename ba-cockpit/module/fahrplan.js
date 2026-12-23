@@ -244,7 +244,7 @@ async function fahrplanZeigen(inhalt, kontext) {
       ),
     );
 
-    const karte = element("details", { klasse: "karte etappe" }, kopf,
+    const karte = element("details", { klasse: "karte aufklappen etappe" }, kopf,
       element("div", { klasse: "etappeninhalt" }, angaben, schrittliste(etappe.id).bereich));
     const offenAmAnfang = ["laeuft", "ueberfaellig"].includes(etappeZustand(etappe, heuteAlsText()));
     karte.open = wirdBearbeitet || (etappeAufgeklappt.has(etappe.id) ? etappeAufgeklappt.get(etappe.id) : offenAmAnfang);
