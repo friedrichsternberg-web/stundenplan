@@ -172,6 +172,11 @@ type Bereich = {
 /* Zusatzwissen, das manche Zeilen für ihre Anzeige brauchen. */
 type Daten = { quellen: Map<string, Record<string, unknown>> };
 
+/* Vorgaben der HWR. Dieselben Werte stehen in
+   ba-cockpit/regeln/vorgaben_hwr.js, die der Server nicht laden kann.
+   tests/test_ba_seiten_regeln.js vergleicht beide Stellen. */
+const SEITEN_MINIMUM = 40;
+const SEITEN_MAXIMUM = 50;
 const BEWERTUNGSFELDER = ["Inhalt", "Struktur und Argumentation", "Empirie und Praxisbezug", "Form"];
 
 const personenKurz = (personen: unknown) => {
@@ -530,15 +535,36 @@ async function datenFuer(schluessel: string, nutzer: string): Promise<Daten> {
   return { quellen };
 }
 
-/* Gliederung als nummerierter Baum: "2.1 Titel". */
+/* Seiten der Gliederung, nach derselben Regel wie in der App
+   (ba-cockpit/regeln/seiten.js): Haben Unterpunkte eigene Werte, zählt
+   ihre Summe, sonst der Wert des Kapitels selbst. */
+function gliederungSeiten(punkte: Record<string, unknown>[], feld: string) {
+  const runden = (wert: number) => Math.round(wert * 10) / 10;
+  const jePunkt = new Map<string, number>();
+  const rechnen = (punkt: Record<string, unknown>): number => {
+    const kinder = punkte.filter(p => p.parent_id === punkt.id);
+    const kinderSumme = runden(kinder.reduce((summe, kind) => summe + rechnen(kind), 0));
+    const wert = kinderSumme > 0 ? kinderSumme : Number(punkt[feld]) || 0;
+    jePunkt.set(String(punkt.id), wert);
+    return wert;
+  };
+  const summe = runden(punkte.filter(p => !p.parent_id).reduce((bisher, punkt) => bisher + rechnen(punkt), 0));
+  return { summe, jePunkt };
+}
+
+/* Gliederung als nummerierter Baum: "2.1 Titel". Bei Oberkapiteln steht
+   die errechnete Summe der Unterpunkte. */
 function gliederungZeilen(punkte: Record<string, unknown>[], bereich: Bereich, daten: Daten) {
   const zeilen: string[] = [];
+  const ist = gliederungSeiten(punkte, "ist_seiten").jePunkt;
+  const soll = gliederungSeiten(punkte, "soll_seiten").jePunkt;
   const ebene = (eltern: unknown, vorsatz: string) => {
     const kinder = punkte.filter(p => (p.parent_id ?? null) === (eltern ?? null))
       .sort((a, b) => Number(a.position) - Number(b.position));
     kinder.forEach((p, i) => {
       const nummer = vorsatz + (i + 1);
-      zeilen.push(`${"  ".repeat(vorsatz.split(".").length - 1)}${nummer} ${bereich.zeile(p, daten)} [${p.id}]`);
+      const mitSeiten = { ...p, ist_seiten: ist.get(String(p.id)), soll_seiten: soll.get(String(p.id)) || p.soll_seiten };
+      zeilen.push(`${"  ".repeat(vorsatz.split(".").length - 1)}${nummer} ${bereich.zeile(mitSeiten, daten)} [${p.id}]`);
       ebene(p.id, nummer + ".");
     });
   };
@@ -622,8 +648,7 @@ const WERKZEUGE: Werkzeug[] = [
         zeilenLesen("ba_schritte", nutzer, "&erledigt=eq.false&order=reihenfolge,erstellt_am"),
       ]);
       const abgabe = termine.find(t => t.schluessel === "abgabe");
-      const blaetter = gliederung.filter(p => !gliederung.some(k => k.parent_id === p.id));
-      const summe = (feld: string) => Math.round(blaetter.reduce((s, p) => s + Number(p[feld] || 0), 0) * 10) / 10;
+      const summe = (feld: string) => gliederungSeiten(gliederung, feld).summe;
       const anzahlen = await Promise.all(Object.entries(MEHRZAHL).map(async ([mehrzahl, schluessel]) => {
         const antwort = await fetch(`${URL_BASIS}/rest/v1/${BEREICHE[schluessel].tabelle}?user_id=eq.${nutzer}&select=id`, {
           method: "HEAD", headers: { apikey: DIENST_SCHLUESSEL, Authorization: `Bearer ${DIENST_SCHLUESSEL}`, Prefer: "count=exact" },
@@ -633,7 +658,7 @@ const WERKZEUGE: Werkzeug[] = [
       return [
         `Heute: ${tagText(heute)} (Europe/Berlin).`,
         abgabe?.beginn ? `Abgabe: ${tagText(String(abgabe.beginn))}, noch ${tageBis(heute, String(abgabe.beginn))} Tage.` : "Abgabe: noch kein Datum.",
-        `Seiten: ${summe("ist_seiten")} geschrieben, ${summe("soll_seiten")} geplant (Ziel 40–50).`,
+        `Seiten: ${summe("ist_seiten")} geschrieben, ${summe("soll_seiten")} geplant (Ziel ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}).`,
         "", "Offene Fragen:", ...(fragen.length ? fragen.slice(0, 10).map(f => `${f.frage} (${f.status})`) : ["keine"]),
         "", "Nächste Schritte:", ...(schritte.length ? schritte.slice(0, 5).map(s => String(s.text)) : ["keine"]),
         "", "Einträge: " + anzahlen.join(", ") + ".",

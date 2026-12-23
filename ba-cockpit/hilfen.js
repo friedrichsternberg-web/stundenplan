@@ -145,6 +145,10 @@ function datumAnzeigen(beginn, ende) {
 }
 
 
+/* Farbe zum Seitenstand aus regeln/seiten.js. */
+const SEITEN_STAND_KLASSE = { gut: "gut", fehler: "fehler", neutral: "leise" };
+
+
 /* Ein Knopf, der Text in die Zwischenablage legt und kurz "Kopiert" zeigt. */
 function kopierKnopf(beschriftung, textLiefern, htmlLiefern) {
   const knopf = element("button", { type: "button", klasse: "zweitrangig" }, beschriftung);
@@ -167,4 +171,17 @@ function kopierKnopf(beschriftung, textLiefern, htmlLiefern) {
       .finally(() => setTimeout(() => { knopf.textContent = beschriftung; }, 2000));
   });
   return knopf;
+}
+
+
+/* Bietet einen Text als Datei zum Herunterladen an. Dafür entsteht kurz
+   ein unsichtbarer Link, den der Browser "anklickt". */
+function dateiHerunterladen(dateiname, inhalt, dateityp) {
+  const adresse = URL.createObjectURL(new Blob([inhalt], { type: dateityp }));
+  const link = element("a", { href: adresse, download: dateiname, hidden: "" });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Erst später freigeben: Safari liest die Datei nach dem Klick noch.
+  setTimeout(() => URL.revokeObjectURL(adresse), 60000);
 }

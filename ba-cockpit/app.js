@@ -267,7 +267,7 @@ async function startdatenSicherstellen() {
    Der erste Teil der Adresse nennt das Modul, ein zweiter Teil eine
    Unterseite: #/nachweise/ki öffnet im Modul Nachweise den Reiter KI.
    Welche Unterseiten es gibt, entscheidet das Modul selbst. */
-function modulAusAdresseAnzeigen() {
+function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
   if (!geruest) return;
 
   const [gesuchterSchluessel, unterseite = ""] = window.location.hash
@@ -291,7 +291,12 @@ function modulAusAdresseAnzeigen() {
     }
   }
 
-  window.scrollTo(0, 0);
+  // Beim Aktualisieren bleibt die Seite an ihrer Stelle. Bis die neuen
+  // Daten da sind, behält der Bereich seine Höhe, sonst spränge sie hoch.
+  const bereich = geruest.modulbereich;
+  bereich.style.minHeight = aktualisieren ? bereich.offsetHeight + "px" : "";
+  if (aktualisieren) setTimeout(() => { bereich.style.minHeight = ""; }, 3000);
+  else window.scrollTo(0, 0);
   geruest.hinweisLeiste.hidden = true;
 
   // Jeder Aufruf bekommt eine eigene Nummer. Lädt ein Modul noch Daten,
@@ -324,7 +329,50 @@ function hinweisZeigen(text, art) {
   if (art === "gut") hinweisZeitgeber = setTimeout(() => { leiste.hidden = true; }, 4000);
 }
 
-window.addEventListener("hashchange", modulAusAdresseAnzeigen);
+window.addEventListener("hashchange", () => modulAusAdresseAnzeigen());
+
+
+/* -------------------------------------------------------------------------
+   Aktualisieren nach einer Pause
+
+   Kommt die App nach mehr als fünf Minuten wieder in den Vordergrund, lädt
+   sie das offene Modul neu. So erscheinen Einträge vom anderen Gerät oder
+   von Claude. Ist gerade etwas in Bearbeitung oder keine Verbindung da,
+   bleibt alles, wie es ist, und der nächste Wechsel versucht es wieder.
+   ------------------------------------------------------------------------- */
+
+const PAUSE_BIS_AKTUALISIEREN = 5 * 60 * 1000;
+let imHintergrundSeit = null;
+
+/* Ein offenes Formular, die Import-Vorschau oder ein Feld mit Text, in dem
+   gerade der Cursor steht. */
+function eingabeIstOffen() {
+  const bereich = geruest.modulbereich;
+  if (bereich.querySelector(".eintragsformular, .terminformular, [data-eingabe-offen]")) return true;
+  const textfelder = bereich.querySelectorAll("input[type=text], textarea");
+  return [...textfelder].some(feld => feld.value && (feld === document.activeElement || feld.dataset.feld === "neuer-schritt"));
+}
+
+function inDenHintergrund() {
+  if (imHintergrundSeit === null) imHintergrundSeit = Date.now();
+}
+
+function inDenVordergrund() {
+  if (imHintergrundSeit === null || document.hidden) return;
+  if (!geruest || Date.now() - imHintergrundSeit <= PAUSE_BIS_AKTUALISIEREN) {
+    imHintergrundSeit = null;
+    return;
+  }
+  if (!navigator.onLine || eingabeIstOffen()) return;
+  imHintergrundSeit = null;
+  modulAusAdresseAnzeigen({ aktualisieren: true });
+}
+
+// Am iPhone meldet sich "visibilitychange". Am Laptop bleibt das Fenster
+// oft sichtbar, während ein anderes vorn ist; dafür gibt es blur und focus.
+document.addEventListener("visibilitychange", () => (document.hidden ? inDenHintergrund() : inDenVordergrund()));
+window.addEventListener("blur", inDenHintergrund);
+window.addEventListener("focus", inDenVordergrund);
 
 
 /* -------------------------------------------------------------------------

@@ -27,9 +27,6 @@ const QUELLEN_STATUS = [
   ["aussortiert", "aussortiert"],
 ];
 
-/* Ab so vielen Jahren Durchschnittsalter erscheint ein Hinweis. */
-const HOECHSTES_DURCHSCHNITTSALTER = 5;
-
 
 /* -------------------------------------------------------------------------
    Personen
@@ -142,10 +139,16 @@ function kurzbeleg(quelle, zusaetze, seiteVon, seiteBis, woertlich) {
    kein Abrufdatum.
    ------------------------------------------------------------------------- */
 
-function doiAdresse(doi) {
-  const rein = String(doi || "").trim()
+/* Die DOI ohne Adresse und Vorsatz: "https://doi.org/10.1/x" → "10.1/x". */
+function doiKern(doi) {
+  return String(doi || "").trim()
     .replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")
-    .replace(/^doi:\s*/i, "");
+    .replace(/^doi:\s*/i, "")
+    .trim();
+}
+
+function doiAdresse(doi) {
+  const rein = doiKern(doi);
   return rein ? "https://doi.org/" + rein : "";
 }
 
@@ -241,13 +244,13 @@ function literaturverzeichnis(quellen) {
    Prüfungen
    ------------------------------------------------------------------------- */
 
-/* Ampel je Baustein: grün ab 3 Kernquellen, gelb bei 1 bis 2, rot bei 0. */
+/* Ampel je Baustein: grün ab 3 Kernquellen, gelb bei weniger, rot bei 0. */
 function bausteinAmpeln(bausteine, quellen, zuordnungen) {
   const kernquellen = new Set(quellen.filter(quelle => quelle.status === "kernquelle").map(quelle => quelle.id));
   return bausteine.map(baustein => {
     const anzahl = zuordnungen.filter(zuordnung =>
       zuordnung.baustein_id === baustein.id && kernquellen.has(zuordnung.quelle_id)).length;
-    return { baustein, anzahl, ampel: anzahl >= 3 ? "gruen" : anzahl >= 1 ? "gelb" : "rot" };
+    return { baustein, anzahl, ampel: anzahl >= KERNQUELLEN_JE_BAUSTEIN ? "gruen" : anzahl >= 1 ? "gelb" : "rot" };
   });
 }
 
@@ -317,6 +320,18 @@ const ZOTERO_TYPEN = {
   report: "buch",
 };
 
+/* Zotero speichert die Auflage oft nur als Zahl: "3" wird zu "3. Aufl.".
+   Ausgeschriebene Angaben bleiben, wie sie sind. */
+function auflageAusschreiben(auflage) {
+  const text = String(auflage || "").trim();
+  if (!text) return null;
+  const nurZahl = text.match(/^(\d+)\.?$/);
+  return nurZahl ? `${nurZahl[1]}. Aufl.` : text;
+}
+
+/* Liest die Quellen aus der CSV-Datei. Jede Quelle bekommt zusätzlich
+   "schlagwoerter" aus der Spalte "Manual Tags". Das ist keine Spalte der
+   Datenbank, sondern hilft nur beim Zuordnen der Theoriebausteine. */
 function zoteroImport(text) {
   const [kopf, ...daten] = csvLesen(text);
   if (!kopf) return [];
@@ -333,7 +348,7 @@ function zoteroImport(text) {
       typ,
       autoren: personenAusText(wert(werte, "Author")),
       jahr: jahr >= 1500 && jahr <= 2100 ? jahr : null,
-      titel: wert(werte, "Title") || "o.T.",
+      titel: wert(werte, "Title") || OHNE_TITEL,
       herausgeber: personenAusText(wert(werte, "Editor")),
       sammelwerk: typ === "sammelwerksbeitrag" ? quelleTitel || null : null,
       zeitschrift: typ === "zeitschriftenartikel" ? quelleTitel || null : null,
@@ -341,12 +356,75 @@ function zoteroImport(text) {
       jahrgang: wert(werte, "Volume") || null,
       heft: wert(werte, "Issue") || null,
       ort: wert(werte, "Place") || null,
-      auflage: wert(werte, "Edition") || null,
+      auflage: auflageAusschreiben(wert(werte, "Edition")),
       seite_von: seiteVon > 0 ? seiteVon : null,
       seite_bis: seiteVon > 0 && seiteBis >= seiteVon ? seiteBis : null,
       doi: wert(werte, "DOI") || null,
       url: wert(werte, "Url") || null,
       abrufdatum: /^\d{4}-\d{2}-\d{2}$/.test(abruf) ? abruf : null,
+      schlagwoerter: wert(werte, "Manual Tags").split(";").map(tag => tag.trim()).filter(Boolean),
     };
   });
+}
+
+
+/* -------------------------------------------------------------------------
+   Vorschau vor dem Import
+
+   Teilt die Quellen aus der Datei in neue und doppelte. Doppelt ist eine
+   Quelle, wenn die DOI übereinstimmt. Fehlt bei einer der beiden die DOI,
+   entscheiden Titel und Jahr. Auch innerhalb der Datei wird geprüft.
+   ------------------------------------------------------------------------- */
+
+const OHNE_TITEL = "o.T.";
+
+/* Titel zum Vergleichen: Groß- und Kleinschreibung, Satzzeichen und
+   doppelte Leerzeichen spielen keine Rolle. */
+function titelVergleichbar(titel) {
+  return String(titel || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function istDieselbeQuelle(erste, zweite) {
+  const ersteDoi = doiKern(erste.doi).toLowerCase();
+  const zweiteDoi = doiKern(zweite.doi).toLowerCase();
+  if (ersteDoi && zweiteDoi) return ersteDoi === zweiteDoi;
+  // Zwei Quellen ohne Titel sind nicht automatisch dieselbe.
+  if (erste.titel === OHNE_TITEL || zweite.titel === OHNE_TITEL) return false;
+  return titelVergleichbar(erste.titel) === titelVergleichbar(zweite.titel)
+    && (erste.jahr || null) === (zweite.jahr || null);
+}
+
+/* Was fehlt einer Quelle für den Eintrag im Literaturverzeichnis? */
+function fehlendeAngaben(quelle) {
+  const fehlt = [];
+  if (!quelle.titel || quelle.titel === OHNE_TITEL) fehlt.push("Titel");
+  // Internetseiten haben oft keinen Verfasser, dafür brauchen sie Adresse und Abrufdatum.
+  if (!(quelle.autoren || []).length && quelle.typ !== "internetquelle") fehlt.push("Autor");
+  if (!quelle.jahr) fehlt.push("Jahr");
+  if (quelle.typ === "zeitschriftenartikel" && !quelle.zeitschrift) fehlt.push("Zeitschrift");
+  if (quelle.typ === "sammelwerksbeitrag" && !quelle.sammelwerk) fehlt.push("Sammelwerk");
+  if (["buch", "sammelwerksbeitrag", "dissertation"].includes(quelle.typ) && !quelle.ort) fehlt.push("Ort");
+  if (quelle.typ === "internetquelle" && !quelle.url) fehlt.push("URL");
+  if (quelle.typ === "internetquelle" && !quelle.abrufdatum) fehlt.push("Abrufdatum");
+  return fehlt;
+}
+
+/* Ergebnis:
+   - neu:      [{ quelle, bausteine: [Kennung], fehlt: [Text] }]
+   - doppelt:  [quelle]
+   Die Schlagwörter werden hier in Bausteine übersetzt und entfernt, damit
+   "quelle" nur noch Spalten der Datenbank enthält. */
+function importVorschau(gelesene, vorhandene, bausteine) {
+  const bausteinNach = new Map(bausteine.map(baustein => [baustein.name.trim().toLowerCase(), baustein.id]));
+  const neu = [], doppelt = [];
+  for (const { schlagwoerter = [], ...quelle } of gelesene) {
+    const bekannte = [...vorhandene, ...neu.map(eintrag => eintrag.quelle)];
+    if (bekannte.some(andere => istDieselbeQuelle(andere, quelle))) {
+      doppelt.push(quelle);
+      continue;
+    }
+    const kennungen = schlagwoerter.map(wort => bausteinNach.get(wort.toLowerCase())).filter(Boolean);
+    neu.push({ quelle, bausteine: [...new Set(kennungen)], fehlt: fehlendeAngaben(quelle) });
+  }
+  return { neu, doppelt };
 }

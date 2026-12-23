@@ -57,6 +57,13 @@ const seitenzahl = wert => wert === null || wert === undefined ? "–" : String(
 async function gliederungZeigen(inhalt, kontext) {
   const hinweisBereich = element("div");
   const listenBereich = element("div");
+
+  // Das Abgabedatum entscheidet, ob zu wenige Seiten schon rot sind.
+  // Fehlt es oder lässt es sich nicht laden, bleibt die Anzeige neutral.
+  const { data: abgabe } = await kontext.datenbank
+    .from("ba_termine").select("beginn").eq("schluessel", "abgabe").maybeSingle();
+  if (!kontext.istNochAktuell()) return;
+  const tageBisAbgabe = abgabe && abgabe.beginn ? tageZwischen(heuteAlsText(), abgabe.beginn) : null;
   inhalt.replaceChildren(hinweisBereich, listenBereich);
 
   function hinweiseZeichnen(punkte) {
@@ -64,7 +71,7 @@ async function gliederungZeigen(inhalt, kontext) {
     const ist = gliederungSumme(punkte, "ist_seiten");
     const soll = gliederungSumme(punkte, "soll_seiten");
     hinweisBereich.replaceChildren(element("section", { klasse: "karte" },
-      kartenkopf("Seiten", element("span", { klasse: seitenImZielbereich(ist) ? "gut" : "leise" },
+      kartenkopf("Seiten", element("span", { klasse: SEITEN_STAND_KLASSE[seitenStand(ist, tageBisAbgabe)] },
         `${seitenzahl(ist)} / ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}`)),
       element("p", { klasse: "leise klein" }, `Soll ${seitenzahl(soll)} · inkl. Abbildungen und Tabellen`),
       hinweise.length
@@ -92,6 +99,13 @@ async function gliederungZeigen(inhalt, kontext) {
 
   let allePunkte = [];
 
+  /* "3 / 12 S.". Bei Kapiteln mit Unterpunkten die errechnete Summe. */
+  function seitenZeile(punkt) {
+    const ist = gliederungSeiten(allePunkte, "ist_seiten").jePunkt.get(punkt.id);
+    const soll = gliederungSeiten(allePunkte, "soll_seiten").jePunkt.get(punkt.id);
+    return `${seitenzahl(ist ? ist.wert : punkt.ist_seiten)} / ${seitenzahl(soll && soll.wert ? soll.wert : punkt.soll_seiten)} S.`;
+  }
+
   eintragslisteZeigen(listenBereich, kontext, {
     tabelle: "ba_gliederung",
     spalten: "id, erstellt_am, parent_id, position, titel, soll_seiten, ist_seiten, status, rolle",
@@ -104,7 +118,7 @@ async function gliederungZeigen(inhalt, kontext) {
       return {
         titel: `${eintrag ? eintrag.nummer : ""} ${punkt.titel}`,
         titelKlasse: eintrag && eintrag.ebene === 0 ? "stark" : "",
-        details: [`${seitenzahl(punkt.ist_seiten)} / ${seitenzahl(punkt.soll_seiten)} S.`],
+        details: [seitenZeile(punkt)],
         marken: [{ text: bezeichnungVon(GLIEDERUNG_STATUS, punkt.status), klasse: GLIEDERUNG_STATUS_KLASSE[punkt.status] }],
         ebene: eintrag ? eintrag.ebene : 0,
       };
@@ -158,12 +172,20 @@ async function gliederungZeigen(inhalt, kontext) {
     const aenderungen = geschwister
       .map((anderer, neueStelle) => ({ anderer, position: neueStelle + 1 }))
       .filter(({ anderer, position }) => anderer.position !== position);
-    for (const { anderer, position } of aenderungen) anderer.position = position;
-    werkzeug.neuZeichnen();
-    werkzeug.geaendert();
+    const vorher = aenderungen.map(({ anderer }) => anderer.position);
+    const positionenSetzen = positionen => {
+      aenderungen.forEach(({ anderer }, stelle) => { anderer.position = positionen[stelle]; });
+      werkzeug.geaendert();
+      werkzeug.neuZeichnen();
+    };
+    positionenSetzen(aenderungen.map(({ position }) => position));
     for (const { anderer, position } of aenderungen) {
       const ok = await werkzeug.speichern(kontext.datenbank.from("ba_gliederung").update({ position }).eq("id", anderer.id));
-      if (!ok) return;
+      if (!ok) {
+        positionenSetzen(vorher);
+        kontext.hinweisZeigen("Speichern fehlgeschlagen.");
+        return;
+      }
     }
   }
 }
@@ -228,7 +250,11 @@ async function stilZeigen(inhalt, kontext) {
             woerterZeichnen();
             pruefen();
             const { error } = await kontext.datenbank.from("ba_fuellwoerter").delete().eq("id", eintrag.id);
-            if (error) kontext.hinweisZeigen("Speichern fehlgeschlagen.");
+            if (!error) return;
+            fuellwoerter = [...fuellwoerter, eintrag];
+            woerterZeichnen();
+            pruefen();
+            kontext.hinweisZeigen("Speichern fehlgeschlagen.");
           },
         }, "×"))),
       element("form", {

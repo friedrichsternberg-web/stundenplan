@@ -72,18 +72,15 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
     einstellung,
     zustand,
     neuZeichnen: () => eintragslisteZeichnen(bereich, kontext, einstellung, zustand),
-    neuLaden: () => eintragslisteZeigen(bereich, kontext, einstellung),
 
-    /* Wie im Cockpit: Schlägt Speichern fehl, wird der echte Stand neu
-       geladen, damit nichts angezeigt wird, was nicht gespeichert ist. */
+    /* Schickt eine Änderung an die Datenbank und gibt ihr Ergebnis zurück,
+       bei einem Fehler null. Was dann zu sehen ist, entscheidet die
+       aufrufende Stelle: Das Formular bleibt offen, ein Haken springt
+       zurück. Die Liste wird nicht neu geladen, sonst ginge ein offenes
+       Formular mit allem Getippten verloren. */
     async speichern(anfrage) {
       const { data: daten, error: fehler } = await anfrage;
-      if (fehler) {
-        await eintragslisteZeigen(bereich, kontext, einstellung);
-        kontext.hinweisZeigen("Speichern fehlgeschlagen.");
-        return null;
-      }
-      return daten || true;
+      return fehler ? null : daten || true;
     },
 
     /* Meldet eine Änderung an das Modul, etwa für eine Auswertung. */
@@ -107,17 +104,30 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
   };
   werkzeug.kopfErneuern();
 
+  // Wird die Liste neu gezeichnet, während ein Formular offen ist, etwa
+  // nach einem Haken in einer anderen Zeile, kommt dasselbe Formular
+  // wieder hinein. So bleibt alles Getippte erhalten.
+  let formularIstFrisch = false;
+  function offenesFormular(kennung, bauen) {
+    if (!zustand.formular || zustand.formular.kennung !== kennung) {
+      zustand.formular = { kennung, inhalt: bauen() };
+      formularIstFrisch = true;
+    }
+    return zustand.formular.inhalt;
+  }
+  if (!zustand.bearbeitet) zustand.formular = null;
+
   const sortiert = einstellung.sortieren ? einstellung.sortieren(zustand.eintraege) : zustand.eintraege;
   const zeilen = sortiert.map(eintrag =>
     element("li", {},
       zustand.bearbeitet === eintrag.id
-        ? eintragsformular(werkzeug, eintrag)
+        ? offenesFormular(eintrag.id, () => eintragsformular(werkzeug, eintrag))
         : eintragszeile(werkzeug, eintrag)),
   );
 
   if (zustand.bearbeitet === "neu") {
-    const vorlage = { id: null, ...(einstellung.neu ? einstellung.neu(zustand.eintraege) : {}) };
-    zeilen.unshift(element("li", {}, eintragsformular(werkzeug, vorlage)));
+    zeilen.unshift(element("li", {}, offenesFormular("neu", () =>
+      eintragsformular(werkzeug, { id: null, ...(einstellung.neu ? einstellung.neu(zustand.eintraege) : {}) }))));
   }
 
   bereich.replaceChildren(
@@ -131,7 +141,7 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
 
   // Ein neu geöffnetes Formular bekommt gleich den Cursor ins erste Feld.
   const erstesFeld = bereich.querySelector(".eintragsformular input:not([type=checkbox]), .eintragsformular select, .eintragsformular textarea");
-  if (erstesFeld && zustand.bearbeitet === "neu") erstesFeld.focus();
+  if (erstesFeld && formularIstFrisch && zustand.bearbeitet === "neu") erstesFeld.focus();
 }
 
 
@@ -176,14 +186,24 @@ function eintragszeile(werkzeug, eintrag) {
   haken.checked = !!eintrag[feld];
   const zeile = element("div", { klasse: "hakenzeile" + (haken.checked ? " erledigt" : "") }, haken, knopf);
 
-  haken.addEventListener("change", async () => {
-    eintrag[feld] = haken.checked;
-    zeile.classList.toggle("erledigt", haken.checked);
+  function setzen(wert) {
+    eintrag[feld] = wert;
+    haken.checked = wert;
+    zeile.classList.toggle("erledigt", wert);
     werkzeug.kopfErneuern();
     werkzeug.geaendert();
-    await werkzeug.speichern(
-      kontext.datenbank.from(einstellung.tabelle).update({ [feld]: eintrag[feld] }).eq("id", eintrag.id),
+  }
+
+  haken.addEventListener("change", async () => {
+    const wert = haken.checked;
+    setzen(wert);
+    const ok = await werkzeug.speichern(
+      kontext.datenbank.from(einstellung.tabelle).update({ [feld]: wert }).eq("id", eintrag.id),
     );
+    if (ok) return;
+    // Nicht gespeichert: Der Haken zeigt wieder den alten Stand.
+    setzen(!wert);
+    kontext.hinweisZeigen("Speichern fehlgeschlagen.");
   });
   return zeile;
 }
@@ -194,12 +214,21 @@ function eintragszeile(werkzeug, eintrag) {
 
    Jedes Feld hat eine kleine Beschriftung darüber. Leere Textfelder
    werden als "leer" (null) gespeichert, nicht als leerer Text.
+
+   Schlägt das Speichern fehl, bleibt das Formular mit allen Eingaben
+   offen und lässt sich noch einmal absenden. Ein neuer Eintrag bekommt
+   seine Kennung schon hier im Browser. Kam der erste Versuch doch in der
+   Datenbank an und ging nur die Antwort verloren, trifft der zweite
+   dieselbe Zeile, und nichts steht doppelt da.
    ------------------------------------------------------------------------- */
 
 function eintragsformular(werkzeug, eintrag) {
   const { einstellung, zustand, kontext } = werkzeug;
   const meldung = element("p", { klasse: "meldung fehler", role: "alert" });
   const knopfSpeichern = element("button", { type: "submit" }, "Speichern");
+  const kennung = eintrag.id || crypto.randomUUID();
+  // Der Eintrag, wie er in der Liste steht. Leer, solange er neu ist.
+  let gespeichert = eintrag.id ? eintrag : null;
 
   // Zu jedem Feld merken: das Eingabeelement und wie sein Wert gelesen wird.
   const eingaben = einstellung.felder.map(feld => ({ feld, ...feldBauen(feld, eintrag[feld.name], zustand.eintraege, eintrag) }));
@@ -250,40 +279,47 @@ function eintragsformular(werkzeug, eintrag) {
     for (const feld of einstellung.felder) if (feld.speichern !== false) werte[feld.name] = alle[feld.name];
     if (einstellung.ergaenzen) Object.assign(werte, einstellung.ergaenzen(alle, eintrag, zustand.eintraege));
 
+    meldung.textContent = "";
     knopfSpeichern.disabled = true;
+    const ok = await eintragSpeichern(werte, alle);
+    knopfSpeichern.disabled = false;
+    if (!ok) {
+      meldung.textContent = "Nicht gespeichert. Bitte erneut versuchen.";
+      return;
+    }
+    schliessen();
+  }
 
-    let gespeichert;
-    if (eintrag.id) {
-      const ok = await werkzeug.speichern(
-        kontext.datenbank.from(einstellung.tabelle).update(werte).eq("id", eintrag.id),
-      );
-      if (!ok) return;
-      Object.assign(eintrag, werte);
-      gespeichert = eintrag;
+  /* Speichert die Zeile und danach, was das Modul selbst speichert.
+     false, wenn ein Teil davon nicht geklappt hat. */
+  async function eintragSpeichern(werte, alle) {
+    const tabelle = kontext.datenbank.from(einstellung.tabelle);
+    if (gespeichert) {
+      const ok = await werkzeug.speichern(tabelle.update(werte).eq("id", kennung));
+      if (!ok) return false;
+      Object.assign(gespeichert, werte);
     } else {
       const neu = await werkzeug.speichern(
-        kontext.datenbank.from(einstellung.tabelle).insert(werte).select(einstellung.spalten).single(),
+        tabelle.upsert({ ...werte, id: kennung }).select(einstellung.spalten).single(),
       );
-      if (!neu) return;
+      if (!neu) return false;
       zustand.eintraege.push(neu);
       gespeichert = neu;
     }
-    if (einstellung.nachSpeichern) {
-      const ok = await einstellung.nachSpeichern(gespeichert, alle, kontext);
-      if (ok === false) {
-        await werkzeug.neuLaden();
-        kontext.hinweisZeigen("Speichern fehlgeschlagen.");
-        return;
-      }
-    }
+    const vollstaendig = einstellung.nachSpeichern
+      ? await einstellung.nachSpeichern(gespeichert, alle, kontext) !== false
+      : true;
     werkzeug.geaendert();
-    schliessen();
+    return vollstaendig;
   }
 
   async function loeschen() {
     if (!confirm("„" + einstellung.zeile(eintrag).titel + "“ löschen?")) return;
     const ok = await werkzeug.speichern(kontext.datenbank.from(einstellung.tabelle).delete().eq("id", eintrag.id));
-    if (!ok) return;
+    if (!ok) {
+      meldung.textContent = "Nicht gelöscht. Bitte erneut versuchen.";
+      return;
+    }
     zustand.eintraege = zustand.eintraege.filter(vorhanden => vorhanden.id !== eintrag.id);
     werkzeug.geaendert();
     schliessen();

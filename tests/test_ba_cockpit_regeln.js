@@ -1,6 +1,6 @@
 /* =========================================================================
    Prüft die Regeln des BA-Cockpits (ba-cockpit/regeln/cockpit.js):
-   Countdown, Phase, Seitensumme und Stand des digitalen Anhangs.
+   Countdown, Phase und Stand des digitalen Anhangs.
 
    Läuft auf dem Mac wie die anderen Tests:
        osascript -l JavaScript tests/test_ba_cockpit_regeln.js
@@ -30,9 +30,10 @@ const WURZEL = (function () {
 })();
 
 const regeln = eval(
+  lies(WURZEL + "/ba-cockpit/regeln/vorgaben_hwr.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/cockpit.js") + "\n" +
   "({ heuteAlsText, tageZwischen, countdownBestimmen, countdownText, termineSortieren," +
-  "   phaseBestimmen, PHASEN, seitenSumme, seitenImZielbereich, anhangStand })",
+  "   phaseBestimmen, PHASEN, anhangStand })",
 );
 
 let fehlschlaege = 0;
@@ -118,25 +119,6 @@ gleich("Tag nach der Abgabe", phase("2027-07-06", mitSchreibmonat), "Abgegeben")
 gleich("Ohne Termine: Vorbereitung", phase("2027-07-06", []), "Vorbereitung");
 gleich("Umbenannter Termin zählt über den Schlüssel",
   phase("2027-07-06", [{ bezeichnung: "Upload S.A.M.", beginn: "2027-07-05", schluessel: "abgabe" }]), "Abgegeben");
-
-
-/* --- Seiten ------------------------------------------------------------ */
-
-const gliederung = [
-  { id: "1", parent_id: null, ist_seiten: 2 },        // Einleitung, ohne Unterpunkte
-  { id: "2", parent_id: null, ist_seiten: 99 },       // Kapitel mit Unterpunkten: zählt nicht selbst
-  { id: "2.1", parent_id: "2", ist_seiten: 10.5 },
-  { id: "2.2", parent_id: "2", ist_seiten: "7.5" },   // Zahl als Text, wie sie aus der Datenbank kommen kann
-  { id: "3", parent_id: null, ist_seiten: null },
-];
-
-gleich("Seiten: nur unterste Punkte", regeln.seitenSumme(gliederung), 20);
-gleich("Seiten: leere Gliederung", regeln.seitenSumme([]), 0);
-gleich("Seiten: Rundung", regeln.seitenSumme([{ id: "a", ist_seiten: 0.1 }, { id: "b", ist_seiten: 0.2 }]), 0.3);
-gleich("Zielbereich: 39,5 zu wenig", regeln.seitenImZielbereich(39.5), false);
-gleich("Zielbereich: 40 genau", regeln.seitenImZielbereich(40), true);
-gleich("Zielbereich: 50 genau", regeln.seitenImZielbereich(50), true);
-gleich("Zielbereich: 50,5 zu viel", regeln.seitenImZielbereich(50.5), false);
 
 
 /* --- Anhang ------------------------------------------------------------ */
