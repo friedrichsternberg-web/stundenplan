@@ -1,13 +1,13 @@
 /* =========================================================================
-   BA-Cockpit-Connector für Claude (MCP über Streamable HTTP)  ·  18.12.2026
+   BA-Cockpit-Connector für Claude (MCP über Streamable HTTP)  ·  23.12.2026
 
    Friedrich fügt diese Adresse in claude.ai als eigenen Connector hinzu:
 
      https://copydwpdqpnwjvknsakz.supabase.co/functions/v1/ba-mcp
 
    Danach kann Claude im BA-Cockpit lesen und eintragen: offene Fragen,
-   KI-Verzeichnis, Gespräche, Anhang, Termine, Schritte, Quellen, Zitate,
-   Gliederung, Bausteine und Checklisten. Claude schreibt keine Texte für
+   KI-Verzeichnis, Gespräche, Anhang, Termine, Etappen, Schritte, Quellen,
+   Zitate, Gliederung, Bausteine und Checklisten. Claude schreibt keine Texte für
    die Arbeit; der Connector legt nur Einträge an, die Friedrich nennt.
 
    ANMELDUNG (OAuth 2.1, wie Claude es verlangt, Vorbild: planer-mcp)
@@ -140,6 +140,90 @@ function zeilenLesen(tabelle: string, nutzer: string, zusatz = "") {
 }
 
 
+/* --- Regeln aus der App ----------------------------------------------------
+
+   Wörtlich übernommen aus ba-cockpit/regeln/fahrplan.js und literatur.js,
+   die der Server nicht laden kann. Nur die Typangaben sind dazugekommen.
+   test_ba_fahrplan_regeln.js und test_ba_literatur_regeln.js schlagen
+   fehl, sobald beide Fassungen auseinanderlaufen. */
+
+const NAECHSTE_SCHRITTE = 3;
+const OHNE_TITEL = "o.T.";
+
+function etappeZustand(etappe: any, heute: any) {
+  if (etappe.abgeschlossen) return "abgeschlossen";
+  if (etappe.ende && etappe.ende < heute) return "ueberfaellig";
+  if (!etappe.beginn && !etappe.ende) return "geplant";
+  if (etappe.beginn && etappe.beginn > heute) return "geplant";
+  return "laeuft";
+}
+
+function etappenSortieren(etappen: any[]) {
+  return [...etappen].sort((erste, zweite) =>
+    (erste.reihenfolge || 0) - (zweite.reihenfolge || 0)
+    || (erste.erstellt_am || "").localeCompare(zweite.erstellt_am || ""));
+}
+
+function schritteSortieren(schritte: any[]) {
+  return [...schritte].sort((erster, zweiter) =>
+    (erster.reihenfolge || 0) - (zweiter.reihenfolge || 0)
+    || (erster.erstellt_am || "").localeCompare(zweiter.erstellt_am || ""));
+}
+
+function schrittUeberfaellig(schritt: any, heute: any) {
+  return !schritt.erledigt && !!schritt.faellig_am && schritt.faellig_am < heute;
+}
+
+function naechsteSchritte(schritte: any[], etappen: any[], heute: any, hoechstens: any = NAECHSTE_SCHRITTE) {
+  const offene = schritteSortieren(schritte.filter(schritt => !schritt.erledigt));
+  const mitDatum = offene.filter(schritt => schritt.faellig_am)
+    .sort((erster, zweiter) => erster.faellig_am.localeCompare(zweiter.faellig_am));
+  const ohneDatum = offene.filter(schritt => !schritt.faellig_am);
+  const aktive = etappenSortieren(etappen)
+    .filter(etappe => ["laeuft", "ueberfaellig"].includes(etappeZustand(etappe, heute)));
+  return [
+    ...mitDatum,
+    ...ohneDatum.filter(schritt => !schritt.etappe_id),
+    ...aktive.flatMap(etappe => ohneDatum.filter(schritt => schritt.etappe_id === etappe.id)),
+  ].slice(0, hoechstens);
+}
+
+function doiKern(doi: any) {
+  return String(doi || "").trim()
+    .replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")
+    .replace(/^doi:\s*/i, "")
+    .trim();
+}
+
+function titelVergleichbar(titel: any) {
+  return String(titel || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function istDieselbeQuelle(erste: any, zweite: any) {
+  const ersteDoi = doiKern(erste.doi).toLowerCase();
+  const zweiteDoi = doiKern(zweite.doi).toLowerCase();
+  if (ersteDoi && zweiteDoi) return ersteDoi === zweiteDoi;
+  // Zwei Quellen ohne Titel sind nicht automatisch dieselbe.
+  if (erste.titel === OHNE_TITEL || zweite.titel === OHNE_TITEL) return false;
+  return titelVergleichbar(erste.titel) === titelVergleichbar(zweite.titel)
+    && (erste.jahr || null) === (zweite.jahr || null);
+}
+
+function fehlendeAngaben(quelle: any) {
+  const fehlt = [];
+  if (!quelle.titel || quelle.titel === OHNE_TITEL) fehlt.push("Titel");
+  // Internetseiten haben oft keinen Verfasser, dafür brauchen sie Adresse und Abrufdatum.
+  if (!(quelle.autoren || []).length && quelle.typ !== "internetquelle") fehlt.push("Autor");
+  if (!quelle.jahr) fehlt.push("Jahr");
+  if (quelle.typ === "zeitschriftenartikel" && !quelle.zeitschrift) fehlt.push("Zeitschrift");
+  if (quelle.typ === "sammelwerksbeitrag" && !quelle.sammelwerk) fehlt.push("Sammelwerk");
+  if (["buch", "sammelwerksbeitrag", "dissertation"].includes(quelle.typ) && !quelle.ort) fehlt.push("Ort");
+  if (quelle.typ === "internetquelle" && !quelle.url) fehlt.push("URL");
+  if (quelle.typ === "internetquelle" && !quelle.abrufdatum) fehlt.push("Abrufdatum");
+  return fehlt;
+}
+
+
 /* --- Die Bereiche ---------------------------------------------------------
 
    Jeder Bereich beschreibt eine Tabelle: welche Felder Claude setzen darf,
@@ -166,11 +250,18 @@ type Bereich = {
   sortieren?: string;
   anhaengen?: "reihenfolge" | "position";   // neue Einträge ans Ende
   pruefen?: (werte: Record<string, unknown>, alt: Record<string, unknown> | null) => void;
+  ergaenzen?: (werte: Record<string, unknown>, alt: Record<string, unknown> | null) => void;   // abgeleitete Spalten
   literatur?: true;       // Quellen und Zitate: Zahlen aus der Literatur sind erlaubt
 };
 
-/* Zusatzwissen, das manche Zeilen für ihre Anzeige brauchen. */
-type Daten = { quellen: Map<string, Record<string, unknown>> };
+/* Zusatzwissen, das manche Zeilen für ihre Anzeige brauchen: Quellen und
+   Etappen nach Kennung, Kapitel als "2.1 Titel" und die Schritte. */
+type Daten = {
+  quellen: Map<string, Record<string, unknown>>;
+  etappen: Map<string, Record<string, unknown>>;
+  kapitel: Map<string, string>;
+  schritte: Record<string, unknown>[];
+};
 
 /* Vorgaben der HWR. Dieselben Werte stehen in
    ba-cockpit/regeln/vorgaben_hwr.js, die der Server nicht laden kann.
@@ -191,6 +282,20 @@ const belegKurz = (q: Record<string, unknown> | undefined) =>
 const seiten = (von: unknown, bis: unknown) => von ? `S. ${von}${bis && bis !== von ? "-" + bis : ""}` : "";
 const teile = (...stuecke: unknown[]) => stuecke.filter(s => s !== null && s !== undefined && s !== "" && s !== false).join(" · ");
 const datum = (t: unknown) => typeof t === "string" && ISTTAG.test(t) ? tagText(t) : "";
+
+const zeitraum = (von: unknown, bis: unknown) =>
+  von && bis ? `${datum(von)} bis ${datum(bis)}` : von ? `ab ${datum(von)}` : bis ? `bis ${datum(bis)}` : "ohne Zeitraum";
+
+/* Ein Ende vor dem Beginn lehnt auch die Datenbank ab, aber unverständlich. */
+function zeitraumPruefen(werte: Record<string, unknown>, alt: Record<string, unknown> | null) {
+  const beginn = "beginn" in werte ? werte.beginn : alt?.beginn;
+  const ende = "ende" in werte ? werte.ende : alt?.ende;
+  if (beginn && ende && String(ende) < String(beginn)) throw new Error("Ende liegt vor Beginn.");
+}
+
+const ETAPPE_ZUSTAND: Record<string, string> = {
+  abgeschlossen: "abgeschlossen", ueberfaellig: "ÜBERFÄLLIG", laeuft: "läuft", geplant: "geplant",
+};
 
 const BEREICHE: Record<string, Bereich> = {
   frage: {
@@ -262,15 +367,47 @@ const BEREICHE: Record<string, Bereich> = {
     zeile: z => teile(z.bezeichnung, z.beginn ? datum(z.beginn) + (z.ende ? " bis " + datum(z.ende) : "") : "ohne Datum", z.hinweis),
     sortieren: "&order=reihenfolge,erstellt_am",
     anhaengen: "reihenfolge",
+    pruefen: zeitraumPruefen,
+  },
+  etappe: {
+    tabelle: "ba_etappen", name: "Etappe", werkzeug: "etappe_anlegen",
+    beschreibung: "Etappe im Fahrplan (Zeitraum mit mehreren Schritten). Etappen dürfen sich überlappen. Abschließen (abgeschlossen: true) nur, wenn Friedrich es ausdrücklich sagt.",
+    felder: {
+      name: { art: "text", text: "Name", pflicht: true },
+      beginn: { art: "datum", text: "Beginn (YYYY-MM-DD)" },
+      ende: { art: "datum", text: "Ende (YYYY-MM-DD)" },
+      fertig_wenn: { art: "text", text: "Woran man erkennt, dass die Etappe fertig ist" },
+      abgeschlossen: { art: "haken", text: "Von Friedrich abgeschlossen" },
+    },
+    zeile: (z, d) => {
+      const eigene = d.schritte.filter(s => s.etappe_id === z.id);
+      return teile(z.name, zeitraum(z.beginn, z.ende), ETAPPE_ZUSTAND[etappeZustand(z, heuteBerlin())],
+        `${eigene.filter(s => s.erledigt).length}/${eigene.length} Schritte erledigt`, z.fertig_wenn ? "Fertig, wenn: " + z.fertig_wenn : "");
+    },
+    sortieren: "&order=reihenfolge,erstellt_am",
+    anhaengen: "reihenfolge",
+    pruefen: zeitraumPruefen,
   },
   schritt: {
     tabelle: "ba_schritte", name: "Schritt", werkzeug: "schritt_anlegen",
-    beschreibung: "Nächster Arbeitsschritt (To-do der Bachelorarbeit).",
+    beschreibung: "Arbeitsschritt im Fahrplan (To-do der Bachelorarbeit). Passt er zu einer Etappe, etappe_id mitgeben.",
     felder: {
       text: { art: "text", text: "Der Schritt, kurz", pflicht: true },
+      etappe_id: { art: "bezug", bezug: "etappe", text: "Kennung der Etappe (aus lesen etappen)" },
+      faellig_am: { art: "datum", text: "Fällig am (YYYY-MM-DD)" },
+      kapitel_id: { art: "bezug", bezug: "gliederung", text: "Kennung des Kapitels, zu dem der Schritt gehört" },
       erledigt: { art: "haken", text: "Erledigt" },
     },
-    zeile: z => teile(z.erledigt ? "✓" : "○", z.text),
+    zeile: (z, d) => teile(z.erledigt ? "✓" : "○", z.text,
+      z.erledigt ? (z.erledigt_am ? "erledigt " + datum(z.erledigt_am) : "")
+        : (z.faellig_am ? `fällig ${datum(z.faellig_am)}${schrittUeberfaellig(z, heuteBerlin()) ? " ÜBERFÄLLIG" : ""}` : ""),
+      z.etappe_id ? "Etappe: " + (d.etappen.get(String(z.etappe_id))?.name ?? "?") : "",
+      z.kapitel_id ? "Kapitel: " + (d.kapitel.get(String(z.kapitel_id)) ?? "?") : ""),
+    // Das Erledigt-Datum folgt dem Haken, wie in der App.
+    ergaenzen: (werte, alt) => {
+      if (werte.erledigt === undefined || werte.erledigt === (alt?.erledigt ?? false)) return;
+      werte.erledigt_am = werte.erledigt ? heuteBerlin() : null;
+    },
     sortieren: "&order=reihenfolge,erstellt_am",
     anhaengen: "reihenfolge",
   },
@@ -304,7 +441,11 @@ const BEREICHE: Record<string, Bereich> = {
       pdf_dateiname: { art: "text", text: "Dateiname des PDFs" },
       bausteine: { art: "namen", text: "Theorie-Bausteine, denen die Quelle zugeordnet ist (Namen wie in lesen bausteine)", speichern: false },
     },
-    zeile: z => teile(belegKurz(z), z.titel, z.typ, z.status, z.wissenschaftlich === false ? "nicht wissenschaftlich" : "", z.primaerquelle === false ? "Sekundärquelle" : ""),
+    zeile: (z, d) => {
+      const fehlt = fehlendeAngaben(z);
+      return teile(belegKurz(z), z.titel, z.typ, z.status, z.wissenschaftlich === false ? "nicht wissenschaftlich" : "", z.primaerquelle === false ? "Sekundärquelle" : "",
+        z.kapitel_id ? "Kapitel: " + (d.kapitel.get(String(z.kapitel_id)) ?? "?") : "", fehlt.length ? "fehlt: " + fehlt.join(", ") : "");
+    },
     sortieren: "&order=erstellt_am",
   },
   zitat: {
@@ -377,7 +518,7 @@ const BEREICHE: Record<string, Bereich> = {
 /* Mehrzahl, wie Claude sie bei lesen angibt. */
 const MEHRZAHL: Record<string, string> = {
   fragen: "frage", ki: "ki", gespraeche: "gespraech", anhang: "anhang", termine: "termin",
-  schritte: "schritt", quellen: "quelle", zitate: "zitat", gliederung: "gliederung",
+  etappen: "etappe", schritte: "schritt", quellen: "quelle", zitate: "zitat", gliederung: "gliederung",
   bausteine: "baustein", checklisten: "checkpunkt", fuellwoerter: "fuellwort",
 };
 function bereichFinden(name: unknown): [string, Bereich] {
@@ -528,11 +669,16 @@ async function naechsteStelle(bereich: Bereich, werte: Record<string, unknown>, 
 /* --- Anzeige ---------------------------------------------------------- */
 
 async function datenFuer(schluessel: string, nutzer: string): Promise<Daten> {
-  const quellen = new Map<string, Record<string, unknown>>();
-  if (schluessel === "zitat") {
-    for (const q of await zeilenLesen("ba_quellen", nutzer, "&select=id,autoren,jahr")) quellen.set(String(q.id), q);
-  }
-  return { quellen };
+  const laden = async (tabelle: string, fuer: string[]) => fuer.includes(schluessel) ? await zeilenLesen(tabelle, nutzer) : [];
+  const nachKennung = (zeilen: Record<string, unknown>[]) => new Map(zeilen.map(z => [String(z.id), z]));
+  const [quellen, etappen, gliederung, schritte] = await Promise.all([
+    laden("ba_quellen", ["zitat"]),
+    laden("ba_etappen", ["schritt"]),
+    laden("ba_gliederung", ["schritt", "quelle"]),
+    laden("ba_schritte", ["etappe"]),
+  ]);
+  const kapitel = new Map(gliederungBaum(gliederung).map(({ punkt, nummer }) => [String(punkt.id), `${nummer} ${punkt.titel}`]));
+  return { quellen: nachKennung(quellen), etappen: nachKennung(etappen), kapitel, schritte };
 }
 
 /* Seiten der Gliederung, nach derselben Regel wie in der App
@@ -552,24 +698,54 @@ function gliederungSeiten(punkte: Record<string, unknown>[], feld: string) {
   return { summe, jePunkt };
 }
 
+/* Alle Gliederungspunkte in Lesereihenfolge mit ihrer Nummer, etwa "2.1". */
+function gliederungBaum(punkte: Record<string, unknown>[]) {
+  const ergebnis: { punkt: Record<string, unknown>; nummer: string }[] = [];
+  const ebene = (eltern: unknown, vorsatz: string) => {
+    punkte.filter(p => (p.parent_id ?? null) === (eltern ?? null))
+      .sort((a, b) => Number(a.position) - Number(b.position))
+      .forEach((punkt, i) => {
+        ergebnis.push({ punkt, nummer: vorsatz + (i + 1) });
+        ebene(punkt.id, vorsatz + (i + 1) + ".");
+      });
+  };
+  ebene(null, "");
+  return ergebnis;
+}
+
 /* Gliederung als nummerierter Baum: "2.1 Titel". Bei Oberkapiteln steht
    die errechnete Summe der Unterpunkte. */
 function gliederungZeilen(punkte: Record<string, unknown>[], bereich: Bereich, daten: Daten) {
-  const zeilen: string[] = [];
   const ist = gliederungSeiten(punkte, "ist_seiten").jePunkt;
   const soll = gliederungSeiten(punkte, "soll_seiten").jePunkt;
-  const ebene = (eltern: unknown, vorsatz: string) => {
-    const kinder = punkte.filter(p => (p.parent_id ?? null) === (eltern ?? null))
-      .sort((a, b) => Number(a.position) - Number(b.position));
-    kinder.forEach((p, i) => {
-      const nummer = vorsatz + (i + 1);
-      const mitSeiten = { ...p, ist_seiten: ist.get(String(p.id)), soll_seiten: soll.get(String(p.id)) || p.soll_seiten };
-      zeilen.push(`${"  ".repeat(vorsatz.split(".").length - 1)}${nummer} ${bereich.zeile(mitSeiten, daten)} [${p.id}]`);
-      ebene(p.id, nummer + ".");
-    });
-  };
-  ebene(null, "");
-  return zeilen;
+  return gliederungBaum(punkte).map(({ punkt, nummer }) => {
+    const mitSeiten = { ...punkt, ist_seiten: ist.get(String(punkt.id)), soll_seiten: soll.get(String(punkt.id)) || punkt.soll_seiten };
+    return `${"  ".repeat(nummer.split(".").length - 1)}${nummer} ${bereich.zeile(mitSeiten, daten)} [${punkt.id}]`;
+  });
+}
+
+/* Namen der Bausteine je Quelle. */
+async function bausteineJeQuelle(nutzer: string) {
+  const [bausteine, zuordnungen] = await Promise.all([zeilenLesen("ba_bausteine", nutzer), zeilenLesen("ba_quellen_bausteine", nutzer)]);
+  const namen = new Map(bausteine.map(b => [String(b.id), String(b.name)]));
+  return (quelleId: unknown) => zuordnungen.filter(z => z.quelle_id === quelleId).map(z => namen.get(String(z.baustein_id))).filter(Boolean) as string[];
+}
+
+/* Ein einzelner Eintrag mit allen Feldern, auch den leeren. So sieht
+   Claude vor dem Ergänzen, was schon dasteht und was fehlt. */
+async function eintragLesen(schluessel: string, nutzer: string, kennung: string) {
+  const bereich = BEREICHE[schluessel];
+  if (!ISTUUID.test(kennung)) throw new Error("kennung: UUID aus lesen erwartet.");
+  const [eintrag] = await zeilenLesen(bereich.tabelle, nutzer, `&id=eq.${kennung}`);
+  if (!eintrag) throw new Error(`Kein ${bereich.name} mit dieser Kennung.`);
+  if (schluessel === "quelle") eintrag.bausteine = (await bausteineJeQuelle(nutzer))(eintrag.id);
+  const anzeigen = (wert: unknown) =>
+    wert === null || wert === undefined || wert === "" || (Array.isArray(wert) && !wert.length) ? "(leer)"
+      : typeof wert === "string" ? wert : JSON.stringify(wert);
+  return [
+    `${bereich.zeile(eintrag, await datenFuer(schluessel, nutzer))} [${eintrag.id}]`,
+    ...Object.keys(bereich.felder).map(name => `${name}: ${anzeigen(eintrag[name])}`),
+  ].join("\n");
 }
 
 async function bereichLesen(schluessel: string, nutzer: string, suche = "") {
@@ -578,9 +754,8 @@ async function bereichLesen(schluessel: string, nutzer: string, suche = "") {
   const daten = await datenFuer(schluessel, nutzer);
   if (schluessel === "quelle") {
     // Bausteine an jede Quelle hängen, damit Claude die Zuordnung sieht.
-    const bausteine = new Map((await zeilenLesen("ba_bausteine", nutzer)).map(b => [String(b.id), String(b.name)]));
-    const zuordnungen = await zeilenLesen("ba_quellen_bausteine", nutzer);
-    for (const z of zeilen) z.bausteine = zuordnungen.filter(x => x.quelle_id === z.id).map(x => bausteine.get(String(x.baustein_id)));
+    const bausteineVon = await bausteineJeQuelle(nutzer);
+    for (const z of zeilen) z.bausteine = bausteineVon(z.id);
   }
   let text = schluessel === "gliederung" && !suche
     ? gliederungZeilen(zeilen, bereich, daten)
@@ -619,11 +794,22 @@ function feldSchema(feld: Feld): Record<string, unknown> {
   }
 }
 
+/* Dieselbe Quelle nicht zweimal: gleiche DOI, sonst gleicher Titel und
+   gleiches Jahr, wie beim Zotero-Import der App. */
+async function doppelteQuelleAblehnen(werte: Record<string, unknown>, nutzer: string) {
+  const vorhanden = (await zeilenLesen("ba_quellen", nutzer)).find(quelle => istDieselbeQuelle(quelle, werte));
+  if (vorhanden) {
+    throw new Error(`Diese Quelle gibt es schon: ${belegKurz(vorhanden)} · ${vorhanden.titel} [${vorhanden.id}]. Fehlende Angaben mit eintrag_aendern ergänzen.`);
+  }
+}
+
 async function eintragAnlegen(schluessel: string, nutzer: string, eingabe: Record<string, unknown>) {
   const bereich = BEREICHE[schluessel];
   const { werte, zusatz } = werteBauen(bereich, eingabe, true);
   bereich.pruefen?.(werte, null);
+  bereich.ergaenzen?.(werte, null);
   await verweisePruefen(bereich, werte, nutzer);
+  if (schluessel === "quelle") await doppelteQuelleAblehnen(werte, nutzer);
   if (bereich.anhaengen && werte[bereich.anhaengen] === undefined) {
     werte[bereich.anhaengen] = await naechsteStelle(bereich, werte, nutzer);
   }
@@ -637,16 +823,23 @@ async function eintragAnlegen(schluessel: string, nutzer: string, eingabe: Recor
 const WERKZEUGE: Werkzeug[] = [
   {
     name: "ba_ueberblick", title: "Überblick über die Bachelorarbeit",
-    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, offene Fragen, nächste Schritte und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
+    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, laufende und überfällige Etappen, überfällige und nächste Schritte, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
     inputSchema: OBJ({}), annotations: LESEN,
     ausfuehren: async (nutzer) => {
       const heute = heuteBerlin();
-      const [termine, gliederung, fragen, schritte] = await Promise.all([
+      const [termine, gliederung, fragen, schritte, etappen] = await Promise.all([
         zeilenLesen("ba_termine", nutzer, "&order=reihenfolge"),
         zeilenLesen("ba_gliederung", nutzer),
         zeilenLesen("ba_fragen", nutzer, "&status=neq.geklaert&order=erstellt_am"),
-        zeilenLesen("ba_schritte", nutzer, "&erledigt=eq.false&order=reihenfolge,erstellt_am"),
+        zeilenLesen("ba_schritte", nutzer),
+        zeilenLesen("ba_etappen", nutzer),
       ]);
+      const aktive = etappenSortieren(etappen).filter(etappe => ["laeuft", "ueberfaellig"].includes(etappeZustand(etappe, heute)));
+      const ueberfaellig = schritte.filter(schritt => schrittUeberfaellig(schritt, heute))
+        .sort((a, b) => String(a.faellig_am).localeCompare(String(b.faellig_am)));
+      const naechste = naechsteSchritte(schritte, etappen, heute);
+      const etappeName = (schritt: Record<string, unknown>) => etappen.find(etappe => etappe.id === schritt.etappe_id)?.name;
+      const daten: Daten = { ...await datenFuer("", nutzer), schritte };
       const abgabe = termine.find(t => t.schluessel === "abgabe");
       const summe = (feld: string) => gliederungSeiten(gliederung, feld).summe;
       const anzahlen = await Promise.all(Object.entries(MEHRZAHL).map(async ([mehrzahl, schluessel]) => {
@@ -659,22 +852,26 @@ const WERKZEUGE: Werkzeug[] = [
         `Heute: ${tagText(heute)} (Europe/Berlin).`,
         abgabe?.beginn ? `Abgabe: ${tagText(String(abgabe.beginn))}, noch ${tageBis(heute, String(abgabe.beginn))} Tage.` : "Abgabe: noch kein Datum.",
         `Seiten: ${summe("ist_seiten")} geschrieben, ${summe("soll_seiten")} geplant (Ziel ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}).`,
+        "", "Laufende Etappen:", ...(aktive.length ? aktive.map(etappe => BEREICHE.etappe.zeile(etappe, daten)) : ["keine"]),
+        ...(ueberfaellig.length ? ["", "Überfällige Schritte:", ...ueberfaellig.slice(0, 10).map(s => teile(s.text, datum(s.faellig_am), etappeName(s)))] : []),
         "", "Offene Fragen:", ...(fragen.length ? fragen.slice(0, 10).map(f => `${f.frage} (${f.status})`) : ["keine"]),
-        "", "Nächste Schritte:", ...(schritte.length ? schritte.slice(0, 5).map(s => String(s.text)) : ["keine"]),
+        "", "Nächste Schritte:", ...(naechste.length ? naechste.map(s => teile(s.text, s.faellig_am ? "fällig " + datum(s.faellig_am) : "", etappeName(s))) : ["keine"]),
         "", "Einträge: " + anzahlen.join(", ") + ".",
       ].join("\n");
     },
   },
   {
     name: "lesen", title: "Einträge eines Bereichs lesen",
-    description: "Listet die Einträge eines Bereichs mit ihrer Kennung in eckigen Klammern. Die Kennung braucht eintrag_aendern, eintrag_loeschen, zitat_anlegen (quelle_id) und gliederungspunkt_anlegen (parent_id).",
+    description: "Listet die Einträge eines Bereichs mit ihrer Kennung in eckigen Klammern. Mit kennung kommt ein einzelner Eintrag mit allen Feldern, auch den leeren. Die Kennung brauchen eintrag_aendern, eintrag_loeschen und alle Felder, die auf _id enden.",
     inputSchema: OBJ({
       bereich: { type: "string", enum: Object.keys(MEHRZAHL) },
       suche: { type: "string", description: "Optional: nur Zeilen, die diesen Text enthalten" },
+      kennung: { type: "string", description: "Optional: nur dieser Eintrag, dafür mit allen Feldern" },
     }, ["bereich"]),
     annotations: LESEN,
     ausfuehren: async (nutzer, a) => {
       const [schluessel] = bereichFinden(a.bereich);
+      if (a.kennung) return await eintragLesen(schluessel, nutzer, String(a.kennung));
       return await bereichLesen(schluessel, nutzer, typeof a.suche === "string" ? a.suche.trim() : "");
     },
   },
@@ -690,7 +887,7 @@ const WERKZEUGE: Werkzeug[] = [
   })),
   {
     name: "eintrag_aendern", title: "Eintrag ändern",
-    description: "Ändert Felder eines Eintrags (Feldnamen wie beim jeweiligen _anlegen-Werkzeug; nur die genannten Felder ändern sich, null leert ein Feld). Nur nach Bestätigung durch Friedrich.",
+    description: "Ändert, ergänzt oder hakt einen Eintrag ab (Feldnamen wie beim jeweiligen _anlegen-Werkzeug; nur die genannten Felder ändern sich, null leert ein Feld). Direkt, wenn Friedrich die Änderung verlangt; eigene Vorschläge erst nach seiner Bestätigung. Steht im Feld schon etwas, vorher mit lesen (kennung) ansehen, damit nichts verloren geht.",
     inputSchema: OBJ({
       bereich: { type: "string", enum: Object.keys(MEHRZAHL) },
       kennung: { type: "string", description: "Kennung aus lesen" },
@@ -706,6 +903,7 @@ const WERKZEUGE: Werkzeug[] = [
       if (!alt) throw new Error(`Kein ${bereich.name} mit dieser Kennung.`);
       const { werte, zusatz } = werteBauen(bereich, a.felder as Record<string, unknown>, false);
       bereich.pruefen?.(werte, alt);
+      bereich.ergaenzen?.(werte, alt);
       await verweisePruefen(bereich, werte, nutzer, kennung);
       if (schluessel === "gliederung" && werte.parent_id && (await nachkommen(kennung, nutzer)).has(String(werte.parent_id))) {
         throw new Error("parent_id: ein Punkt kann nicht unter seinem eigenen Unterpunkt stehen.");
@@ -725,7 +923,7 @@ const WERKZEUGE: Werkzeug[] = [
   },
   {
     name: "eintrag_loeschen", title: "Eintrag löschen",
-    description: "Löscht einen Eintrag. Bei Quellen auch ihre Zitate, bei Gliederungspunkten auch die Unterpunkte. Nur nach ausdrücklicher Bestätigung durch Friedrich.",
+    description: "Löscht einen Eintrag. Bei Quellen auch ihre Zitate, bei Gliederungspunkten auch die Unterpunkte. Die Schritte einer Etappe bleiben erhalten. Nur nach ausdrücklicher Bestätigung durch Friedrich.",
     inputSchema: OBJ({
       bereich: { type: "string", enum: Object.keys(MEHRZAHL) },
       kennung: { type: "string", description: "Kennung aus lesen" },
@@ -753,7 +951,11 @@ const ANLEITUNG = [
   "So arbeitest du:",
   "- Rufe zu Beginn ba_ueberblick auf.",
   "- Keine Unternehmensdaten von Karls speichern (keine Umsätze, Personalkosten oder andere Firmenzahlen). Offene Fragen dazu nur als Stichwort.",
-  "- Anlegen darfst du direkt. Ändern und Löschen nur, nachdem Friedrich es im Gespräch bestätigt hat.",
+  "- Anlegen darfst du direkt.",
+  "- Ändern, Ergänzen und Abhaken: Verlangt Friedrich es selbst („ergänze die Seitenzahlen“, „hake das ab“), ist das seine Bestätigung, dann mach es direkt. Ist es dein eigener Vorschlag oder unklar, welcher Eintrag gemeint ist, frag vorher.",
+  "- Löschen und Etappen abschließen immer erst, nachdem Friedrich es ausdrücklich bestätigt hat.",
+  "- „Füge diese Quelle hinzu“ (Link, DOI, Titelblatt oder PDF): Lies die Angaben dort ab und trage alle ein, die belegt sind. Fehlt etwas, lass das Feld leer und nenne es. Passt ein Theorie-Baustein eindeutig, ordne ihn zu. Bei Internetquellen ist das Abrufdatum heute.",
+  "- Vor dem Ergänzen sieh dir den Eintrag mit lesen und seiner kennung an. Überschreibe nichts, was Friedrich nicht genannt hat.",
   "- Brauchst du eine Kennung (Quelle für ein Zitat, übergeordneter Gliederungspunkt), hole sie mit lesen.",
   "- Seitenangaben nie mit „ff.“, sondern als Bereich (seite_von, seite_bis).",
   "- Hilfst du Friedrich mit KI bei Recherche, Rechtschreibung oder Formatierung, biete an, den Einsatz im KI-Verzeichnis einzutragen.",
@@ -781,7 +983,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.0.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.1.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

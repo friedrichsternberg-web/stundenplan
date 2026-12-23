@@ -13,7 +13,7 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 
 | Modul | Inhalt |
 |---|---|
-| Cockpit | Countdown zur Abgabe, Phase, nächste Schritte, Termine, Seiten, Abgabe-Checkliste, Claude-Verbindung, Sicherung |
+| Cockpit | Übersicht: Countdown zur Abgabe, Phase, die drei nächsten Schritte, Termine, Seiten, Abgabe-Checkliste, Claude-Verbindung, Sicherung. Fahrplan: Etappen mit Schritten |
 | Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau |
 | Schreiben | Gliederung mit Seitenregeln, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
 | Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
@@ -26,6 +26,12 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 - **Seiten:** Haben Unterpunkte eigene Werte, zählt ihre Summe. Sonst zählt
   der Wert des Oberkapitels. Die Regel steht in `regeln/seiten.js` und noch
   einmal im Connector.
+- **Fahrplan:** Etappen dürfen sich überlappen. Die App weist auf Überfälliges
+  hin, sperrt aber nichts und schließt keine Etappe von selbst ab. Wird eine
+  Etappe oder ein Kapitel gelöscht, bleiben die Schritte erhalten.
+- **Nächste Schritte:** Zuerst Schritte mit Datum, das früheste vorn. Dann
+  Schritte ohne Datum: eigene ohne Etappe, danach die laufender und
+  überfälliger Etappen. Die Regel steht in `regeln/fahrplan.js`.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
@@ -33,13 +39,22 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 - **Sicherung:** *Sichern* im Cockpit lädt alle Einträge als JSON-Datei. Das
   Datum der letzten Sicherung merkt sich jedes Gerät für sich. Eine neue
   Tabelle muss in `regeln/sicherung.js` stehen, sonst schlägt der Test fehl.
-- **Aktualisieren:** Nach mehr als fünf Minuten im Hintergrund lädt die App
-  neu, außer ein Formular ist offen.
+- **Aktualisieren:** Nach mehr als zehn Sekunden im Hintergrund lädt die App
+  neu, außer ein Formular ist offen. So erscheint sofort, was Claude
+  eingetragen hat.
 
 ## Claude verbinden
 
-Mit dem Connector kann Claude im Gespräch direkt eintragen, zum Beispiel
-Fragen, Quellen, Zitate, Termine, Gliederungspunkte und KI-Einträge.
+Mit dem Connector kann Claude im Gespräch direkt eintragen, ergänzen und
+abhaken: Quellen, Zitate, Etappen, Schritte, Termine, Fragen,
+Gliederungspunkte, Checklisten, Gespräche, Anhang und KI-Einträge.
+
+Beispiele:
+
+- „Füge diese Quelle hinzu: https://doi.org/…“
+- „Ergänze bei Kemperman die Seitenzahlen 45 bis 48.“
+- „Hake ‚Forschungsfrage formulieren‘ ab.“
+- „Neuer Schritt: Messplan zeigen, fällig am 15. März, Etappe Methodik.“
 
 1. claude.ai öffnen, dann *Einstellungen → Connectors → Eigenen Connector hinzufügen*.
 2. Name: `BA-Cockpit`. Adresse (steht auch im Cockpit zum Kopieren):
@@ -54,7 +69,11 @@ Regeln, die Claude vom Connector mitbekommt:
 - Er schreibt keine Texte für die Arbeit.
 - Er speichert keine Firmenzahlen von Karls. Geldbeträge und Zahlen zu
   Umsatz, Kosten oder Gehältern lehnt der Server ab.
-- Anlegen darf er direkt, Ändern und Löschen erst nach deiner Bestätigung.
+- Anlegen darf er direkt. Ändern und Abhaken auch, wenn du es selbst verlangst.
+  Eigene Vorschläge muss er vorher zeigen.
+- Löschen und Etappen abschließen nur nach deiner ausdrücklichen Bestätigung.
+- Dieselbe Quelle legt der Server nicht zweimal an (gleiche DOI, sonst Titel
+  und Jahr).
 
 Quelltext: `supabase/functions/ba-mcp/index.ts`.
 
@@ -70,6 +89,7 @@ Die Migrationen liegen in `datenbank/`:
 2. `002_startdaten.sql`: Startdaten
 3. `003_fragen_leer.sql`: Fragen starten leer
 4. `004_claude_verbindung.sql`: Codes und Schlüssel des Connectors, nur als Prüfsummen
+5. `005_fahrplan.sql`: Etappen, neue Spalten der Schritte und die Vorbelegung
 
 ## Tests
 

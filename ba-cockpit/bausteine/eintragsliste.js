@@ -16,7 +16,9 @@
      zeile(eintrag)                             → { titel, details: [Text], marken: [{ text, klasse }], ebene },
      felder: [{ name, beschriftung, art, optionen, leerOption, pflicht,
                 platzhalter, vorschlaege, sichtbar, speichern }],
-     schnellHaken: { feld, beschriftung }       (optional, Haken direkt in der Zeile),
+     schnellHaken: { feld, beschriftung,        (optional, Haken direkt in der Zeile),
+                     ergaenzen(wert) }          (optional, weitere Spalten, die mitgespeichert werden),
+     eingebettet: true                          (optional, ohne eigene Karte, für Listen in einer Karte),
      kopfZusatz(eintraege, werkzeug)            (optional, etwa ein Zähler oder ein Knopf),
      pruefen(werte, eintrag, eintraege)         (optional, Fehlertext oder nichts),
      ergaenzen(werte, eintrag, eintraege)       (optional, weitere Spalten, etwa Position oder Liste),
@@ -65,6 +67,16 @@ async function tabelleLaden(kontext, tabelle, spalten) {
   return fehler ? null : daten;
 }
 
+/* Schickt eine Änderung an die Datenbank und gibt ihr Ergebnis zurück, bei
+   einem Fehler null. Was dann zu sehen ist, entscheidet die aufrufende
+   Stelle: Das Formular bleibt offen, ein Haken springt zurück. Die Liste
+   wird nicht neu geladen, sonst ginge ein offenes Formular mit allem
+   Getippten verloren. */
+async function datenbankAnfrage(anfrage) {
+  const { data: daten, error: fehler } = await anfrage;
+  return fehler ? null : daten || true;
+}
+
 function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
   const werkzeug = {
     bereich,
@@ -73,15 +85,7 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
     zustand,
     neuZeichnen: () => eintragslisteZeichnen(bereich, kontext, einstellung, zustand),
 
-    /* Schickt eine Änderung an die Datenbank und gibt ihr Ergebnis zurück,
-       bei einem Fehler null. Was dann zu sehen ist, entscheidet die
-       aufrufende Stelle: Das Formular bleibt offen, ein Haken springt
-       zurück. Die Liste wird nicht neu geladen, sonst ginge ein offenes
-       Formular mit allem Getippten verloren. */
-    async speichern(anfrage) {
-      const { data: daten, error: fehler } = await anfrage;
-      return fehler ? null : daten || true;
-    },
+    speichern: datenbankAnfrage,
 
     /* Meldet eine Änderung an das Modul, etwa für eine Auswertung. */
     geaendert() {
@@ -131,7 +135,7 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
   }
 
   bereich.replaceChildren(
-    element("section", { klasse: "karte" },
+    element("section", { klasse: einstellung.eingebettet ? "eingebettet" : "karte" },
       kartenkopf(einstellung.titel, kopfZusatz),
       zeilen.length
         ? element("ul", { klasse: "eintragsliste" }, ...zeilen)
@@ -156,6 +160,45 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
 
 function eintragszeile(werkzeug, eintrag) {
   const { einstellung, zustand, kontext } = werkzeug;
+  let knopf = zeilenknopf(werkzeug, eintrag);
+  if (!einstellung.schnellHaken) return knopf;
+
+  const { feld, beschriftung, ergaenzen } = einstellung.schnellHaken;
+  const haken = element("input", { type: "checkbox", "aria-label": beschriftung });
+  haken.checked = !!eintrag[feld];
+  const zeile = element("div", { klasse: "hakenzeile" + (haken.checked ? " erledigt" : "") }, haken, knopf);
+
+  function setzen(werte) {
+    Object.assign(eintrag, werte);
+    haken.checked = !!eintrag[feld];
+    zeile.classList.toggle("erledigt", haken.checked);
+    // Text und Etiketten können vom Haken abhängen, etwa "überfällig".
+    const neuerKnopf = zeilenknopf(werkzeug, eintrag);
+    knopf.replaceWith(neuerKnopf);
+    knopf = neuerKnopf;
+    werkzeug.kopfErneuern();
+    werkzeug.geaendert();
+  }
+
+  haken.addEventListener("change", async () => {
+    const wert = haken.checked;
+    const werte = { [feld]: wert, ...(ergaenzen ? ergaenzen(wert) : {}) };
+    const vorher = Object.fromEntries(Object.keys(werte).map(name => [name, eintrag[name]]));
+    setzen(werte);
+    const ok = await werkzeug.speichern(
+      kontext.datenbank.from(einstellung.tabelle).update(werte).eq("id", eintrag.id),
+    );
+    if (ok) return;
+    // Nicht gespeichert: Der Haken zeigt wieder den alten Stand.
+    setzen(vorher);
+    kontext.hinweisZeigen("Speichern fehlgeschlagen.");
+  });
+  return zeile;
+}
+
+/* Der Knopf mit Titel, Details und Etiketten. Antippen öffnet das Formular. */
+function zeilenknopf(werkzeug, eintrag) {
+  const { einstellung, zustand } = werkzeug;
   const darstellung = einstellung.zeile(eintrag);
 
   const knopf = element("button", {
@@ -179,33 +222,49 @@ function eintragszeile(werkzeug, eintrag) {
   // Gliederungspunkte werden je Ebene eingerückt.
   if (darstellung.ebene) knopf.style.paddingLeft = (darstellung.ebene * 16) + "px";
 
-  if (!einstellung.schnellHaken) return knopf;
+  return knopf;
+}
 
-  const { feld, beschriftung } = einstellung.schnellHaken;
-  const haken = element("input", { type: "checkbox", "aria-label": beschriftung });
-  haken.checked = !!eintrag[feld];
-  const zeile = element("div", { klasse: "hakenzeile" + (haken.checked ? " erledigt" : "") }, haken, knopf);
 
-  function setzen(wert) {
-    eintrag[feld] = wert;
-    haken.checked = wert;
-    zeile.classList.toggle("erledigt", wert);
-    werkzeug.kopfErneuern();
+/* -------------------------------------------------------------------------
+   Verschieben
+
+   Zwei Pfeile im Formular tauschen einen Eintrag mit seinem Nachbarn.
+   Danach werden alle Geschwister durchnummeriert, damit keine gleichen
+   Stellen übrig bleiben.
+   ------------------------------------------------------------------------- */
+
+function verschiebeKnoepfe(beiVerschieben) {
+  return [["Nach oben", "↑", -1], ["Nach unten", "↓", 1]].map(([beschriftung, pfeil, richtung]) =>
+    element("button", { type: "button", klasse: "zweitrangig", "aria-label": beschriftung, beiKlick: () => beiVerschieben(richtung) }, pfeil));
+}
+
+/* "geschwister" sind die Einträge in ihrer jetzigen Reihenfolge, "spalte"
+   ist die Spalte mit der Stelle, etwa "position". */
+async function eintragVerschieben(werkzeug, geschwister, eintrag, richtung, spalte) {
+  const { einstellung, kontext } = werkzeug;
+  const stelle = geschwister.indexOf(eintrag);
+  const ziel = stelle + richtung;
+  if (ziel < 0 || ziel >= geschwister.length) return;
+  [geschwister[stelle], geschwister[ziel]] = [geschwister[ziel], geschwister[stelle]];
+
+  const aenderungen = geschwister
+    .map((anderer, neueStelle) => ({ anderer, neu: neueStelle + 1, alt: anderer[spalte] }))
+    .filter(({ neu, alt }) => neu !== alt);
+  const setzen = welche => {
+    for (const aenderung of aenderungen) aenderung.anderer[spalte] = aenderung[welche];
     werkzeug.geaendert();
+    werkzeug.neuZeichnen();
+  };
+  setzen("neu");
+  for (const { anderer, neu } of aenderungen) {
+    const ok = await werkzeug.speichern(kontext.datenbank.from(einstellung.tabelle).update({ [spalte]: neu }).eq("id", anderer.id));
+    if (!ok) {
+      setzen("alt");
+      kontext.hinweisZeigen("Speichern fehlgeschlagen.");
+      return;
+    }
   }
-
-  haken.addEventListener("change", async () => {
-    const wert = haken.checked;
-    setzen(wert);
-    const ok = await werkzeug.speichern(
-      kontext.datenbank.from(einstellung.tabelle).update({ [feld]: wert }).eq("id", eintrag.id),
-    );
-    if (ok) return;
-    // Nicht gespeichert: Der Haken zeigt wieder den alten Stand.
-    setzen(!wert);
-    kontext.hinweisZeigen("Speichern fehlgeschlagen.");
-  });
-  return zeile;
 }
 
 

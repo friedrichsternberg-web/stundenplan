@@ -58,6 +58,10 @@ echo "== BA-Cockpit: Countdown, Phase, Anhang =="
 osascript -l JavaScript tests/test_ba_cockpit_regeln.js
 
 echo
+echo "== BA-Cockpit: Fahrplan mit Etappen und Schritten =="
+osascript -l JavaScript tests/test_ba_fahrplan_regeln.js
+
+echo
 echo "== BA-Cockpit: Seitenzahlen der Gliederung =="
 osascript -l JavaScript tests/test_ba_seiten_regeln.js
 

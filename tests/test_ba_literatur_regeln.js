@@ -34,7 +34,8 @@ const regeln = eval(
   lies(WURZEL + "/ba-cockpit/regeln/literatur.js") + "\n" +
   "({ personenAusText, personenAlsText, personenKurz, jahresZusaetze, seitenText, kurzbeleg," +
   "   doiAdresse, verzeichnisEintrag, literaturverzeichnis, bausteinAmpeln, durchschnittsalter," +
-  "   quellenWarnungen, csvLesen, zoteroImport, auflageAusschreiben, importVorschau, fehlendeAngaben })",
+  "   quellenWarnungen, csvLesen, zoteroImport, auflageAusschreiben, importVorschau, fehlendeAngaben," +
+  "   doiKern, titelVergleichbar, istDieselbeQuelle })",
 );
 
 let fehlschlaege = 0;
@@ -165,6 +166,18 @@ gleich("Schlagwort wird Baustein, unbekanntes nicht", vorschau([{ titel: "S", ja
 gleich("Schlagwörter gehen nicht in die Datenbank", "schlagwoerter" in vorschau([{ titel: "S", jahr: 2020, schlagwoerter: [] }]).neu[0].quelle, false);
 gleich("Unvollständiger Artikel", regeln.fehlendeAngaben({ typ: "zeitschriftenartikel", titel: "T", autoren: [], jahr: null }), ["Autor", "Jahr", "Zeitschrift"]);
 gleich("Internetquelle ohne Autor ist in Ordnung", regeln.fehlendeAngaben({ typ: "internetquelle", titel: "T", autoren: [], jahr: 2024, url: "u", abrufdatum: "2027-01-01" }), []);
+
+
+/* --- Connector ----------------------------------------------------------
+
+   Der Claude-Connector enthält dieselben Regeln noch einmal, dort mit
+   Typangaben. Ohne diese müssen beide Fassungen Zeichen für Zeichen
+   übereinstimmen. */
+
+const connector = lies(WURZEL + "/supabase/functions/ba-mcp/index.ts").replace(/: any(\[\])?/g, "");
+for (const name of "doiKern, titelVergleichbar, istDieselbeQuelle, fehlendeAngaben".split(", ")) {
+  gleich("Connector: gleiche Regel " + name, connector.includes(regeln[name].toString()), true);
+}
 
 
 /* --- Ergebnis ---------------------------------------------------------- */

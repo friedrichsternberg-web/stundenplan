@@ -1,65 +1,78 @@
 /* =========================================================================
    Modul 1: Cockpit (Startseite)
 
-   Die Karten von oben nach unten:
+   Zwei Reiter, jeder mit eigener Adresse:
+     #/cockpit/uebersicht   die Karten in dieser Datei
+     #/cockpit/fahrplan     Etappen und Schritte (module/fahrplan.js)
+
+   Die Karten der Übersicht, am Laptop in zwei Spalten:
    1. Abgabe-Countdown mit aktueller Phase
-   2. Die nächsten Schritte, die Friedrich selbst pflegt (höchstens drei)
+   2. Die drei nächsten Schritte aus dem Fahrplan
    3. Alle Termine mit Countdown, antippen zum Bearbeiten
    4. Seitenstand aus der Gliederung gegen den Zielbereich der HWR
    5. Abgabe-Checkliste zum Abhaken
    6. Verbindung zu Claude
    7. Datensicherung als Datei
 
-   Die Berechnungen (Phase, Countdown, Seiten) stehen in
-   regeln/cockpit.js. Diese Datei kümmert sich nur um Anzeige und
+   Die Berechnungen (Phase, Countdown, Seiten, nächste Schritte) stehen in
+   regeln/. Diese Datei kümmert sich nur um Anzeige und
    Speichern.
    ========================================================================= */
 
 "use strict";
 
-/* Mehr als drei offene Schritte lässt das Cockpit nicht anlegen. */
-const HOECHSTENS_SCHRITTE = 3;
+const COCKPIT_REITER = [
+  ["uebersicht", "Übersicht"],
+  ["fahrplan", "Fahrplan"],
+];
 
 const MODUL_COCKPIT = {
   schluessel: "cockpit",
   titel: "Cockpit",
 
-  /* Lädt alle Daten und zeichnet das Cockpit. Der Kontext enthält die
-     Datenbankverbindung und Hilfen aus app.js. */
-  async anzeigen(bereich, kontext) {
-    bereich.replaceChildren(element("p", { klasse: "leise" }, "Lädt …"));
+  anzeigen(bereich, kontext) {
+    const gewaehlt = kontext.unterseite === "fahrplan" ? "fahrplan" : "uebersicht";
+    const inhalt = element("div", {}, element("p", { klasse: "leise" }, "Lädt …"));
+    bereich.replaceChildren(reiterleiste("cockpit", COCKPIT_REITER, gewaehlt), inhalt);
 
-    const daten = await cockpitDatenLaden(kontext.datenbank);
-    if (!kontext.istNochAktuell()) return;
-
-    if (!daten) {
-      bereich.replaceChildren();
-      kontext.hinweisZeigen("Laden fehlgeschlagen.");
-      return;
-    }
-
-    const zustand = { ...daten, bearbeiteterTermin: null };
-    cockpitZeichnen(bereich, kontext, zustand);
+    if (gewaehlt === "fahrplan") fahrplanZeigen(inhalt, kontext);
+    else uebersichtZeigen(inhalt, kontext);
   },
 };
+
+/* Lädt alle Daten und zeichnet die Übersicht. Der Kontext enthält die
+   Datenbankverbindung und Hilfen aus app.js. */
+async function uebersichtZeigen(bereich, kontext) {
+  const daten = await cockpitDatenLaden(kontext.datenbank);
+  if (!kontext.istNochAktuell()) return;
+
+  if (!daten) {
+    bereich.replaceChildren();
+    kontext.hinweisZeigen("Laden fehlgeschlagen.");
+    return;
+  }
+
+  cockpitZeichnen(bereich, kontext, { ...daten, bearbeiteterTermin: null });
+}
 
 
 /* -------------------------------------------------------------------------
    Laden
 
-   Alle fünf Abfragen laufen gleichzeitig, das spart Wartezeit auf dem
+   Alle Abfragen laufen gleichzeitig, das spart Wartezeit auf dem
    Handy. Row Level Security sorgt dafür, dass nur eigene Zeilen kommen.
    ------------------------------------------------------------------------- */
 
 async function cockpitDatenLaden(datenbank) {
   const antworten = await Promise.all([
     datenbank.from("ba_termine").select("id, bezeichnung, beginn, ende, hinweis, schluessel, reihenfolge"),
-    datenbank.from("ba_schritte").select("id, text, reihenfolge")
+    datenbank.from("ba_schritte").select("id, erstellt_am, text, reihenfolge, etappe_id, faellig_am")
       .eq("erledigt", false).order("reihenfolge").order("erstellt_am"),
     datenbank.from("ba_gliederung").select("id, parent_id, ist_seiten"),
     datenbank.from("ba_checkpunkte").select("id, text, erledigt, automatik, reihenfolge")
       .eq("liste", "abgabe").order("reihenfolge"),
     datenbank.from("ba_anhang").select("abgelegt"),
+    datenbank.from("ba_etappen").select("id, erstellt_am, name, beginn, ende, abgeschlossen, reihenfolge"),
   ]);
 
   if (antworten.some(antwort => antwort.error)) return null;
@@ -68,8 +81,8 @@ async function cockpitDatenLaden(datenbank) {
   // diese Angabe, soll das Cockpit trotzdem erscheinen.
   const claude = await datenbank.from("ba_mcp_tokens").select("art", { count: "exact", head: true });
 
-  const [termine, schritte, gliederung, checkpunkte, anhang] = antworten.map(antwort => antwort.data);
-  return { termine, schritte, gliederung, checkpunkte, anhang, claudeVerbunden: !claude.error && claude.count > 0 };
+  const [termine, schritte, gliederung, checkpunkte, anhang, etappen] = antworten.map(antwort => antwort.data);
+  return { termine, schritte, gliederung, checkpunkte, anhang, etappen, claudeVerbunden: !claude.error && claude.count > 0 };
 }
 
 
@@ -117,15 +130,21 @@ function cockpitZeichnen(bereich, kontext, zustand) {
     ? { feld: aktivesFeld.dataset.feld, wert: aktivesFeld.value }
     : null;
 
-  bereich.replaceChildren(
-    abgabeKarte(werkzeug),
-    schritteKarte(werkzeug),
-    termineKarte(werkzeug),
-    seitenKarte(werkzeug),
-    checklisteKarte(werkzeug),
-    claudeKarte(werkzeug),
-    sicherungKarte(werkzeug),
-  );
+  // Am Laptop stehen die beiden Gruppen nebeneinander, am iPhone
+  // untereinander.
+  bereich.replaceChildren(element("div", { klasse: "spalten" },
+    element("div", {},
+      abgabeKarte(werkzeug),
+      schritteKarte(werkzeug),
+      termineKarte(werkzeug),
+    ),
+    element("div", {},
+      seitenKarte(werkzeug),
+      checklisteKarte(werkzeug),
+      claudeKarte(werkzeug),
+      sicherungKarte(werkzeug),
+    ),
+  ));
 
   if (gemerkt) {
     const neuesFeld = bereich.querySelector(`[data-feld="${gemerkt.feld}"]`);
@@ -186,8 +205,9 @@ function abgabeKarte({ zustand, heute }) {
 /* -------------------------------------------------------------------------
    Karte 2: Nächste Schritte
 
-   Abhaken entfernt einen Schritt aus der Liste (er bleibt als erledigt
-   in der Datenbank). Text ändern: einfach hineintippen. Leeren Text
+   Hier stehen nur die drei wichtigsten offenen Schritte (Regel in
+   regeln/fahrplan.js), alle anderen im Fahrplan. Abhaken entfernt einen
+   Schritt aus der Liste, im Fahrplan bleibt er sichtbar. Text ändern: einfach hineintippen. Leeren Text
    speichern löscht den Schritt.
    ------------------------------------------------------------------------- */
 
@@ -200,16 +220,16 @@ function schrittEntfernen(zustand, schritt) {
 }
 
 function schritteKarte(werkzeug) {
-  const { zustand, kontext } = werkzeug;
+  const { zustand, kontext, heute } = werkzeug;
 
-  const zeilen = zustand.schritte.map(schritt => {
+  const zeilen = naechsteSchritte(zustand.schritte, zustand.etappen, heute).map(schritt => {
     const haken = element("input", { type: "checkbox", "aria-label": "Erledigt" });
     const textfeld = element("input", { type: "text", klasse: "still", value: schritt.entwurf || schritt.text, "aria-label": "Schritt", "data-feld": "schritt-" + schritt.id });
 
     haken.addEventListener("change", async () => {
       const wiederherstellen = schrittEntfernen(zustand, schritt);
       werkzeug.neuZeichnen();
-      await werkzeug.speichern(kontext.datenbank.from("ba_schritte").update({ erledigt: true }).eq("id", schritt.id), wiederherstellen);
+      await werkzeug.speichern(kontext.datenbank.from("ba_schritte").update({ erledigt: true, erledigt_am: heute }).eq("id", schritt.id), wiederherstellen);
     });
 
     async function textSpeichern() {
@@ -234,45 +254,45 @@ function schritteKarte(werkzeug) {
     textfeld.addEventListener("change", textSpeichern);
     textfeld.addEventListener("blur", () => { if (schritt.entwurf) textSpeichern(); });
 
-    return element("li", { klasse: "schrittzeile" }, haken, textfeld);
+    const frist = schrittFrist(schritt, heute);
+    return element("li", { klasse: "schrittzeile" }, haken, textfeld,
+      frist ? element("span", { klasse: "klein frist " + (frist === "überfällig" ? "fehler" : "leise") }, frist) : null);
   });
 
-  let neuerSchritt = null;
-  if (zustand.schritte.length < HOECHSTENS_SCHRITTE) {
-    const eingabe = element("input", { type: "text", placeholder: "Nächster Schritt", "aria-label": "Nächster Schritt", enterkeyhint: "done", "data-feld": "neuer-schritt" });
-    // Nach einem Speicherfehler steht der Text wieder im Feld.
-    eingabe.value = zustand.neuerSchrittText || "";
+  const eingabe = element("input", { type: "text", placeholder: "Nächster Schritt", "aria-label": "Nächster Schritt", enterkeyhint: "done", "data-feld": "neuer-schritt" });
+  // Nach einem Speicherfehler steht der Text wieder im Feld.
+  eingabe.value = zustand.neuerSchrittText || "";
 
-    neuerSchritt = element("form", {
-      klasse: "neuer-schritt",
-      beiAbsenden: async ereignis => {
-        ereignis.preventDefault();
-        const text = eingabe.value.trim();
-        if (!text) return;
-        // Sofort leeren: Ein zweites Enter speichert nichts doppelt, und
-        // was während des Speicherns schon getippt wird, bleibt stehen.
-        eingabe.value = "";
-        zustand.neuerSchrittText = "";
-        const hoechsteNummer = Math.max(0, ...zustand.schritte.map(eintrag => eintrag.reihenfolge || 0));
-        const gespeichert = await werkzeug.speichern(
-          kontext.datenbank.from("ba_schritte")
-            .insert({ text, reihenfolge: hoechsteNummer + 1 })
-            .select("id, text, reihenfolge").single(),
-          () => {
-            zustand.neuerSchrittText = text;
-            // Steht der Cursor noch im Feld, übernimmt das Neuzeichnen dessen Inhalt.
-            if (!eingabe.value) eingabe.value = text;
-          },
-        );
-        if (!gespeichert) return;
-        zustand.schritte.push(gespeichert);
-        werkzeug.neuZeichnen();
-      },
-    }, eingabe, element("button", { type: "submit", "aria-label": "Hinzufügen" }, "+"));
-  }
+  const neuerSchritt = element("form", {
+    klasse: "neuer-schritt",
+    beiAbsenden: async ereignis => {
+      ereignis.preventDefault();
+      const text = eingabe.value.trim();
+      if (!text) return;
+      // Sofort leeren: Ein zweites Enter speichert nichts doppelt, und
+      // was während des Speicherns schon getippt wird, bleibt stehen.
+      eingabe.value = "";
+      zustand.neuerSchrittText = "";
+      const hoechsteNummer = Math.max(0, ...zustand.schritte.map(eintrag => eintrag.reihenfolge || 0));
+      const gespeichert = await werkzeug.speichern(
+        kontext.datenbank.from("ba_schritte")
+          .insert({ text, reihenfolge: hoechsteNummer + 1 })
+          .select("id, erstellt_am, text, reihenfolge, etappe_id, faellig_am").single(),
+        () => {
+          zustand.neuerSchrittText = text;
+          // Steht der Cursor noch im Feld, übernimmt das Neuzeichnen dessen Inhalt.
+          if (!eingabe.value) eingabe.value = text;
+        },
+      );
+      if (!gespeichert) return;
+      zustand.schritte.push(gespeichert);
+      werkzeug.neuZeichnen();
+    },
+  }, eingabe, element("button", { type: "submit", "aria-label": "Hinzufügen" }, "+"));
 
   return element("section", { klasse: "karte" },
-    kartenkopf("Nächste Schritte"),
+    kartenkopf("Nächste Schritte",
+      element("a", { klasse: "klein textlink", href: "#/cockpit/fahrplan" }, `${zustand.schritte.length} offen`)),
     element("ul", { klasse: "schrittliste" }, ...zeilen),
     neuerSchritt,
   );

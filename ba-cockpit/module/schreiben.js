@@ -137,10 +137,12 @@ async function gliederungZeigen(inhalt, kontext) {
       const geschwister = punkte.filter(anderer => (anderer.parent_id || null) === (werte.parent_id || null) && anderer.id !== punkt.id);
       return { position: Math.max(0, ...geschwister.map(anderer => anderer.position || 0)) + 1 };
     },
-    zusatzKnoepfe: (punkt, werkzeug) => [
-      element("button", { type: "button", klasse: "zweitrangig", "aria-label": "Nach oben", beiKlick: () => verschieben(punkt, -1, werkzeug) }, "↑"),
-      element("button", { type: "button", klasse: "zweitrangig", "aria-label": "Nach unten", beiKlick: () => verschieben(punkt, 1, werkzeug) }, "↓"),
-    ],
+    zusatzKnoepfe: (punkt, werkzeug) => verschiebeKnoepfe(richtung => {
+      const geschwister = gliederungBaum(allePunkte)
+        .map(eintrag => eintrag.punkt)
+        .filter(anderer => (anderer.parent_id || null) === (punkt.parent_id || null));
+      eintragVerschieben(werkzeug, geschwister, punkt, richtung, "position");
+    }),
     felder: [
       { name: "titel", beschriftung: "Titel", art: "text", pflicht: true },
       { name: "parent_id", beschriftung: "Unterpunkt von", art: "auswahl", leerOption: true,
@@ -156,38 +158,6 @@ async function gliederungZeigen(inhalt, kontext) {
       { name: "rolle", beschriftung: "Rolle", art: "auswahl", optionen: GLIEDERUNG_ROLLEN },
     ],
   });
-
-  /* Tauscht die Position mit dem Nachbarn derselben Ebene. Danach werden
-     alle Geschwister durchnummeriert, damit keine gleichen Positionen
-     übrig bleiben. */
-  async function verschieben(punkt, richtung, werkzeug) {
-    const geschwister = gliederungBaum(allePunkte)
-      .map(eintrag => eintrag.punkt)
-      .filter(anderer => (anderer.parent_id || null) === (punkt.parent_id || null));
-    const stelle = geschwister.indexOf(punkt);
-    const ziel = stelle + richtung;
-    if (ziel < 0 || ziel >= geschwister.length) return;
-    [geschwister[stelle], geschwister[ziel]] = [geschwister[ziel], geschwister[stelle]];
-
-    const aenderungen = geschwister
-      .map((anderer, neueStelle) => ({ anderer, position: neueStelle + 1 }))
-      .filter(({ anderer, position }) => anderer.position !== position);
-    const vorher = aenderungen.map(({ anderer }) => anderer.position);
-    const positionenSetzen = positionen => {
-      aenderungen.forEach(({ anderer }, stelle) => { anderer.position = positionen[stelle]; });
-      werkzeug.geaendert();
-      werkzeug.neuZeichnen();
-    };
-    positionenSetzen(aenderungen.map(({ position }) => position));
-    for (const { anderer, position } of aenderungen) {
-      const ok = await werkzeug.speichern(kontext.datenbank.from("ba_gliederung").update({ position }).eq("id", anderer.id));
-      if (!ok) {
-        positionenSetzen(vorher);
-        kontext.hinweisZeigen("Speichern fehlgeschlagen.");
-        return;
-      }
-    }
-  }
 }
 
 
@@ -274,7 +244,7 @@ async function stilZeigen(inhalt, kontext) {
     );
   }
 
-  inhalt.replaceChildren(
+  inhalt.replaceChildren(element("div", { klasse: "spalten" },
     element("section", { klasse: "karte" },
       kartenkopf("Stilcheck"),
       textfeld,
@@ -285,7 +255,7 @@ async function stilZeigen(inhalt, kontext) {
       kartenkopf("Füllwörter"),
       wortliste,
     ),
-  );
+  ));
   woerterZeichnen();
   pruefen();
 }
@@ -350,7 +320,7 @@ async function selbstcheckZeigen(inhalt, kontext) {
   const bereiche = BEWERTUNGSFELDER.map(() => element("div"));
   inhalt.replaceChildren(
     punkte.length ? "" : element("p", { klasse: "leise klein einleitung" }, "Unterpunkte aus der Gutachtenvorlage eintragen."),
-    ...bereiche,
+    element("div", { klasse: "spalten" }, ...bereiche),
   );
 
   BEWERTUNGSFELDER.forEach((feld, stelle) => {
