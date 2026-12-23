@@ -39,13 +39,22 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 - **Sicherung:** *Sichern* im Cockpit lädt alle Einträge als JSON-Datei. Das
   Datum der letzten Sicherung merkt sich jedes Gerät für sich. Eine neue
   Tabelle muss in `regeln/sicherung.js` stehen, sonst schlägt der Test fehl.
-- **Aktualisieren:** Nach mehr als fünf Minuten im Hintergrund lädt die App
-  neu, außer ein Formular ist offen.
+- **Aktualisieren:** Nach mehr als zehn Sekunden im Hintergrund lädt die App
+  neu, außer ein Formular ist offen. So erscheint sofort, was Claude
+  eingetragen hat.
 
 ## Claude verbinden
 
-Mit dem Connector kann Claude im Gespräch direkt eintragen, zum Beispiel
-Fragen, Quellen, Zitate, Termine, Gliederungspunkte und KI-Einträge.
+Mit dem Connector kann Claude im Gespräch direkt eintragen, ergänzen und
+abhaken: Quellen, Zitate, Etappen, Schritte, Termine, Fragen,
+Gliederungspunkte, Checklisten, Gespräche, Anhang und KI-Einträge.
+
+Beispiele:
+
+- „Füge diese Quelle hinzu: https://doi.org/…“
+- „Ergänze bei Kemperman die Seitenzahlen 45 bis 48.“
+- „Hake ‚Forschungsfrage formulieren‘ ab.“
+- „Neuer Schritt: Messplan zeigen, fällig am 15. März, Etappe Methodik.“
 
 1. claude.ai öffnen, dann *Einstellungen → Connectors → Eigenen Connector hinzufügen*.
 2. Name: `BA-Cockpit`. Adresse (steht auch im Cockpit zum Kopieren):
@@ -60,7 +69,11 @@ Regeln, die Claude vom Connector mitbekommt:
 - Er schreibt keine Texte für die Arbeit.
 - Er speichert keine Firmenzahlen von Karls. Geldbeträge und Zahlen zu
   Umsatz, Kosten oder Gehältern lehnt der Server ab.
-- Anlegen darf er direkt, Ändern und Löschen erst nach deiner Bestätigung.
+- Anlegen darf er direkt. Ändern und Abhaken auch, wenn du es selbst verlangst.
+  Eigene Vorschläge muss er vorher zeigen.
+- Löschen und Etappen abschließen nur nach deiner ausdrücklichen Bestätigung.
+- Dieselbe Quelle legt der Server nicht zweimal an (gleiche DOI, sonst Titel
+  und Jahr).
 
 Quelltext: `supabase/functions/ba-mcp/index.ts`.
 

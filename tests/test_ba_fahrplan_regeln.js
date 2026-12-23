@@ -135,6 +135,18 @@ gleich("Abgeschlossene Etappe ohne Datum fehlt",
   regeln.naechsteSchritte([schritt("x", "a", null, 1)], [{ ...A, abgeschlossen: true }], HEUTE), []);
 
 
+/* --- Connector ----------------------------------------------------------
+
+   Der Claude-Connector enthält dieselben Regeln noch einmal, dort mit
+   Typangaben. Ohne diese müssen beide Fassungen Zeichen für Zeichen
+   übereinstimmen. */
+
+const connector = lies(WURZEL + "/supabase/functions/ba-mcp/index.ts").replace(/: any(\[\])?/g, "");
+for (const name of "etappeZustand, etappenSortieren, schritteSortieren, schrittUeberfaellig, naechsteSchritte".split(", ")) {
+  gleich("Connector: gleiche Regel " + name, connector.includes(regeln[name].toString()), true);
+}
+
+
 /* --- Ergebnis ---------------------------------------------------------- */
 
 ausgabe.push(fehlschlaege === 0
