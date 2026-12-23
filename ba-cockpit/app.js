@@ -92,6 +92,7 @@ function loginAnzeigen(hinweis) {
   geruest = null;
   wordBeenden();
   notizenVergessen();
+  quellenDateienVergessen();
   document.title = "BA-Cockpit";
 
   // Zwei Wege: Magic Link per Mail oder Passwort. Supabase verschickt
@@ -286,11 +287,12 @@ async function startdatenSicherstellen() {
    Der erste Teil der Adresse nennt das Modul, ein zweiter Teil eine
    Unterseite: #/nachweise/ki öffnet im Modul Nachweise den Reiter KI.
    Ein dritter Teil nennt einen Eintrag: #/schreiben/kapitel/<Kennung>.
+   Was danach kommt, etwa die Seite einer PDF, steht in "weiteres".
    Welche Unterseiten es gibt, entscheidet das Modul selbst. */
 function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
   if (!geruest) return;
 
-  const [gesuchterSchluessel, unterseite = "", eintrag = ""] = window.location.hash
+  const [gesuchterSchluessel, unterseite = "", eintrag = "", ...weiteres] = window.location.hash
     .replace(/^#\/?/, "")
     .split("/");
   let modul = MODULE.find(anderes => anderes.schluessel === gesuchterSchluessel);
@@ -326,6 +328,7 @@ function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
   // während schon ein anderes geöffnet wurde, erkennt es an der Nummer,
   // dass es nicht mehr zeichnen soll.
   aufrufNummer++;
+  pdfSchliessen();
   const eigeneNummer = aufrufNummer;
 
   modul.anzeigen(geruest.modulbereich, {
@@ -333,6 +336,7 @@ function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
     sitzung: geruest.sitzung,
     unterseite: modul.schluessel === gesuchterSchluessel ? unterseite : "",
     eintrag,
+    weiteres: weiteres.map(teil => { try { return decodeURIComponent(teil); } catch { return ""; } }),
     aktualisieren,
     istNochAktuell: () => geruest !== null && eigeneNummer === aufrufNummer,
     hinweisZeigen,

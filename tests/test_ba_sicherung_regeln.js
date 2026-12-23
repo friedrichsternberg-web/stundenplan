@@ -64,7 +64,7 @@ const angelegt = [];
 for (const sql of sqlDateien()) {
   for (const treffer of sql.matchAll(/create table (?:if not exists )?(?:public\.)?(ba_\w+)/gi)) angelegt.push(treffer[1]);
 }
-const OHNE_SICHERUNG = ["ba_mcp_codes", "ba_mcp_tokens"];
+const OHNE_SICHERUNG = ["ba_mcp_codes", "ba_mcp_tokens", "ba_quellen_texte"];
 const gesichert = regeln.SICHERUNG_TABELLEN.map(eintrag => eintrag[0]);
 
 gleich("SQL-Dateien gefunden", angelegt.length > 10, true);

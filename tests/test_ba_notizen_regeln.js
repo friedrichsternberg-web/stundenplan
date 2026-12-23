@@ -1,6 +1,6 @@
 /* =========================================================================
    Prüft die Regeln des Notizbretts (ba-cockpit/regeln/notizen.js): Raster,
-   Reihenfolge und Aufräumen.
+   Reihenfolge, Aufräumen und Boards.
 
    Läuft auf dem Mac wie die anderen Tests:
        osascript -l JavaScript tests/test_ba_notizen_regeln.js
@@ -31,7 +31,8 @@ const WURZEL = (function () {
 
 const regeln = eval(
   lies(WURZEL + "/ba-cockpit/regeln/notizen.js") +
-  "\n({ notizEinrasten, notizBreite, notizenReihenfolge, notizenAufraeumen, notizenPlatzieren })",
+  "\n({ notizEinrasten, notizBreite, notizenReihenfolge, notizenAufraeumen, notizenPlatzieren,\n" +
+  "   boardsSortieren, boardWaehlen, boardNeuerName, boardName, BOARD_NAME_LAENGE })",
 );
 
 let fehlschlaege = 0;
@@ -79,6 +80,22 @@ gleich("Ohne Platz: in Reihen unter den vorhandenen",
 gleich("Schmales Brett: alles untereinander, keine Endlosschleife",
   plaetze(regeln.notizenPlatzieren([feld("a", null, null, 280, 90, "1"), feld("b", null, null, 280, 90, "2")], 100)), ["a 20,20", "b 20,140"]);
 gleich("Alle haben Platz: nichts zu tun", plaetze(regeln.notizenPlatzieren([feld("a", 0, 0)], 1000)), []);
+
+
+/* --- Boards ------------------------------------------------------------- */
+
+const boards = [{ id: "a", name: "Ideen" }, { id: "b", name: "Neues Board" }];
+gleich("Boards nach Reihenfolge, bei Gleichstand nach Alter",
+  regeln.boardsSortieren([{ id: "c", reihenfolge: 2 }, { id: "b", reihenfolge: 1, erstellt_am: "2" }, { id: "a", reihenfolge: 1, erstellt_am: "1" }]).map(b => b.id), ["a", "b", "c"]);
+gleich("Offenes Board: Adresse vor zuletzt geöffnetem", regeln.boardWaehlen(boards, "b", "a").id, "b");
+gleich("Offenes Board: zuletzt geöffnetes", regeln.boardWaehlen(boards, "", "b").id, "b");
+gleich("Offenes Board: beide unbekannt, das erste", regeln.boardWaehlen(boards, "weg", "auch weg").id, "a");
+gleich("Offenes Board: gar keine", regeln.boardWaehlen([], "a", null), null);
+gleich("Neuer Name ist frei", regeln.boardNeuerName([{ name: "Ideen" }]), "Neues Board");
+gleich("Neuer Name ist vergeben", regeln.boardNeuerName([...boards, { name: "Neues Board 2" }]), "Neues Board 3");
+gleich("Name wird aufgeräumt", regeln.boardName("  Kapitel   3 ", "Alt"), "Kapitel 3");
+gleich("Leerer Name behält den alten", regeln.boardName("   ", "Alt"), "Alt");
+gleich("Zu langer Name wird gekürzt", regeln.boardName("x".repeat(200), "Alt").length, regeln.BOARD_NAME_LAENGE);
 
 
 ausgabe.push(fehlschlaege === 0

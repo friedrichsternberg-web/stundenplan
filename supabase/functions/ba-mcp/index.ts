@@ -7,8 +7,9 @@
 
    Danach kann Claude im BA-Cockpit lesen und eintragen: offene Fragen,
    KI-Verzeichnis, Gespräche, Anhang, Termine, Etappen, Schritte, Quellen,
-   Zitate, Gliederung, Bausteine und Checklisten. Claude schreibt keine Texte für
-   die Arbeit; der Connector legt nur Einträge an, die Friedrich nennt.
+   Zitate, Gliederung, Bausteine, Checklisten, Notizen und Boards. In den
+   hochgeladenen PDFs sucht er nach Textstellen. Claude schreibt keine Texte
+   für die Arbeit; der Connector legt nur Einträge an, die Friedrich nennt.
 
    ANMELDUNG (OAuth 2.1, wie Claude es verlangt, Vorbild: planer-mcp)
 
@@ -311,11 +312,12 @@ type Bereich = {
   literatur?: true;       // Quellen und Zitate: Zahlen aus der Literatur sind erlaubt
 };
 
-/* Zusatzwissen, das manche Zeilen für ihre Anzeige brauchen: Quellen und
-   Etappen nach Kennung, Kapitel als "2.1 Titel" und die Schritte. */
+/* Zusatzwissen, das manche Zeilen für ihre Anzeige brauchen: Quellen,
+   Etappen und Boards nach Kennung, Kapitel als "2.1 Titel" und die Schritte. */
 type Daten = {
   quellen: Map<string, Record<string, unknown>>;
   etappen: Map<string, Record<string, unknown>>;
+  boards: Map<string, Record<string, unknown>>;
   kapitel: Map<string, string>;
   schritte: Record<string, unknown>[];
 };
@@ -573,16 +575,30 @@ const BEREICHE: Record<string, Bereich> = {
     zeile: z => String(z.wort),
     sortieren: "&order=wort",
   },
+  board: {
+    tabelle: "ba_boards", name: "Board", werkzeug: "board_anlegen",
+    beschreibung: "Board für Notizen, etwa je Thema oder Kapitel eines.",
+    felder: { name: { art: "text", text: "Name des Boards, kurz", pflicht: true } },
+    zeile: z => String(z.name),
+    sortieren: "&order=reihenfolge,erstellt_am",
+    anhaengen: "reihenfolge",
+  },
   notiz: {
     tabelle: "ba_notizen", name: "Notiz", werkzeug: "notiz_anlegen",
     beschreibung: "Notizfeld auf dem Notizbrett, für Gedanken und Brainstorming. Ein Gedanke je Feld, in Friedrichs Worten. Die App legt es unter die vorhandenen Felder.",
     felder: {
       text: { art: "lang", text: "Text der Notiz, Zeilenumbrüche sind erlaubt", pflicht: true },
       farbe: { art: "wahl", werte: ["weiss", "gelb", "gruen", "blau", "rosa"], text: "Farbe des Felds, Standard weiss" },
+      board_id: { art: "bezug", bezug: "board", text: "Kennung des Boards. Ohne Angabe landet die Notiz im ersten" },
     },
-    zeile: z => {
+    // Auf einem anderen Board sucht die App einen neuen Platz.
+    ergaenzen: (werte, alt) => {
+      if (alt && "board_id" in werte && werte.board_id !== alt.board_id) Object.assign(werte, { x: null, y: null });
+    },
+    zeile: (z, d) => {
       const text = String(z.text).replace(/\s*\n\s*/g, " / ");
-      return teile(text.length > 200 ? text.slice(0, 200) + " …" : text, z.farbe === "weiss" ? "" : z.farbe);
+      return teile(text.length > 200 ? text.slice(0, 200) + " …" : text, z.farbe === "weiss" ? "" : z.farbe,
+        d.boards.has(String(z.board_id)) ? "Board: " + d.boards.get(String(z.board_id))?.name : "");
     },
     sortieren: "&order=y,x,erstellt_am",
   },
@@ -592,7 +608,7 @@ const BEREICHE: Record<string, Bereich> = {
 const MEHRZAHL: Record<string, string> = {
   fragen: "frage", ki: "ki", gespraeche: "gespraech", anhang: "anhang", termine: "termin",
   etappen: "etappe", schritte: "schritt", quellen: "quelle", zitate: "zitat", gliederung: "gliederung",
-  bausteine: "baustein", checklisten: "checkpunkt", fuellwoerter: "fuellwort", notizen: "notiz",
+  bausteine: "baustein", checklisten: "checkpunkt", fuellwoerter: "fuellwort", boards: "board", notizen: "notiz",
 };
 function bereichFinden(name: unknown): [string, Bereich] {
   const schluessel = MEHRZAHL[String(name)] || String(name);
@@ -744,14 +760,15 @@ async function naechsteStelle(bereich: Bereich, werte: Record<string, unknown>, 
 async function datenFuer(schluessel: string, nutzer: string): Promise<Daten> {
   const laden = async (tabelle: string, fuer: string[]) => fuer.includes(schluessel) ? await zeilenLesen(tabelle, nutzer) : [];
   const nachKennung = (zeilen: Record<string, unknown>[]) => new Map(zeilen.map(z => [String(z.id), z]));
-  const [quellen, etappen, gliederung, schritte] = await Promise.all([
+  const [quellen, etappen, gliederung, schritte, boards] = await Promise.all([
     laden("ba_quellen", ["zitat"]),
     laden("ba_etappen", ["schritt"]),
     laden("ba_gliederung", ["schritt", "quelle", "zitat", "frage"]),
     laden("ba_schritte", ["etappe"]),
+    laden("ba_boards", ["notiz"]),
   ]);
   const kapitel = new Map(gliederungBaum(gliederung).map(({ punkt, nummer }) => [String(punkt.id), `${nummer} ${punkt.titel}`]));
-  return { quellen: nachKennung(quellen), etappen: nachKennung(etappen), kapitel, schritte };
+  return { quellen: nachKennung(quellen), etappen: nachKennung(etappen), boards: nachKennung(boards), kapitel, schritte };
 }
 
 /* Seiten der Gliederung, nach derselben Regel wie in der App
@@ -835,6 +852,227 @@ async function bereichLesen(schluessel: string, nutzer: string, suche = "") {
     : zeilen.map(z => `${bereich.zeile(z, daten)}${Array.isArray(z.bausteine) && z.bausteine.length ? " · Bausteine: " + z.bausteine.join(", ") : ""} [${z.id}]`);
   if (suche) text = text.filter(t => t.toLowerCase().includes(suche.toLowerCase()));
   return text.length ? text.join("\n") : "Keine Einträge.";
+}
+
+
+/* --- Suche in den PDFs der Quellen ---------------------------------------
+
+   Der folgende Teil ist bis auf die Typangaben eine Kopie aus
+   ba-cockpit/regeln/quellensuche.js, damit Claude dasselbe findet wie die
+   App. Änderungen gehören zuerst dorthin. Ob beide übereinstimmen, prüft
+   tests/test_ba_quellensuche_regeln.js. */
+
+/* Wörter bis zu dieser Länge gelten nur als ganzes Wort. Sonst fände "KI"
+   jedes "Kino". Längere finden auch zusammengesetzte Wörter: "Auslastung"
+   trifft "Kapazitätsauslastung". */
+const KURZES_WORT = 3;
+
+
+/* -------------------------------------------------------------------------
+   Suchtext
+
+   Klein geschrieben, ä als ae und ß als ss, Akzente weg, Satzzeichen und
+   Umbrüche als ein Leerzeichen, Worttrennungen am Zeilenende aufgelöst. Vorn
+   und hinten steht ein Leerzeichen, damit ganze Wörter erkennbar sind.
+
+   "von" und "bis" nennen zu jedem Zeichen seine Stelle im Original. Damit
+   lassen sich Treffer dort markieren.
+   ------------------------------------------------------------------------- */
+
+const UMLAUT_ERSATZ: any = { ä: "ae", ö: "oe", ü: "ue", ß: "ss", æ: "ae", œ: "oe", ø: "o" };
+
+/* Eine Trennung am Zeilenende: Danach geht es klein weiter. Bei "Besucher-
+   und Parkzahlen" gehört der Strich dagegen zum Wort. */
+const TRENNUNG = /^[-\u2010\u2011\u00AC\u00AD][^\S\n]*\n\s*(?=\p{Ll})(?!(?:und|oder|bzw|sowie|and|or)(?!\p{L}))/u;
+const UNSICHTBAR = /[\u00AD\u200B-\u200D\u2060\uFEFF]/;
+
+function suchtextMitStellen(text: any) {
+  let such = " ";
+  const von = [0], bis = [0];
+  const anhaengen = (zeichen: any, beginn: any, ende: any) => {
+    such += zeichen;
+    for (let i = 0; i < zeichen.length; i++) { von.push(beginn); bis.push(ende); }
+  };
+
+  let stelle = 0;
+  while (stelle < text.length) {
+    // Der häufigste Fall zuerst, sonst dauern ganze Bücher spürbar länger.
+    if (/[a-z0-9]/i.test(text[stelle]) && text[stelle + 1] !== "\u0308") {
+      anhaengen(text[stelle].toLowerCase(), stelle, ++stelle);
+      continue;
+    }
+
+    const trennung = /[-\u2010\u2011\u00AC\u00AD]/.test(text[stelle]) && /\p{L}/u.test(text[stelle - 1] || "")
+      ? TRENNUNG.exec(text.slice(stelle, stelle + 40)) : null;
+    if (trennung) { stelle += trennung[0].length; continue; }
+    if (UNSICHTBAR.test(text[stelle])) { stelle++; continue; }
+
+    // Manche PDFs setzen den Umlaut aus Buchstabe und Punkten zusammen, mal
+    // mit den Punkten dahinter, mal davor.
+    const zerlegt = /^(?:([aou])\u0308|\u00A8 ?([aou]))/i.exec(text.slice(stelle, stelle + 3));
+    if (zerlegt) {
+      anhaengen((zerlegt[1] || zerlegt[2]).toLowerCase() + "e", stelle, stelle + zerlegt[0].length);
+      stelle += zerlegt[0].length;
+      continue;
+    }
+
+    const zeichen = String.fromCodePoint(text.codePointAt(stelle));
+    const ende = stelle + zeichen.length;
+    const klein = zeichen.toLowerCase();
+    const einfach = UMLAUT_ERSATZ[klein] || klein.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+    if (/^[\p{L}\p{N}]+$/u.test(einfach)) anhaengen(einfach, stelle, ende);
+    else if (!/^\p{M}$/u.test(zeichen) && !such.endsWith(" ")) anhaengen(" ", stelle, ende);
+    stelle = ende;
+  }
+  if (!such.endsWith(" ")) anhaengen(" ", text.length, text.length);
+  return { such, von, bis };
+}
+
+const suchtext = (text: any) => suchtextMitStellen(String(text || "")).such;
+
+/* Macht aus kopiertem Text eine Zeile: Trennungen weg, Umbrüche als
+   Leerzeichen. Für eingefügte Textstellen und für Ausschnitte. "von" und
+   "bis" begrenzen auf einen Teil. Eine Trennung an dessen Rand fällt auch weg. */
+function zeilenVerbinden(text: any, von: any = 0, bis: any = text.length) {
+  let ergebnis = "";
+  for (let stelle = von; stelle < bis;) {
+    const trennung = /\p{L}/u.test(text[stelle - 1] || "") ? TRENNUNG.exec(text.slice(stelle, stelle + 40)) : null;
+    if (trennung) stelle += trennung[0].length;
+    else ergebnis += text[stelle++];
+  }
+  return ergebnis.replace(/\s+/g, " ");
+}
+
+
+/* -------------------------------------------------------------------------
+   Sucheingabe
+
+   Alle Wörter müssen auf derselben Seite vorkommen. Stehen sie dort genau so
+   hintereinander, zählt das als die gesuchte Stelle. Text in
+   Anführungszeichen muss immer genau so vorkommen.
+   null heißt: zu wenig zum Suchen.
+   ------------------------------------------------------------------------- */
+
+function sucheVerstehen(eingabe: any) {
+  const alsTeil = (wort: any) => wort.length <= KURZES_WORT ? ` ${wort} ` : wort;
+  const teile = [];
+  const rest = String(eingabe || "").replace(/["„“”»«]([^"„“”»«]+)["„“”»«]/g, (_, stelle) => {
+    const einfach = suchtext(stelle).trim();
+    if (einfach) teile.push(alsTeil(einfach));
+    return " ";
+  });
+  const genaue = teile.length;
+  const woerter = suchtext(rest).split(" ").filter(Boolean);
+  teile.push(...woerter.map(alsTeil));
+
+  const verschiedene = [...new Set(teile)];
+  if (!verschiedene.some(teil => teil.trim().length >= 2)) return null;
+  return { teile: verschiedene, stelle: !genaue && woerter.length > 1 ? woerter.join(" ") : null };
+}
+
+
+/* -------------------------------------------------------------------------
+   Fundstellen und Ausschnitt
+   ------------------------------------------------------------------------- */
+
+/* Alle Fundstellen als [{ von, bis, teil }] im Originaltext, nach Stelle
+   sortiert und ohne Überschneidung. Steht die ganze Wortfolge da, zählt nur
+   sie, sonst jedes Wort für sich. */
+function fundstellen(text: any, suche: any) {
+  const { such, von, bis } = suchtextMitStellen(text);
+  const gesucht = suche.stelle && such.includes(suche.stelle) ? [suche.stelle] : suche.teile;
+  const gefunden: any[] = [];
+  gesucht.forEach((teil: any, nummer: any) => {
+    const kern = teil.trim();
+    const versatz = teil.indexOf(kern);
+    // Zwei ganze Wörter hintereinander teilen sich das Leerzeichen.
+    for (let stelle = such.indexOf(teil); stelle >= 0; stelle = such.indexOf(teil, stelle + versatz + kern.length)) {
+      const anfang = stelle + versatz;
+      gefunden.push({ von: von[anfang], bis: bis[anfang + kern.length - 1], teil: nummer });
+    }
+  });
+  gefunden.sort((erste, zweite) => erste.von - zweite.von || zweite.bis - erste.bis);
+  const ergebnis: any[] = [];
+  for (const fund of gefunden) {
+    const letzter = ergebnis[ergebnis.length - 1];
+    if (letzter && fund.von < letzter.bis) letzter.bis = Math.max(letzter.bis, fund.bis);
+    else ergebnis.push({ ...fund });
+  }
+  return ergebnis;
+}
+
+/* Der Text rund um die beste Fundstelle als [{ text, treffer }]. Die beste
+   ist die, in deren Nähe die meisten verschiedenen Suchwörter stehen. */
+function ausschnitt(text: any, suche: any, laenge: any = 200) {
+  const funde = fundstellen(text, suche);
+  if (!funde.length) return [];
+  const vorlauf = Math.round(laenge * .3);
+  const inReichweite = (fund: any) => new Set(funde.filter(anderer => anderer.von >= fund.von && anderer.bis <= fund.von + laenge - vorlauf).map(anderer => anderer.teil)).size;
+  const beste = funde.reduce((bisher, fund) => inReichweite(fund) > inReichweite(bisher) ? fund : bisher);
+
+  // An Wortgrenzen beginnen und enden.
+  let anfang = Math.max(0, beste.von - vorlauf);
+  if (anfang > 0) anfang = Math.min(beste.von, anfang + Math.max(0, text.slice(anfang, beste.von).search(/\s/) + 1));
+  let ende = Math.min(text.length, Math.max(beste.bis, anfang + laenge));
+  if (ende < text.length) {
+    const letztesLeerzeichen = text.slice(beste.bis, ende).search(/\s\S*$/);
+    if (letztesLeerzeichen >= 0) ende = beste.bis + letztesLeerzeichen;
+  }
+
+  const teile: any[] = [];
+  const hinzufuegen = (von: any, bis: any, treffer: any) => { if (bis > von) teile.push({ text: zeilenVerbinden(text, von, bis), treffer }); };
+  let stelle = anfang;
+  for (const fund of funde) {
+    if (fund.von < stelle || fund.bis > ende) continue;
+    hinzufuegen(stelle, fund.von, false);
+    hinzufuegen(fund.von, fund.bis, true);
+    stelle = fund.bis;
+  }
+  hinzufuegen(stelle, ende, false);
+  if (anfang > 0) teile.unshift({ text: "… ", treffer: false });
+  if (ende < text.length) teile.push({ text: " …", treffer: false });
+  return teile;
+}
+
+/* --- Ende der Kopie --- */
+
+async function quellenDurchsuchen(nutzer: string, a: Record<string, unknown>) {
+  const suche = sucheVerstehen(String(a.suche ?? "").slice(0, 500));
+  if (!suche) throw new Error("suche: mindestens ein Wort mit zwei Zeichen.");
+  if (a.quelle_id && !ISTUUID.test(String(a.quelle_id))) throw new Error("quelle_id: UUID aus lesen erwartet.");
+  const [quellen, alleDateien] = await Promise.all([zeilenLesen("ba_quellen", nutzer), zeilenLesen("ba_quellen_dateien", nutzer)]);
+  const dateien = alleDateien.filter(datei => !a.quelle_id || datei.quelle_id === a.quelle_id);
+  const durchsuchbar = dateien.filter(datei => Number(datei.textseiten) > 0);
+  if (!durchsuchbar.length) return "Dazu gibt es keine durchsuchbare PDF.";
+
+  const funde = await rest("POST", "rpc/ba_quellen_suchen", { ...suche, je_datei: a.quelle_id ? 20 : 4, nutzer });
+  const abschnitte = durchsuchbar.map(datei => {
+    const seiten = funde.filter((fund: any) => fund.datei_id === datei.id);
+    if (!seiten.length) return "";
+    const quelle = quellen.find(eine => eine.id === datei.quelle_id);
+    const anzahl = Number(seiten[0].trefferseiten);
+    return [
+      `${belegKurz(quelle)} · ${quelle?.titel} · ${datei.name} · ${anzahl} ${anzahl === 1 ? "Seite" : "Seiten"} [${datei.quelle_id}]`,
+      ...seiten.map((fund: any) => `PDF-S. ${fund.seite}: ${ausschnitt(String(fund.text), suche, 400).map(teil => teil.text).join("")}`),
+    ].join("\n");
+  }).filter(Boolean);
+  return [
+    ...(abschnitte.length ? abschnitte : ["Nichts gefunden."]),
+    `Durchsucht: ${durchsuchbar.length} von ${dateien.length} PDFs.`,
+  ].join("\n\n");
+}
+
+/* Löscht PDFs aus dem Speicher, wie in der App vor der Quelle selbst. Ihre
+   Zeilen in der Datenbank verschwinden dann zusammen mit der Quelle. */
+async function pdfsLoeschen(nutzer: string, dateien: Record<string, unknown>[]) {
+  if (!dateien.length) return true;
+  const antwort = await fetch(`${URL_BASIS}/storage/v1/object/ba-quellen`, {
+    method: "DELETE",
+    headers: { apikey: DIENST_SCHLUESSEL, Authorization: `Bearer ${DIENST_SCHLUESSEL}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prefixes: dateien.map(datei => `${nutzer}/${datei.id}.pdf`) }),
+  });
+  await antwort.body?.cancel();
+  return antwort.ok;
 }
 
 
@@ -959,6 +1197,16 @@ const WERKZEUGE: Werkzeug[] = [
       return await bereichLesen(schluessel, nutzer, typeof a.suche === "string" ? a.suche.trim() : "");
     },
   },
+  {
+    name: "quellen_durchsuchen", title: "In den PDFs der Quellen suchen",
+    description: "Sucht Stichwörter oder eine Textstelle in allen hochgeladenen PDFs und nennt Quelle, PDF-Seite und den Text rundherum. Alle Wörter müssen auf derselben Seite stehen, Text in Anführungszeichen genau so. Gesucht wird nur der Wortlaut, also auch englische Begriffe und Synonyme probieren. Die PDF-Seite ist nicht immer die gedruckte Seitenzahl.",
+    inputSchema: OBJ({
+      suche: { type: "string", description: "Stichwörter oder Textstelle" },
+      quelle_id: { type: "string", description: "Optional: nur in dieser Quelle suchen, dafür mit mehr Treffern" },
+    }, ["suche"]),
+    annotations: LESEN,
+    ausfuehren: quellenDurchsuchen,
+  },
   ...Object.entries(BEREICHE).map(([schluessel, bereich]): Werkzeug => ({
     name: bereich.werkzeug, title: `${bereich.name} anlegen`,
     description: bereich.beschreibung,
@@ -1007,7 +1255,7 @@ const WERKZEUGE: Werkzeug[] = [
   },
   {
     name: "eintrag_loeschen", title: "Eintrag löschen",
-    description: "Löscht einen Eintrag. Bei Quellen auch ihre Zitate, bei Gliederungspunkten auch die Unterpunkte. Die Schritte einer Etappe bleiben erhalten. Nur nach ausdrücklicher Bestätigung durch Friedrich.",
+    description: "Löscht einen Eintrag. Bei Quellen auch ihre Zitate und PDFs, bei Gliederungspunkten auch die Unterpunkte, bei Boards auch ihre Notizen. Die Schritte einer Etappe bleiben erhalten. Nur nach ausdrücklicher Bestätigung durch Friedrich.",
     inputSchema: OBJ({
       bereich: { type: "string", enum: Object.keys(MEHRZAHL) },
       kennung: { type: "string", description: "Kennung aus lesen" },
@@ -1018,6 +1266,8 @@ const WERKZEUGE: Werkzeug[] = [
       const kennung = String(a.kennung || "");
       if (!ISTUUID.test(kennung)) throw new Error("kennung: UUID aus lesen erwartet.");
       const daten = await datenFuer(schluessel, nutzer);
+      const pdfs = schluessel === "quelle" ? await zeilenLesen("ba_quellen_dateien", nutzer, `&quelle_id=eq.${kennung}`) : [];
+      if (!await pdfsLoeschen(nutzer, pdfs)) throw new Error("Nichts gelöscht: Die PDF ließ sich nicht löschen. Bitte erneut versuchen.");
       const geloescht = await rest("DELETE", `${bereich.tabelle}?user_id=eq.${nutzer}&id=eq.${kennung}`);
       if (!geloescht.length) throw new Error(`Kein ${bereich.name} mit dieser Kennung.`);
       return `${bereich.name} gelöscht: ${bereich.zeile(geloescht[0], daten)}`;
@@ -1041,6 +1291,7 @@ const ANLEITUNG = [
   "- „Füge diese Quelle hinzu“ (Link, DOI, Titelblatt oder PDF): Lies die Angaben dort ab und trage alle ein, die belegt sind. Fehlt etwas, lass das Feld leer und nenne es. Passt ein Theorie-Baustein eindeutig, ordne ihn zu. Bei Internetquellen ist das Abrufdatum heute.",
   "- Vor dem Ergänzen sieh dir den Eintrag mit lesen und seiner kennung an. Überschreibe nichts, was Friedrich nicht genannt hat.",
   "- Brauchst du eine Kennung (Quelle für ein Zitat, übergeordneter Gliederungspunkt), hole sie mit lesen.",
+  "- Fragt Friedrich, wo etwas in seinen Quellen steht, nimm quellen_durchsuchen und nenne Quelle und PDF-Seite. Vor einem Zitat muss er die gedruckte Seitenzahl prüfen, sie weicht oft von der PDF-Seite ab.",
   "- Seitenangaben nie mit „ff.“, sondern als Bereich (seite_von, seite_bis).",
   "- Hilfst du Friedrich mit KI bei Recherche, Rechtschreibung oder Formatierung, biete an, den Einsatz im KI-Verzeichnis einzutragen.",
   "- Bestätige knapp, was du angelegt hast. Antworte auf Deutsch, ohne Markdown.",
@@ -1067,7 +1318,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.4.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.5.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

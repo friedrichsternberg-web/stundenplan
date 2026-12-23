@@ -86,6 +86,10 @@ echo "== BA-Cockpit: Kurzbelege, Verzeichnis, Zotero =="
 osascript -l JavaScript tests/test_ba_literatur_regeln.js
 
 echo
+echo "== BA-Cockpit: PDFs und Suche in allen Quellen =="
+osascript -l JavaScript tests/test_ba_quellensuche_regeln.js
+
+echo
 echo "== BA-Cockpit: Gliederung und Stilcheck =="
 osascript -l JavaScript tests/test_ba_schreiben_regeln.js
 

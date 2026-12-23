@@ -26,13 +26,17 @@
      nachSpeichern(eintrag, werte, kontext)     (optional, für Felder mit speichern: false),
      nachAenderung(eintraege)                   (optional, etwa um eine Auswertung neu zu zeichnen),
      zusatzKnoepfe(eintrag, werkzeug)           (optional, weitere Knöpfe im Formular),
+     zeilenZusatz(eintrag)                      (optional, ein Element rechts neben der Zeile, etwa ein Link),
+     vorLoeschen(eintrag)                       (optional, false bricht das Löschen ab),
      laden(kontext)                             (optional, statt die Tabelle selbst zu laden),
    }
 
    Arten von Feldern:
      text, mehrzeilig, datum, zahl, auswahl, haken,
      personen  ("Nachname, Vorname; …", gespeichert als Liste),
-     mehrfach  (mehrere Optionen zum Antippen, gespeichert als Liste).
+     mehrfach  (mehrere Optionen zum Antippen, gespeichert als Liste),
+     eigen     (das Modul baut das Feld selbst: bauen(eintrag, werkzeug)
+                gibt { huelle, wertLesen } zurück).
 
    "optionen" darf auch eine Funktion sein, die die Liste liefert. Sie
    bekommt den bearbeiteten Eintrag. So stehen etwa die Quellen zur
@@ -162,6 +166,8 @@ function eintragslisteZeichnen(bereich, kontext, einstellung, zustand) {
 function eintragszeile(werkzeug, eintrag) {
   const { einstellung, zustand, kontext } = werkzeug;
   let knopf = zeilenknopf(werkzeug, eintrag);
+  const zusatz = einstellung.zeilenZusatz && einstellung.zeilenZusatz(eintrag);
+  if (zusatz) return element("div", { klasse: "hakenzeile" }, knopf, zusatz);
   if (!einstellung.schnellHaken) return knopf;
 
   const { feld, beschriftung, ergaenzen } = einstellung.schnellHaken;
@@ -294,7 +300,9 @@ function eintragsformular(werkzeug, eintrag) {
   let gespeichert = eintrag.id ? eintrag : null;
 
   // Zu jedem Feld merken: das Eingabeelement und wie sein Wert gelesen wird.
-  const eingaben = einstellung.felder.map(feld => ({ feld, ...feldBauen(feld, eintrag[feld.name], zustand.eintraege, eintrag) }));
+  const eingaben = einstellung.felder.map(feld => ({ feld, ...(feld.art === "eigen"
+    ? feld.bauen(eintrag, werkzeug)
+    : feldBauen(feld, eintrag[feld.name], zustand.eintraege, eintrag)) }));
 
   function alleWerte() {
     const werte = {};
@@ -378,7 +386,8 @@ function eintragsformular(werkzeug, eintrag) {
 
   async function loeschen() {
     if (!confirm("„" + einstellung.zeile(eintrag).titel + "“ löschen?")) return;
-    const ok = await werkzeug.speichern(kontext.datenbank.from(einstellung.tabelle).delete().eq("id", eintrag.id));
+    const ok = (!einstellung.vorLoeschen || await einstellung.vorLoeschen(eintrag))
+      && await werkzeug.speichern(kontext.datenbank.from(einstellung.tabelle).delete().eq("id", eintrag.id));
     if (!ok) {
       meldung.textContent = "Nicht gelöscht. Bitte erneut versuchen.";
       return;

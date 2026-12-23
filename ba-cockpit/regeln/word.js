@@ -306,3 +306,28 @@ function wordAbgleich(kapitel, punkte, neueKennung) {
   }
   return { zeilen, neu, fehlt, zuordnung };
 }
+
+
+/* -------------------------------------------------------------------------
+   In Word öffnen
+
+   Eine Webseite darf Word nur mit einer Internetadresse starten, nicht mit
+   einem Pfad auf der Festplatte. Diese Adresse hat jede Datei in OneDrive.
+   Word gibt sie unter Datei > Informationen > Pfad kopieren heraus.
+   ------------------------------------------------------------------------- */
+
+/* Prüft, was aus Word kopiert wurde. Ergebnis: { adresse } oder { fehler }. */
+function wordAdressePruefen(eingabe) {
+  const text = eingabe.trim().replace(/^["„“]+|["“”]+$/g, "").trim();
+  if (/^([a-z]:\\|\\\\|\/|file:)/i.test(text)) return { fehler: "Das ist ein Pfad auf dem PC. Die Datei muss in OneDrive liegen." };
+  let adresse;
+  try { adresse = new URL(text); } catch { return { fehler: "Das ist keine Adresse. Bitte den Pfad aus Word einfügen." }; }
+  if (adresse.protocol !== "https:") return { fehler: "Die Adresse muss mit https:// beginnen." };
+  // Ein Freigabelink führt in den Browser, nicht zur Datei.
+  if (!/\.docx$/i.test(adresse.pathname)) return { fehler: "Das ist ein Freigabelink. Bitte in Word „Pfad kopieren“ verwenden." };
+  // "?web=1" würde Word im Browser öffnen.
+  return { adresse: adresse.origin + adresse.pathname.replaceAll("|", "%7C") };
+}
+
+/* Mit "ofe" öffnet Word die Datei zum Bearbeiten, "u" kündigt die Adresse an. */
+const wordStartlink = adresse => "ms-word:ofe|u|" + adresse;

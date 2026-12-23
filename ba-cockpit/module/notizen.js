@@ -1,18 +1,20 @@
 /* =========================================================================
-   Modul Notizen (#/notizen)
+   Modul Notizen (#/notizen/<Kennung des Boards>)
 
-   Ein Brett für Gedanken. Am PC: auf eine freie Stelle klicken und
+   Boards für Gedanken. Links steht eine Spalte mit allen Boards, am iPhone
+   eine Reihe darüber. Am PC: auf eine freie Stelle klicken und
    losschreiben, am Kopf eines Felds ziehen verschiebt es, am rechten Rand
    ziehen ändert die Breite. Am iPhone stehen dieselben Felder untereinander.
 
    Gespeichert wird von selbst. Leere Felder verschwinden beim Verlassen.
+   Zieht man eine Notiz auf ein anderes Board in der Spalte, wandert sie dorthin.
    Raster und Aufräumen stehen in regeln/notizen.js.
    ========================================================================= */
 
 "use strict";
 
 const NOTIZ_FARBNAMEN = { weiss: "Weiß", gelb: "Gelb", gruen: "Grün", blau: "Blau", rosa: "Rosa" };
-const NOTIZ_SPALTEN = "id, erstellt_am, text, farbe, x, y, breite";
+const NOTIZ_SPALTEN = "id, erstellt_am, board_id, text, farbe, x, y, breite";
 const NOTIZEN_ALS_BRETT = window.matchMedia("(min-width: 768px)");
 
 const MODUL_NOTIZEN = {
@@ -84,7 +86,7 @@ function notizenVergessen() {
   notizenOffen.clear();
   notizenZiel = null;
   notizenGescheitert = false;
-  notizenStelle = { links: 0, oben: 0 };
+  notizenStellen.clear();
 }
 
 document.addEventListener("visibilitychange", () => { if (document.hidden && notizenOffen.size) notizenSpeichern(); });
@@ -99,8 +101,11 @@ window.addEventListener("beforeunload", ereignis => {
    Anzeigen
    ------------------------------------------------------------------------- */
 
-/* Wohin das Brett gescrollt war, damit es beim Neuzeichnen dort bleibt. */
-let notizenStelle = { links: 0, oben: 0 };
+/* Wohin jedes Board gescrollt war, damit es beim Zurückkommen dort steht. */
+const notizenStellen = new Map();
+
+const MERKPLATZ_BOARD = "ba-cockpit-board";
+const BOARD_SPALTEN = "id, erstellt_am, name, reihenfolge";
 
 async function notizenZeigen(bereich, kontext) {
   notizenZiel = { datenbank: kontext.datenbank, hinweisZeigen };
@@ -108,23 +113,183 @@ async function notizenZeigen(bereich, kontext) {
 
   // Erst schreiben, dann lesen, sonst käme der alte Text zurück.
   await notizenSpeichern();
-  const { data, error: fehler } = await kontext.datenbank.from("ba_notizen").select(NOTIZ_SPALTEN);
+  const [boards, geladen] = await Promise.all([
+    boardsLaden(kontext),
+    kontext.datenbank.from("ba_notizen").select(NOTIZ_SPALTEN),
+  ]);
   if (!kontext.istNochAktuell()) return;
-  if (fehler) {
+  if (!boards || geladen.error) {
     if (!kontext.aktualisieren) bereich.replaceChildren(element("p", { klasse: "meldung fehler" }, "Laden fehlgeschlagen."));
     return;
   }
 
   // Was sich nicht speichern ließ, gilt trotzdem.
-  const notizen = new Map(data.map(notiz => [notiz.id, notiz]));
+  const notizen = new Map(geladen.data.map(notiz => [notiz.id, notiz]));
   for (const [id, { neu, felder }] of notizenOffen) {
-    if (neu || notizen.has(id)) notizen.set(id, { id, erstellt_am: "", x: null, y: null, ...notizen.get(id), ...felder });
+    if (neu || notizen.has(id)) notizen.set(id, { id, erstellt_am: "", board_id: null, x: null, y: null, ...notizen.get(id), ...felder });
+  }
+  // Notizen ohne Board gehören ins erste.
+  for (const notiz of notizen.values()) {
+    if (notiz.board_id) continue;
+    notiz.board_id = boards[0].id;
+    notizMerken(notiz.id, { board_id: notiz.board_id });
   }
 
-  notizbrettBauen(bereich, notizen, kontext);
+  boardsZeigen(bereich, boards, notizen, kontext);
 }
 
-function notizbrettBauen(bereich, notizen, kontext) {
+/* Beim ersten Mal entsteht ein Board. null bei einem Fehler. */
+async function boardsLaden(kontext) {
+  const { data: boards, error: fehler } = await kontext.datenbank.from("ba_boards").select(BOARD_SPALTEN);
+  if (fehler) return null;
+  if (boards.length) return boardsSortieren(boards);
+  const { data: erstes, error: anlegeFehler } = await kontext.datenbank.from("ba_boards")
+    .insert({ name: "Allgemein", reihenfolge: 1 }).select(BOARD_SPALTEN).single();
+  return anlegeFehler ? null : [erstes];
+}
+
+
+/* -------------------------------------------------------------------------
+   Die Spalte mit den Boards
+
+   "alle" enthält die Notizen aller Boards. So wechselt das Board ohne
+   Laden. Das offene Board steht in der Adresse, die Zurück-Taste geht also
+   zum vorigen.
+   ------------------------------------------------------------------------- */
+
+function boardsZeigen(bereich, boards, alle, kontext) {
+  const spalte = element("nav", { klasse: "boards", "aria-label": "Boards" });
+  const platz = element("div", { klasse: "boardplatz" });
+  bereich.replaceChildren(element("div", { klasse: "notizseite" }, spalte, platz));
+  let offen = boardWaehlen(boards, kontext.eintrag || kontext.unterseite, localStorage.getItem(MERKPLATZ_BOARD));
+  let umbenannt = null; // Das Board, dessen Name gerade bearbeitet wird
+
+  const adresse = board => "#/notizen/" + board.id;
+  const anzahl = board => [...alle.values()].filter(notiz => notiz.board_id === board.id && !notiz.entwurf).length;
+
+  function oeffnen(board, { verlauf = true } = {}) {
+    offen = board;
+    localStorage.setItem(MERKPLATZ_BOARD, board.id);
+    history[verlauf ? "pushState" : "replaceState"](null, "", adresse(board));
+    spalteZeichnen();
+    brettZeichnen();
+  }
+
+  function brettZeichnen() {
+    notizbrettBauen(platz, alle, offen, kontext, {
+      nachAenderung: spalteZeichnen,
+      boardUnter: (x, y) => {
+        const ziel = document.elementFromPoint(x, y)?.closest("[data-board]");
+        for (const zeile of spalte.querySelectorAll(".ziel")) zeile.classList.remove("ziel");
+        if (!ziel || !spalte.contains(ziel) || ziel.dataset.board === offen.id) return null;
+        ziel.classList.add("ziel");
+        return ziel.dataset.board;
+      },
+    });
+  }
+
+  function spalteZeichnen() {
+    // Solange ein Name bearbeitet wird, bleibt das Feld stehen.
+    if (umbenannt && spalte.querySelector("input:focus")) return;
+    spalte.replaceChildren(
+      ...boards.map(board => board === umbenannt ? namensfeld(board) : zeile(board)),
+      element("button", { type: "button", klasse: "zweitrangig boardneu", beiKlick: anlegen }, "+ Neues Board"));
+    const aktive = spalte.querySelector("[aria-current], input");
+    // Am iPhone ist die Reihe breiter als der Bildschirm.
+    if (aktive && spalte.scrollWidth > spalte.clientWidth) spalte.scrollLeft = aktive.parentElement.offsetLeft - 16;
+  }
+
+  function zeile(board) {
+    const link = element("a", { klasse: "boardlink", href: adresse(board), ...(board === offen ? { "aria-current": "page" } : {}) },
+      element("span", {}, board.name),
+      anzahl(board) ? element("span", { klasse: "leise klein" }, String(anzahl(board))) : null);
+    link.addEventListener("click", ereignis => {
+      if (ereignis.ctrlKey || ereignis.metaKey || ereignis.shiftKey) return; // In neuem Tab öffnen
+      ereignis.preventDefault();
+      if (board !== offen) oeffnen(board);
+    });
+    link.addEventListener("dblclick", () => umbenennen(board));
+    return element("div", { klasse: "board", "data-board": board.id }, link,
+      board === offen
+        ? element("button", { type: "button", klasse: "boardstift", "aria-label": `${board.name} bearbeiten`, beiKlick: () => umbenennen(board) }, symbol("schreiben"))
+        : null);
+  }
+
+  function umbenennen(board) {
+    umbenannt = board;
+    spalteZeichnen();
+    const feld = spalte.querySelector("input");
+    feld.focus();
+    feld.select();
+  }
+
+  function namensfeld(board) {
+    const feld = element("input", { type: "text", "aria-label": "Name des Boards", maxlength: String(BOARD_NAME_LAENGE), enterkeyhint: "done" });
+    feld.value = board.name;
+    let verworfen = false;
+    const fertig = () => {
+      if (umbenannt !== board) return;
+      umbenannt = null;
+      const name = verworfen ? board.name : boardName(feld.value, board.name);
+      const bisher = board.name;
+      board.name = name;
+      spalteZeichnen();
+      if (name !== bisher) nameSpeichern(board, bisher);
+    };
+    feld.addEventListener("keydown", ereignis => {
+      if (ereignis.key === "Escape") verworfen = true;
+      if (ereignis.key === "Enter" || ereignis.key === "Escape") feld.blur();
+    });
+    const weg = boards.length > 1
+      ? element("button", { type: "button", klasse: "boardweg", "aria-label": "Board löschen", beiKlick: () => loeschen(board) }, "×") : null;
+    const huelle = element("div", { klasse: "board bearbeitet", "data-eingabe-offen": "" }, feld, weg);
+    huelle.addEventListener("focusout", ereignis => { if (!huelle.contains(ereignis.relatedTarget)) fertig(); });
+    // Safari gibt einem angetippten Knopf keinen Fokus. Ohne das wäre er
+    // schon weg, bevor der Klick ankommt.
+    weg?.addEventListener("pointerdown", ereignis => ereignis.preventDefault());
+    return huelle;
+  }
+
+  async function nameSpeichern(board, bisher) {
+    const { error: fehler } = await kontext.datenbank.from("ba_boards").update({ name: board.name }).eq("id", board.id);
+    if (!fehler) return;
+    board.name = bisher;
+    if (!kontext.istNochAktuell()) return;
+    spalteZeichnen();
+    hinweisZeigen("Name nicht gespeichert. Bitte erneut versuchen.");
+  }
+
+  async function anlegen() {
+    const board = { id: crypto.randomUUID(), name: boardNeuerName(boards), reihenfolge: Math.max(0, ...boards.map(anderes => anderes.reihenfolge)) + 1 };
+    const { error: fehler } = await kontext.datenbank.from("ba_boards").insert(board);
+    if (!kontext.istNochAktuell()) return;
+    if (fehler) { hinweisZeigen("Board nicht angelegt. Bitte erneut versuchen."); return; }
+    boards.push(board);
+    oeffnen(board);
+    umbenennen(board);
+  }
+
+  async function loeschen(board) {
+    const notizen = anzahl(board);
+    if (!confirm(`Board „${board.name}“${notizen ? ` mit ${notizen === 1 ? "einer Notiz" : notizen + " Notizen"}` : ""} löschen?`)) return;
+    await notizenSpeichern(); // Damit kein Speichern das Löschen überholt.
+    const { error: fehler } = await kontext.datenbank.from("ba_boards").delete().eq("id", board.id);
+    if (!kontext.istNochAktuell()) return;
+    if (fehler) { hinweisZeigen("Nicht gelöscht. Bitte erneut versuchen."); return; }
+    for (const [id, notiz] of alle) if (notiz.board_id === board.id) { alle.delete(id); notizenOffen.delete(id); }
+    const stelle = boards.indexOf(board);
+    boards.splice(stelle, 1);
+    umbenannt = null;
+    oeffnen(boards[Math.min(stelle, boards.length - 1)], { verlauf: false });
+  }
+
+  oeffnen(offen, { verlauf: false });
+}
+
+/* Zeichnet ein Board. "alle" sind die Notizen aller Boards, Änderungen
+   landen auch dort. */
+function notizbrettBauen(bereich, alle, board, kontext, { nachAenderung, boardUnter }) {
+  const notizen = new Map([...alle].filter(([, notiz]) => notiz.board_id === board.id));
   const alsBrett = NOTIZEN_ALS_BRETT.matches;
   const kaesten = new Map();
   let oberste = 1;
@@ -229,7 +394,10 @@ function notizbrettBauen(bereich, notizen, kontext) {
       if (notiz.entwurf && !notiz.text.trim()) return;
       const { entwurf, erstellt_am, id, ...alles } = notiz;
       notizMerken(id, entwurf ? alles : felder, { neu: !!entwurf, warten });
+      if (!entwurf) return;
       delete notiz.entwurf;
+      alle.set(id, notiz);
+      nachAenderung();
     }
 
     /* Das Textfeld ist immer so hoch wie sein Text. */
@@ -262,37 +430,62 @@ function notizbrettBauen(bereich, notizen, kontext) {
 
     async function entfernen({ still = false } = {}) {
       if (!still && notiz.text.trim() && !confirm("Notiz löschen?")) return;
+      herausnehmen();
+      if (notiz.entwurf) return;
+      alle.delete(notiz.id);
+      nachAenderung();
+
+      await notizenSpeichern(); // Damit kein Speichern das Löschen überholt.
+      notizenOffen.delete(notiz.id);
+      const { error: fehler } = await kontext.datenbank.from("ba_notizen").delete().eq("id", notiz.id);
+      if (!fehler || !kontext.istNochAktuell()) return;
+      alle.set(notiz.id, notiz);
+      nachAenderung();
+      hinweisZeigen("Nicht gelöscht. Bitte erneut versuchen.");
+      if (!brett.isConnected) return; // Inzwischen ist ein anderes Board offen.
+      notizen.set(notiz.id, notiz);
+      aufnehmen(notiz);
+    }
+
+    function herausnehmen() {
       notizen.delete(notiz.id);
       kaesten.delete(notiz.id);
       brett.removeAttribute("data-eingabe-offen");
       kasten.remove();
       rueckgaengigVerwerfen();
       flaecheAnpassen();
-      if (notiz.entwurf) return;
+    }
 
-      await notizenSpeichern(); // Damit kein Speichern das Löschen überholt.
-      notizenOffen.delete(notiz.id);
-      const { error: fehler } = await kontext.datenbank.from("ba_notizen").delete().eq("id", notiz.id);
-      if (!fehler || !kontext.istNochAktuell()) return;
-      notizen.set(notiz.id, notiz);
-      aufnehmen(notiz);
-      hinweisZeigen("Nicht gelöscht. Bitte erneut versuchen.");
+    /* Auf dem anderen Board bekommt die Notiz einen freien Platz. */
+    function umziehen(zielboard) {
+      Object.assign(notiz, { board_id: zielboard, x: null, y: null });
+      sichern({ board_id: zielboard, x: null, y: null });
+      herausnehmen();
+      nachAenderung();
     }
 
     if (alsBrett) {
+      let zielboard = null;
       ziehen(griff, ereignis => {
         const start = flaeche.getBoundingClientRect();
         const abstand = { x: ereignis.clientX - start.left - notiz.x, y: ereignis.clientY - start.top - notiz.y };
         kasten.style.zIndex = ++oberste;
         return lage => {
+          zielboard = notiz.entwurf ? null : boardUnter(lage.clientX, lage.clientY);
+          kasten.classList.toggle("wandert", !!zielboard);
           const jetzt = flaeche.getBoundingClientRect();
           notiz.x = notizEinrasten(lage.clientX - jetzt.left - abstand.x);
           notiz.y = notizEinrasten(lage.clientY - jetzt.top - abstand.y);
           hinlegen(notiz);
           flaecheAnpassen();
-          kasten.scrollIntoView({ block: "nearest", inline: "nearest" });
+          if (!zielboard) kasten.scrollIntoView({ block: "nearest", inline: "nearest" });
         };
-      }, () => { rueckgaengigVerwerfen(); sichern({ x: notiz.x, y: notiz.y }); });
+      }, () => {
+        kasten.classList.remove("wandert");
+        if (zielboard) { umziehen(zielboard); return; }
+        rueckgaengigVerwerfen();
+        sichern({ x: notiz.x, y: notiz.y });
+      });
 
       ziehen(rand, ereignis => {
         const abstand = ereignis.clientX - notiz.breite;
@@ -359,7 +552,7 @@ function notizbrettBauen(bereich, notizen, kontext) {
   /* --- Neue Felder -------------------------------------------------------------- */
 
   function anlegen(x, y) {
-    const notiz = { id: crypto.randomUUID(), erstellt_am: "", text: "", farbe: "weiss", x, y, breite: NOTIZ_BREITE, entwurf: true };
+    const notiz = { id: crypto.randomUUID(), erstellt_am: "", board_id: board.id, text: "", farbe: "weiss", x, y, breite: NOTIZ_BREITE, entwurf: true };
     notizen.set(notiz.id, notiz);
     const kasten = aufnehmen(notiz);
     kasten.classList.add("neu");
@@ -401,7 +594,7 @@ function notizbrettBauen(bereich, notizen, kontext) {
       // Der Cursor soll dort stehen, wo geklickt wurde, also etwas versetzt.
       anlegen(notizEinrasten(ereignis.clientX - rahmen.left - 14), notizEinrasten(ereignis.clientY - rahmen.top - 38));
     });
-    brett.addEventListener("scroll", () => { notizenStelle = { links: brett.scrollLeft, oben: brett.scrollTop }; });
+    brett.addEventListener("scroll", () => { notizenStellen.set(board.id, { links: brett.scrollLeft, oben: brett.scrollTop }); });
   }
 
 
@@ -412,7 +605,8 @@ function notizbrettBauen(bereich, notizen, kontext) {
   for (const kasten of kaesten.values()) kasten.hoeheAnpassen();
   if (alsBrett) umlegen(notizenPlatzieren(mitHoehe(), brett.clientWidth), false);
   flaecheAnpassen();
-  brett.scrollTo(notizenStelle.links, notizenStelle.oben);
+  const stelle = notizenStellen.get(board.id) || { links: 0, oben: 0 };
+  brett.scrollTo(stelle.links, stelle.oben);
 
   // Wird die Liste schmaler, etwa beim Drehen, brechen die Texte anders um.
   if (!alsBrett) {

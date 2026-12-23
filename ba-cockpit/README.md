@@ -14,10 +14,10 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 | Modul | Inhalt |
 |---|---|
 | Cockpit | Übersicht: Countdown mit laufenden Etappen, die drei nächsten Schritte, „Hakt gerade“, Kapitel mit Seiten, Termine, Abgabe-Checkliste. Fahrplan: Etappen mit Schritten |
-| Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau |
+| Literatur | Quellen, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau, PDFs hochladen, lesen und durchsuchen |
 | Schreiben | Gliederung mit Seitenregeln und einer Seite je Kapitel, Leseansicht der Word-Datei, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
 | Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
-| Notizen | Brett für Gedanken: Notizfelder nebeneinander, am iPhone untereinander |
+| Notizen | Mehrere Boards für Gedanken, links als Spalte. Je Board Notizfelder nebeneinander, am iPhone untereinander |
 
 ## Verhalten
 
@@ -44,7 +44,7 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
   haben oder dort ein Zitat von ihnen steht. Die Regeln stehen in
   `regeln/kapitel.js`.
 - **Word:** Unter *Schreiben → Word* wird die Datei der Arbeit einmal
-  ausgewählt. Chrome und Edge am PC merken sie sich, die App sieht alle fünf
+  ausgewählt. Chrome und Edge am PC merken sie sich, die App sieht alle zwei
   Sekunden nach, ob sie neu gespeichert wurde. Safari und Firefox können das
   nicht, dort öffnet man sie von Hand. Die App liest nur und ändert die Datei
   nie. Die Datei selbst bleibt im Browser des Geräts und wird beim Abmelden
@@ -56,6 +56,10 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
     folgen Titel, Reihenfolge und Ist-Seiten von selbst. Soll-Seiten und Status
     bleiben. Fehlt ein Kapitel in Word, bleibt es in der App stehen. Eine
     ältere Fassung ändert nichts.
+  - *In Word öffnen* startet Word mit der Arbeit. Das geht nur, wenn die Datei
+    in OneDrive liegt. Einmalig in Word *Datei → Informationen → Pfad kopieren*
+    und in der App einfügen. Änderungen erscheinen, sobald Word gespeichert hat
+    und OneDrive die Datei auf diesem PC aktualisiert hat.
   - Die Ansicht zeigt den Text Seite für Seite wie in Word, aber mit
     einheitlicher Schrift. Sie ist kein Druckbild.
   - Die Regeln stehen in `regeln/word.js`, das Lesen in `bausteine/word_*.js`.
@@ -64,6 +68,23 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
   auf 20 Pixel ein und speichert sich selbst. Leere Felder verschwinden.
   *Aufräumen* rückt die Felder in Spalten und lässt sich zurücknehmen.
   Raster und Anordnung stehen in `regeln/notizen.js`.
+- **Boards:** Der Stift am offenen Board benennt es um oder löscht es, ein
+  Doppelklick auf den Namen auch. Zieht man eine Notiz auf ein anderes Board in
+  der Spalte, wandert sie dorthin. Mit einem Board verschwinden seine Notizen.
+  Notizen ohne Board nimmt die App ins erste auf.
+- **PDFs der Quellen:** Unter *Literatur → Quellen* mit *PDF* auswählen, ins
+  Fenster ziehen oder im Formular einer Quelle anhängen, bis 50 MB je Datei.
+  Die App schlägt die passende Quelle vor. Word-Dateien vorher als PDF
+  speichern.
+  - Die Dateien liegen im privaten Speicher `ba-quellen` bei Supabase, nur für
+    das eigene Konto lesbar. Der kostenlose Plan hat insgesamt 1 GB.
+  - Die Suche geht über alle PDFs. Alle Wörter müssen auf derselben Seite
+    stehen, Text in Anführungszeichen genau so. Groß und klein, Umlaute und
+    Worttrennungen spielen keine Rolle. Reine Scans enthalten keinen Text und
+    sind nicht durchsuchbar.
+  - Gelesen und angezeigt werden sie mit pdf.js von Mozilla, das erst beim
+    ersten PDF geladen wird. Die Regeln stehen in `regeln/quellensuche.js` und
+    noch einmal im Connector.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
@@ -71,6 +92,7 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 - **Sicherung:** *Sichern* in den Einstellungen (Zahnrad oben rechts) lädt alle Einträge als JSON-Datei. Das
   Datum der letzten Sicherung merkt sich jedes Gerät für sich. Eine neue
   Tabelle muss in `regeln/sicherung.js` stehen, sonst schlägt der Test fehl.
+  Die PDFs selbst und ihr Text sind nicht dabei.
 - **Darstellung:** In den Einstellungen Auto, Hell oder Dunkel. Auto folgt dem
   Gerät. Die Auswahl gilt je Gerät (`farbschema.js`). Alle Farben und das Glas
   stehen oben in `style.css`.
@@ -85,13 +107,15 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 
 Mit dem Connector kann Claude im Gespräch direkt eintragen, ergänzen und
 abhaken: Quellen, Zitate, Etappen, Schritte, Termine, Fragen,
-Gliederungspunkte, Checklisten, Gespräche, Anhang und KI-Einträge.
+Gliederungspunkte, Checklisten, Gespräche, Anhang, KI-Einträge, Notizen und
+Boards. Außerdem durchsucht er die hochgeladenen PDFs.
 
 Beispiele:
 
 - „Füge diese Quelle hinzu: https://doi.org/…“
 - „Ergänze bei Kemperman die Seitenzahlen 45 bis 48.“
 - „Hake ‚Forschungsfrage formulieren‘ ab.“
+- „In welchen Quellen steht etwas zu Warteschlangen?“
 - „Neuer Schritt: Messplan zeigen, fällig am 15. März, Etappe Methodik.“
 
 1. claude.ai öffnen, dann *Einstellungen → Connectors → Eigenen Connector hinzufügen*.
@@ -131,6 +155,9 @@ Die Migrationen liegen in `datenbank/`:
 6. `006_kapitel.sql`: Kapitel für Zitate und Fragen
 7. `007_word.sql`: Stand der Word-Datei und Kennung aus Word je Kapitel
 8. `008_notizen.sql`: Notizbrett
+9. `009_quellen_dateien.sql`: Speicher für PDFs, ihr Text und die Suche
+10. `010_boards.sql`: mehrere Boards für Notizen
+11. `011_word_adresse.sql`: Adresse der Arbeit in OneDrive
 
 ## Tests
 

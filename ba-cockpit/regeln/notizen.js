@@ -1,5 +1,5 @@
 /* =========================================================================
-   Regeln für das Notizbrett: Raster, Reihenfolge und Aufräumen
+   Regeln für die Notizen: Boards, Raster, Reihenfolge und Aufräumen
 
    Ein Feld ist { id, x, y, breite, hoehe, erstellt_am }. Die Höhe misst die
    Oberfläche, weil sie vom Text abhängt. x und y sind leer, solange ein
@@ -75,3 +75,30 @@ function notizenPlatzieren(notizen, brettbreite) {
   }
   return plaetze;
 }
+
+
+/* -------------------------------------------------------------------------
+   Boards
+   ------------------------------------------------------------------------- */
+
+const BOARD_NAME_LAENGE = 60;
+
+const boardsSortieren = boards => [...boards].sort((erstes, zweites) =>
+  erstes.reihenfolge - zweites.reihenfolge || (erstes.erstellt_am || "").localeCompare(zweites.erstellt_am || ""));
+
+/* Welches Board ist offen? Zuerst zählt die Adresse, dann das zuletzt
+   geöffnete auf diesem Gerät, sonst das erste. */
+function boardWaehlen(boards, ausAdresse, zuletzt) {
+  return boards.find(board => board.id === ausAdresse) || boards.find(board => board.id === zuletzt) || boards[0] || null;
+}
+
+/* "Neues Board", und wenn es das schon gibt, "Neues Board 2". */
+function boardNeuerName(boards, grundname = "Neues Board") {
+  const vergeben = new Set(boards.map(board => board.name));
+  let name = grundname;
+  for (let nummer = 2; vergeben.has(name); nummer++) name = `${grundname} ${nummer}`;
+  return name;
+}
+
+/* Der eingegebene Name ohne doppelte Leerzeichen. Leer heißt: alter Name. */
+const boardName = (eingabe, bisher) => eingabe.replace(/\s+/g, " ").trim().slice(0, BOARD_NAME_LAENGE).trim() || bisher;
