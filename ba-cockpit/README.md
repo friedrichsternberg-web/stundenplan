@@ -15,8 +15,9 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 |---|---|
 | Cockpit | Übersicht: Countdown mit laufenden Etappen, die drei nächsten Schritte, „Hakt gerade“, Kapitel mit Seiten, Termine, Abgabe-Checkliste. Fahrplan: Etappen mit Schritten |
 | Literatur | Quellen mit Lesestatus und Filter, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau, PDFs hochladen, lesen und durchsuchen |
-| Schreiben | Gliederung mit Seitenregeln und einer Seite je Kapitel, Leseansicht der Word-Datei, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
-| Nachweise | Offene Fragen, KI-Verzeichnis, Gespräche, digitaler Anhang |
+| Schreiben | Gliederung mit Seitenregeln und einer Seite je Kapitel, Leseansicht der Word-Datei, Stilcheck (nur Markierung), Formalia, Selbstcheck mit den Punkten der HWR-Gutachtenvorlage |
+| Empirie | Erhebungstage mit Stand je Auslastung, Gespräche mit Protokoll und Einwilligung, Liste der benötigten Daten |
+| Nachweise | Offene Fragen, KI-Erlaubnis und KI-Verzeichnis, digitaler Anhang |
 | Notizen | Mehrere Boards für Gedanken, links als Spalte. Je Board Notizfelder nebeneinander, am iPhone untereinander |
 
 ## Verhalten
@@ -92,15 +93,29 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
   *Zitate* noch nichts steht. Kopiert werden sie trotzdem, ohne die Kennzeichnung.
 - **Suche über alles:** Die Lupe oben rechts oder am Laptop die Taste `/`.
   Durchsucht Quellen (Titel, Autoren, Jahr, Kernaussage), Zitate, Kapitel,
-  Schritte, Fragen, Gespräche, KI-Einträge, Anhang und Notizen. Antippen öffnet
-  genau diesen Eintrag. Alle Wörter müssen vorkommen, Text in Anführungszeichen
-  genau so. Gesucht wird im Browser über die beim Öffnen geladenen Einträge. Der
+  Schritte, Fragen, Erhebungstage, Gespräche, Datenzugang, KI-Einträge, Anhang
+  und Notizen. Antippen öffnet genau diesen Eintrag. Alle Wörter müssen
+  vorkommen, Text in Anführungszeichen genau so. Gesucht wird im Browser über die beim Öffnen geladenen Einträge. Der
   Text der PDFs steht nur in der Suche unter *Literatur → Quellen*. Die Regeln
   stehen in `regeln/suche.js`.
 - **Adressen einzelner Einträge:** `#/nachweise/fragen/<Kennung>` öffnet gleich
-  das Formular. Das geht auch mit `ki`, `gespraeche` und `anhang`, mit
+  das Formular. Das geht auch mit `ki` und `anhang`, mit `#/empirie/tage/…`,
+  `#/empirie/gespraeche/…`, `#/empirie/datenzugang/…`,
   `#/literatur/quellen/…`, `#/literatur/zitate/…`, `#/cockpit/fahrplan/…` (Schritt)
   und `#/notizen/notiz/…`.
+- **Empirie:** Erhebungstage, Gespräche und Datenzugang. Sie organisiert die
+  Erhebung, Ergebnisse stehen nie in der App. Oben steht je Auslastung, wie
+  viele Tage erledigt sind; ausgefallene zählen nicht mit. Eine Audiodatei ohne
+  Einwilligung ist rot gekennzeichnet. `#/nachweise/gespraeche` leitet weiter.
+- **Keine Zahlen von Karls:** Geldbeträge, Zahlen zu Umsatz, Kosten oder
+  Gehältern und Besucherzahlen nimmt die App nicht an, außer bei Quellen und
+  Zitaten. Stichworte, Jahre und Stichproben („30 Besucher befragen“) sind
+  erlaubt. Die Regeln stehen in `regeln/firmenzahlen.js` und noch einmal im
+  Connector.
+- **KI-Erlaubnis:** Unter *Nachweise → KI* steht der Status mit Datum. Solange
+  sie nicht erteilt ist, steht das bei neuen Einträgen dabei, gesperrt wird
+  nichts. Als Nachweis zählt erst die Datei im digitalen Anhang mit der Art
+  „KI-Erlaubnis“ und dem Haken „abgelegt“.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
@@ -123,8 +138,8 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 
 Mit dem Connector kann Claude im Gespräch direkt eintragen, ergänzen und
 abhaken: Quellen, Zitate, Etappen, Schritte, Termine, Fragen,
-Gliederungspunkte, Checklisten, Gespräche, Anhang, KI-Einträge, Notizen und
-Boards. Außerdem durchsucht er die hochgeladenen PDFs.
+Gliederungspunkte, Checklisten, Erhebungstage, Gespräche, Datenzugang, Anhang,
+KI-Einträge, Notizen und Boards. Außerdem durchsucht er die hochgeladenen PDFs.
 
 Beispiele:
 
@@ -145,8 +160,8 @@ Trennen geht in den Einstellungen (*Claude → Trennen*).
 Regeln, die Claude vom Connector mitbekommt:
 
 - Er schreibt keine Texte für die Arbeit.
-- Er speichert keine Firmenzahlen von Karls. Geldbeträge und Zahlen zu
-  Umsatz, Kosten oder Gehältern lehnt der Server ab.
+- Er speichert keine Zahlen von Karls. Geldbeträge, Zahlen zu Umsatz, Kosten
+  oder Gehältern und Besucherzahlen lehnt der Server ab.
 - Anlegen darf er direkt. Ändern und Abhaken auch, wenn du es selbst verlangst.
   Eigene Vorschläge muss er vorher zeigen.
 - Löschen und Etappen abschließen nur nach deiner ausdrücklichen Bestätigung.
@@ -175,6 +190,8 @@ Die Migrationen liegen in `datenbank/`:
 10. `010_boards.sql`: mehrere Boards für Notizen
 11. `011_word_adresse.sql`: Adresse der Arbeit in OneDrive
 12. `012_lesestand.sql`: Lesestatus und Kernaussage je Quelle
+13. `013_empirie.sql`: Erhebungstage, Datenzugang und Einwilligung bei Gesprächen
+14. `014_nachweise.sql`: KI-Erlaubnis, Chatverlauf je KI-Eintrag und Punkte im Selbstcheck
 
 ## Tests
 

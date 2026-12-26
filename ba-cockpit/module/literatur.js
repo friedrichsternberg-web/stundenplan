@@ -192,6 +192,7 @@ function quellenEinstellung(kontext, daten) {
 
   return {
     tabelle: "ba_quellen",
+    literatur: true,
     spalten: QUELLEN_SPALTEN,
     titel: "Quellen",
     leer: "Noch keine Quellen.",
@@ -427,6 +428,7 @@ function zitatEinstellung(daten, kapitelText = zitat => kapitelName(daten.gliede
 
   return {
     tabelle: "ba_zitate",
+    literatur: true,
     spalten: ZITAT_SPALTEN,
     titel: "Zitate",
     leer: daten.quellen.length ? "Noch keine Zitate." : "Zuerst eine Quelle anlegen.",

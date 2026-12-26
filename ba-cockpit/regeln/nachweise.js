@@ -2,8 +2,8 @@
    Regeln für das Modul Nachweise
 
    Reine Berechnungen ohne Oberfläche: Bezeichnungen der Auswahlwerte,
-   Sortierung der offenen Fragen und der Export des KI-Verzeichnisses
-   im HWR-Format. Getestet in tests/test_ba_nachweise_regeln.js.
+   Sortierung der offenen Fragen, KI-Erlaubnis und der Export des
+   KI-Verzeichnisses im HWR-Format. Getestet in tests/test_ba_nachweise_regeln.js.
    ========================================================================= */
 
 "use strict";
@@ -19,6 +19,13 @@ const KI_EINSATZFORMEN = [
   ["recherche", "Recherche"],
   ["rechtschreibung", "Rechtschreibung"],
   ["formatierung", "Formatierung"],
+];
+
+const KI_ERLAUBNIS_STATUS = [
+  ["offen", "offen"],
+  ["angefragt", "angefragt"],
+  ["erteilt", "erteilt"],
+  ["abgelehnt", "abgelehnt"],
 ];
 
 const GESPRAECH_ARTEN = [
@@ -65,12 +72,30 @@ function fragenSortieren(fragen) {
 
 
 /* -------------------------------------------------------------------------
+   KI-Erlaubnis
+
+   Der Status sagt, was der Gutachter geantwortet hat. Als Nachweis zählt
+   erst die Bestätigung als Datei im digitalen Anhang.
+   ------------------------------------------------------------------------- */
+
+/* Hinweis bei einem neuen KI-Eintrag. null, wenn die Erlaubnis erteilt ist. */
+function kiErlaubnisWarnung(status) {
+  if (status === "erteilt") return null;
+  return status === "abgelehnt" ? "KI-Erlaubnis wurde abgelehnt." : "KI-Erlaubnis liegt noch nicht vor.";
+}
+
+function kiErlaubnisAbgelegt(anhang) {
+  return anhang.some(datei => datei.art === "ki_erlaubnis" && datei.abgelegt);
+}
+
+
+/* -------------------------------------------------------------------------
    KI-Verzeichnis
 
    Die HWR-Vorlage hat vier Spalten. Jeder Eintrag im Protokoll wird eine
    Zeile, nach Datum sortiert. Die Spalte "Bemerkungen" fasst Datum,
-   Prompt, Kurzfassung des Outputs und die eigene Prüfung zusammen, damit
-   nichts aus dem Protokoll verloren geht.
+   Prompt, Kurzfassung des Outputs, die eigene Prüfung und die Datei mit dem
+   Chatverlauf zusammen, damit nichts aus dem Protokoll verloren geht.
    ------------------------------------------------------------------------- */
 
 const KI_VERZEICHNIS_SPALTEN = [
@@ -93,18 +118,21 @@ function mitPunkt(text) {
   return /[.!?…“"]$/.test(text) ? text : text + ".";
 }
 
-function kiVerzeichnisZeilen(eintraege) {
+/* "anhang" ist das Register, aus dem der Name des Chatverlaufs kommt. */
+function kiVerzeichnisZeilen(eintraege, anhang = []) {
   return [...eintraege]
     .sort((erster, zweiter) =>
       (erster.datum || "").localeCompare(zweiter.datum || "")
       || (erster.erstellt_am || "").localeCompare(zweiter.erstellt_am || ""))
     .map(eintrag => {
       const hilfsmittel = [eintrag.werkzeug, eintrag.version].filter(Boolean).join(", Version ");
+      const chatverlauf = eintrag.anhang_id && anhang.find(datei => datei.id === eintrag.anhang_id);
       const bemerkungen = [
         eintrag.datum ? datumDeutsch(eintrag.datum) + "." : "",
         eintrag.prompt ? "Prompt: „" + eintrag.prompt.trim() + "“." : "",
         eintrag.output_kurz ? "Output: " + mitPunkt(eintrag.output_kurz.trim()) : "",
         eintrag.eigene_pruefung ? "Eigene Prüfung: " + mitPunkt(eintrag.eigene_pruefung.trim()) : "",
+        chatverlauf ? `Chatverlauf im digitalen Anhang: „${chatverlauf.dateiname}“.` : "",
       ].filter(Boolean).join(" ");
       return [
         hilfsmittel,

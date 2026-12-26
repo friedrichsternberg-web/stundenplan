@@ -45,11 +45,11 @@ function haktGerade(daten, heute) {
     etappenSortieren(daten.etappen).filter(etappe => etappeZustand(etappe, heute) === "ueberfaellig").map(etappe => etappe.name),
     "Etappe überfällig", "Etappen überfällig", "#/cockpit/fahrplan");
 
-  // Erteilt ist die Erlaubnis, wenn sie als Datei im digitalen Anhang liegt.
+  // Als Nachweis zählt die Datei im digitalen Anhang, nicht der Status.
   const erlaubt = daten.anhang.some(datei => datei.art === "ki_erlaubnis" && datei.abgelegt);
   if (daten.kiEintraege.length && !erlaubt) {
     const anzahl = daten.kiEintraege.length;
-    hinweise.push({ text: "KI-Erlaubnis fehlt", details: anzahl === 1 ? "1 KI-Eintrag" : `${anzahl} KI-Einträge`, ziel: "#/nachweise/anhang" });
+    hinweise.push({ text: "KI-Erlaubnis fehlt im Anhang", details: anzahl === 1 ? "1 KI-Eintrag" : `${anzahl} KI-Einträge`, ziel: "#/nachweise/anhang" });
   }
 
   melden(
@@ -75,7 +75,7 @@ function haktGerade(daten, heute) {
     daten.gespraeche
       .filter(gespraech => gespraech.protokollart === "keins" && !(gespraech.datum && gespraech.datum > heute))
       .map(gespraech => gespraech.partner),
-    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/nachweise/gespraeche");
+    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/empirie/gespraeche");
 
   return hinweise.slice(0, HOECHSTENS_HINWEISE);
 }
