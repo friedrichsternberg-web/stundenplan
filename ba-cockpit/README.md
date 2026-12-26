@@ -141,6 +141,9 @@ abhaken: Quellen, Zitate, Etappen, Schritte, Termine, Fragen,
 Gliederungspunkte, Checklisten, Erhebungstage, Gespräche, Datenzugang, Anhang,
 KI-Einträge, Notizen und Boards. Außerdem durchsucht er die hochgeladenen PDFs.
 
+Zu Beginn holt sich Claude einen Überblick: Abgabe, Seitenstand, KI-Erlaubnis,
+laufende Etappen, überfällige und nächste Schritte und was gerade hakt.
+
 Beispiele:
 
 - „Füge diese Quelle hinzu: https://doi.org/…“
@@ -197,4 +200,5 @@ Die Migrationen liegen in `datenbank/`:
 
 Die Regeldateien (`regeln/*.js`) werden mit festen Beispielen getestet,
 siehe `tests/alle.sh`. `tests/test_ba_mcp.py` prüft den Connector von
-außen.
+außen. `tests/test_ba_mcp_regeln.js` achtet darauf, dass jede seiner Anfragen
+nur deine Einträge betrifft.
