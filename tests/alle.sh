@@ -114,6 +114,10 @@ echo "== BA-Cockpit: keine Zahlen von Karls =="
 osascript -l JavaScript tests/test_ba_firmenzahlen_regeln.js
 
 echo
+echo "== BA-Cockpit-Connector: jede Anfrage nennt den Nutzer =="
+osascript -l JavaScript tests/test_ba_mcp_regeln.js
+
+echo
 echo "== Kalender-Feed fuer die Apple Kalender App =="
 python3 tests/test_kalenderfeed.py
 
