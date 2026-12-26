@@ -22,7 +22,7 @@
      eingebettet: true                          (optional, ohne eigene Karte, für Listen in einer Karte),
      kopfZusatz(eintraege, werkzeug)            (optional, etwa ein Zähler oder ein Knopf),
      pruefen(werte, eintrag, eintraege)         (optional, Fehlertext oder nichts),
-     warnen(werte)                              (optional, Hinweis im Formular, gespeichert wird trotzdem),
+     warnen(werte, eintrag)                     (optional, Hinweis im Formular, gespeichert wird trotzdem),
      literatur: true                            (optional, Zahlen sind erlaubt, sonst gilt regeln/firmenzahlen.js),
      ergaenzen(werte, eintrag, eintraege)       (optional, weitere Spalten, etwa Position oder Liste),
      nachSpeichern(eintrag, werte, kontext)     (optional, für Felder mit speichern: false),
@@ -358,7 +358,7 @@ function eintragsformular(werkzeug, eintrag) {
     for (const { feld, huelle } of eingaben) {
       if (feld.sichtbar) huelle.hidden = !feld.sichtbar(werte);
     }
-    warnung.textContent = einstellung.warnen ? einstellung.warnen(werte) || "" : "";
+    warnung.textContent = einstellung.warnen ? einstellung.warnen(werte, eintrag) || "" : "";
     warnung.hidden = !warnung.textContent;
   }
 

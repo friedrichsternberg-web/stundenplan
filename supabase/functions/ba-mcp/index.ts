@@ -247,11 +247,11 @@ function haktGerade(daten: Record<string, any[]>, heute: any) {
     etappenSortieren(daten.etappen).filter(etappe => etappeZustand(etappe, heute) === "ueberfaellig").map(etappe => etappe.name),
     "Etappe überfällig", "Etappen überfällig", "#/cockpit/fahrplan");
 
-  // Erteilt ist die Erlaubnis, wenn sie als Datei im digitalen Anhang liegt.
+  // Als Nachweis zählt die Datei im digitalen Anhang, nicht der Status.
   const erlaubt = daten.anhang.some(datei => datei.art === "ki_erlaubnis" && datei.abgelegt);
   if (daten.kiEintraege.length && !erlaubt) {
     const anzahl = daten.kiEintraege.length;
-    hinweise.push({ text: "KI-Erlaubnis fehlt", details: anzahl === 1 ? "1 KI-Eintrag" : `${anzahl} KI-Einträge`, ziel: "#/nachweise/anhang" });
+    hinweise.push({ text: "KI-Erlaubnis fehlt im Anhang", details: anzahl === 1 ? "1 KI-Eintrag" : `${anzahl} KI-Einträge`, ziel: "#/nachweise/anhang" });
   }
 
   melden(
@@ -319,6 +319,7 @@ type Daten = {
   quellen: Map<string, Record<string, unknown>>;
   etappen: Map<string, Record<string, unknown>>;
   boards: Map<string, Record<string, unknown>>;
+  anhang: Map<string, Record<string, unknown>>;
   kapitel: Map<string, string>;
   schritte: Record<string, unknown>[];
 };
@@ -328,6 +329,7 @@ type Daten = {
    tests/test_ba_seiten_regeln.js vergleicht beide Stellen. */
 const SEITEN_MINIMUM = 40;
 const SEITEN_MAXIMUM = 50;
+const KI_ERLAUBNIS_STATUS = ["offen", "angefragt", "erteilt", "abgelehnt"];
 const BEWERTUNGSFELDER = ["Inhalt", "Struktur und Argumentation", "Empirie und Praxisbezug", "Form"];
 
 const personenKurz = (personen: unknown) => {
@@ -386,8 +388,10 @@ const BEREICHE: Record<string, Bereich> = {
       prompt: { art: "lang", text: "Die Eingabe (Prompt)" },
       output_kurz: { art: "lang", text: "Ergebnis in Kurzform" },
       eigene_pruefung: { art: "lang", text: "Wie das Ergebnis geprüft wurde" },
+      anhang_id: { art: "bezug", bezug: "anhang", text: "Datei mit dem Chatverlauf: Kennung aus lesen (anhang)" },
     },
-    zeile: z => teile(datum(z.datum), z.werkzeug, z.version, z.einsatzform, z.betroffene_teile),
+    zeile: (z, d) => teile(datum(z.datum), z.werkzeug, z.version, z.einsatzform, z.betroffene_teile,
+      z.anhang_id ? "Chatverlauf: " + (d.anhang.get(String(z.anhang_id))?.dateiname ?? "?") : ""),
     sortieren: "&order=datum,erstellt_am",
   },
   gespraech: {
@@ -820,15 +824,16 @@ async function naechsteStelle(bereich: Bereich, werte: Record<string, unknown>, 
 async function datenFuer(schluessel: string, nutzer: string): Promise<Daten> {
   const laden = async (tabelle: string, fuer: string[]) => fuer.includes(schluessel) ? await zeilenLesen(tabelle, nutzer) : [];
   const nachKennung = (zeilen: Record<string, unknown>[]) => new Map(zeilen.map(z => [String(z.id), z]));
-  const [quellen, etappen, gliederung, schritte, boards] = await Promise.all([
+  const [quellen, etappen, gliederung, schritte, boards, anhang] = await Promise.all([
     laden("ba_quellen", ["zitat"]),
     laden("ba_etappen", ["schritt"]),
     laden("ba_gliederung", ["schritt", "quelle", "zitat", "frage"]),
     laden("ba_schritte", ["etappe"]),
     laden("ba_boards", ["notiz"]),
+    laden("ba_anhang", ["ki"]),
   ]);
   const kapitel = new Map(gliederungBaum(gliederung).map(({ punkt, nummer }) => [String(punkt.id), `${nummer} ${punkt.titel}`]));
-  return { quellen: nachKennung(quellen), etappen: nachKennung(etappen), boards: nachKennung(boards), kapitel, schritte };
+  return { quellen: nachKennung(quellen), etappen: nachKennung(etappen), boards: nachKennung(boards), anhang: nachKennung(anhang), kapitel, schritte };
 }
 
 /* Seiten der Gliederung, nach derselben Regel wie in der App
@@ -1174,6 +1179,23 @@ async function doppelteQuelleAblehnen(werte: Record<string, unknown>, nutzer: st
   }
 }
 
+/* Dieselbe Regel wie in ba-cockpit/regeln/nachweise.js. */
+function kiErlaubnisWarnung(status: unknown) {
+  if (status === "erteilt") return null;
+  return status === "abgelehnt" ? "KI-Erlaubnis wurde abgelehnt." : "KI-Erlaubnis liegt noch nicht vor.";
+}
+
+/* Eine Zeile je Nutzer. Deshalb wird gesetzt und nicht angelegt. */
+async function kiErlaubnisSetzen(nutzer: string, a: Record<string, unknown>) {
+  if (!KI_ERLAUBNIS_STATUS.includes(String(a.status))) throw new Error(`status: einer von ${KI_ERLAUBNIS_STATUS.join(", ")}.`);
+  const tag = a.datum ?? heuteBerlin();
+  if (typeof tag !== "string" || !ISTTAG.test(tag) || isNaN(Date.parse(tag))) throw new Error("datum: Datum als YYYY-MM-DD.");
+  await rest("POST", "ba_ki_erlaubnis?on_conflict=user_id",
+    { user_id: nutzer, status: a.status, datum: a.status === "offen" ? null : tag }, "resolution=merge-duplicates,return=minimal");
+  return `KI-Erlaubnis: ${teile(a.status, a.status === "offen" ? "" : datum(tag))}.`
+    + (a.status === "erteilt" ? " Als Nachweis gehört die Bestätigung als Datei in den digitalen Anhang (Art ki_erlaubnis)." : "");
+}
+
 async function eintragAnlegen(schluessel: string, nutzer: string, eingabe: Record<string, unknown>) {
   const bereich = BEREICHE[schluessel];
   const { werte, zusatz } = werteBauen(bereich, eingabe, true);
@@ -1188,17 +1210,19 @@ async function eintragAnlegen(schluessel: string, nutzer: string, eingabe: Recor
   const [neu] = await rest("POST", bereich.tabelle, { ...werte, user_id: nutzer });
   if (bausteine.length) await bausteineZuordnen(String(neu.id), bausteine, nutzer);
   const daten = await datenFuer(schluessel, nutzer);
-  return `${bereich.name} angelegt: ${bereich.zeile(neu, daten)} [${neu.id}]`;
+  // Gesperrt wird nichts, Friedrich soll es nur wissen.
+  const hinweis = schluessel === "ki" ? kiErlaubnisWarnung((await zeilenLesen("ba_ki_erlaubnis", nutzer))[0]?.status) : null;
+  return `${bereich.name} angelegt: ${bereich.zeile(neu, daten)} [${neu.id}]${hinweis ? "\nHinweis: " + hinweis : ""}`;
 }
 
 const WERKZEUGE: Werkzeug[] = [
   {
     name: "ba_ueberblick", title: "Überblick über die Bachelorarbeit",
-    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, Stand der Word-Datei, laufende und überfällige Etappen, überfällige und nächste Schritte, was gerade hakt, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
+    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, Stand der Word-Datei, KI-Erlaubnis, laufende und überfällige Etappen, überfällige und nächste Schritte, was gerade hakt, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
     inputSchema: OBJ({}), annotations: LESEN,
     ausfuehren: async (nutzer) => {
       const heute = heuteBerlin();
-      const [termine, gliederung, fragen, schritte, etappen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang, [wordStand]] = await Promise.all([
+      const [termine, gliederung, fragen, schritte, etappen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang, [wordStand], [kiErlaubnis]] = await Promise.all([
         zeilenLesen("ba_termine", nutzer, "&order=reihenfolge"),
         zeilenLesen("ba_gliederung", nutzer),
         zeilenLesen("ba_fragen", nutzer, "&status=neq.geklaert&order=erstellt_am"),
@@ -1211,6 +1235,7 @@ const WERKZEUGE: Werkzeug[] = [
         zeilenLesen("ba_ki_protokoll", nutzer),
         zeilenLesen("ba_anhang", nutzer),
         zeilenLesen("ba_word_stand", nutzer),
+        zeilenLesen("ba_ki_erlaubnis", nutzer),
       ]);
       const hakt = haktGerade({ etappen, fragen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang }, heute);
       const aktive = etappenSortieren(etappen).filter(etappe => ["laeuft", "ueberfaellig"].includes(etappeZustand(etappe, heute)));
@@ -1233,6 +1258,7 @@ const WERKZEUGE: Werkzeug[] = [
         `Seiten: ${summe("ist_seiten")} geschrieben, ${summe("soll_seiten")} geplant (Ziel ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}).`,
         // Titel und Ist-Seiten der Gliederung kommen dann aus der Word-Datei.
         ...(wordStand ? [`Word: ${teile(wordStand.dateiname, "gespeichert am " + datum(String(wordStand.gespeichert_am).slice(0, 10)), wordStand.seiten ? wordStand.seiten + " Seiten" : "")}. Titel, Reihenfolge und Ist-Seiten der Gliederung kommen aus dieser Datei.`] : []),
+        `KI-Erlaubnis: ${teile(kiErlaubnis?.status ?? "offen", datum(kiErlaubnis?.datum))}.`,
         "", "Laufende Etappen:", ...(aktive.length ? aktive.map(etappe => BEREICHE.etappe.zeile(etappe, daten)) : ["keine"]),
         ...(ueberfaellig.length ? ["", "Überfällige Schritte:", ...ueberfaellig.slice(0, 10).map(s => teile(s.text, datum(s.faellig_am), etappeName(s)))] : []),
         ...(hakt.length ? ["", "Hakt gerade:", ...hakt.map(hinweis => `${hinweis.text}: ${hinweis.details}`)] : []),
@@ -1277,6 +1303,16 @@ const WERKZEUGE: Werkzeug[] = [
     annotations: ANLEGEN,
     ausfuehren: (nutzer, a) => eintragAnlegen(schluessel, nutzer, a),
   })),
+  {
+    name: "ki_erlaubnis_setzen", title: "Stand der KI-Erlaubnis setzen",
+    description: "Hält fest, ob der Gutachter KI erlaubt hat. Nur, wenn Friedrich den Stand nennt.",
+    inputSchema: OBJ({
+      status: { type: "string", enum: KI_ERLAUBNIS_STATUS, description: "Stand der Erlaubnis" },
+      datum: { type: "string", description: "Seit wann (YYYY-MM-DD), Vorgabe heute" },
+    }, ["status"]),
+    annotations: AENDERN,
+    ausfuehren: kiErlaubnisSetzen,
+  },
   {
     name: "eintrag_aendern", title: "Eintrag ändern",
     description: "Ändert, ergänzt oder hakt einen Eintrag ab (Feldnamen wie beim jeweiligen _anlegen-Werkzeug; nur die genannten Felder ändern sich, null leert ein Feld). Direkt, wenn Friedrich die Änderung verlangt; eigene Vorschläge erst nach seiner Bestätigung. Steht im Feld schon etwas, vorher mit lesen (kennung) ansehen, damit nichts verloren geht.",
@@ -1378,7 +1414,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.7.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.8.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

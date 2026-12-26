@@ -72,8 +72,8 @@ gleich("Abgeschlossene Etappe hakt nicht", kurz({ etappen: [{ name: "Literatur",
 /* --- KI-Erlaubnis ------------------------------------------------------------ */
 
 gleich("KI-Eintrag ohne Erlaubnis", hakt({ kiEintraege: [{}] }),
-  [{ text: "KI-Erlaubnis fehlt", details: "1 KI-Eintrag", ziel: "#/nachweise/anhang" }]);
-gleich("Mehrere KI-Einträge", kurz({ kiEintraege: [{}, {}] }), ["KI-Erlaubnis fehlt | 2 KI-Einträge"]);
+  [{ text: "KI-Erlaubnis fehlt im Anhang", details: "1 KI-Eintrag", ziel: "#/nachweise/anhang" }]);
+gleich("Mehrere KI-Einträge", kurz({ kiEintraege: [{}, {}] }), ["KI-Erlaubnis fehlt im Anhang | 2 KI-Einträge"]);
 gleich("Erlaubnis nur vorgemerkt, nicht abgelegt", kurz({ kiEintraege: [{}], anhang: [{ art: "ki_erlaubnis", abgelegt: false }] }).length, 1);
 gleich("Erlaubnis abgelegt", kurz({ kiEintraege: [{}], anhang: [{ art: "ki_erlaubnis", abgelegt: true }] }), []);
 gleich("Andere Datei zählt nicht", kurz({ kiEintraege: [{}], anhang: [{ art: "intern", abgelegt: true }] }).length, 1);

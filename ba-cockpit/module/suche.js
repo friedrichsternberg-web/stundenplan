@@ -143,8 +143,8 @@ async function suchdatenLaden(datenbank) {
     tage: ["ba_erhebungstage", EMPIRIE_LISTEN.tage.spalten],
     gespraeche: ["ba_gespraeche", EMPIRIE_LISTEN.gespraeche.spalten],
     datenzugang: ["ba_datenzugang", EMPIRIE_LISTEN.datenzugang.spalten],
-    ki: ["ba_ki_protokoll", NACHWEIS_LISTEN.ki.spalten],
-    anhang: ["ba_anhang", NACHWEIS_LISTEN.anhang.spalten],
+    ki: ["ba_ki_protokoll", KI_SPALTEN],
+    anhang: ["ba_anhang", ANHANG_LISTE.spalten],
     notizen: ["ba_notizen", NOTIZ_SPALTEN],
     boards: ["ba_boards", BOARD_SPALTEN],
   };

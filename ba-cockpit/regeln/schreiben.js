@@ -265,11 +265,11 @@ function stilcheck(text, fuellwoerter) {
 
    Ampel eines Bewertungsfelds: rot, sobald ein Punkt rot ist; gelb, wenn
    ein Punkt gelb oder noch nicht bewertet ist; grün, wenn alle grün sind.
-   Ohne Punkte gibt es keine Ampel.
+   Solange kein Punkt bewertet ist, gibt es keine Ampel.
    ------------------------------------------------------------------------- */
 
 function feldAmpel(punkte) {
-  if (!punkte.length) return null;
+  if (!punkte.some(punkt => punkt.ampel)) return null;
   if (punkte.some(punkt => punkt.ampel === "rot")) return "rot";
   if (punkte.every(punkt => punkt.ampel === "gruen")) return "gruen";
   return "gelb";

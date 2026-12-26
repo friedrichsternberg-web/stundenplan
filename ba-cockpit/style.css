@@ -1032,6 +1032,16 @@ button.klein-knopf { min-height: 36px; font-size: 15px; }
 
 
 /* -------------------------------------------------------------------------
+   Nachweise: KI-Erlaubnis
+   ------------------------------------------------------------------------- */
+
+.erlaubnis { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 12px; }
+a.etikett { text-decoration: none; }
+/* Auf sehr schmalen Bildschirmen steht das Datum darunter. */
+@media (max-width: 350px) { .erlaubnis { grid-template-columns: 1fr; } }
+
+
+/* -------------------------------------------------------------------------
    Empirie: Stand der Erhebungstage je Auslastung
    ------------------------------------------------------------------------- */
 

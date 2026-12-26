@@ -29,6 +29,7 @@ const SICHERUNG_TABELLEN = [
   ["ba_quellen_bausteine", ["quelle_id", "baustein_id"]],
   ["ba_zitate", ["id"]],
   ["ba_fragen", ["id"]],
+  ["ba_ki_erlaubnis", ["user_id"]],
   ["ba_ki_protokoll", ["id"]],
   ["ba_erhebungstage", ["id"]],
   ["ba_gespraeche", ["id"]],

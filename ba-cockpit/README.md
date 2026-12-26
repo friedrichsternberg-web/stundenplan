@@ -15,9 +15,9 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 |---|---|
 | Cockpit | Übersicht: Countdown mit laufenden Etappen, die drei nächsten Schritte, „Hakt gerade“, Kapitel mit Seiten, Termine, Abgabe-Checkliste. Fahrplan: Etappen mit Schritten |
 | Literatur | Quellen mit Lesestatus und Filter, Zitate mit Kurzbeleg, Prüfung (Ampel je Baustein, Alter, Warnungen), Literaturverzeichnis, Zotero-Import (CSV) mit Vorschau, PDFs hochladen, lesen und durchsuchen |
-| Schreiben | Gliederung mit Seitenregeln und einer Seite je Kapitel, Leseansicht der Word-Datei, Stilcheck (nur Markierung), Formalia, Selbstcheck nach den vier HWR-Bewertungsfeldern |
+| Schreiben | Gliederung mit Seitenregeln und einer Seite je Kapitel, Leseansicht der Word-Datei, Stilcheck (nur Markierung), Formalia, Selbstcheck mit den Punkten der HWR-Gutachtenvorlage |
 | Empirie | Erhebungstage mit Stand je Auslastung, Gespräche mit Protokoll und Einwilligung, Liste der benötigten Daten |
-| Nachweise | Offene Fragen, KI-Verzeichnis, digitaler Anhang |
+| Nachweise | Offene Fragen, KI-Erlaubnis und KI-Verzeichnis, digitaler Anhang |
 | Notizen | Mehrere Boards für Gedanken, links als Spalte. Je Board Notizfelder nebeneinander, am iPhone untereinander |
 
 ## Verhalten
@@ -112,6 +112,10 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
   Zitaten. Stichworte, Jahre und Stichproben („30 Besucher befragen“) sind
   erlaubt. Die Regeln stehen in `regeln/firmenzahlen.js` und noch einmal im
   Connector.
+- **KI-Erlaubnis:** Unter *Nachweise → KI* steht der Status mit Datum. Solange
+  sie nicht erteilt ist, steht das bei neuen Einträgen dabei, gesperrt wird
+  nichts. Als Nachweis zählt erst die Datei im digitalen Anhang mit der Art
+  „KI-Erlaubnis“ und dem Haken „abgelegt“.
 - **HWR-Vorgaben:** Alle Zahlen stehen in `regeln/vorgaben_hwr.js`.
 - **Zotero-Import:** Doppelte Quellen (gleiche DOI, sonst Titel und Jahr)
   werden übersprungen. Heißt ein Schlagwort aus `Manual Tags` wie ein
@@ -187,6 +191,7 @@ Die Migrationen liegen in `datenbank/`:
 11. `011_word_adresse.sql`: Adresse der Arbeit in OneDrive
 12. `012_lesestand.sql`: Lesestatus und Kernaussage je Quelle
 13. `013_empirie.sql`: Erhebungstage, Datenzugang und Einwilligung bei Gesprächen
+14. `014_nachweise.sql`: KI-Erlaubnis, Chatverlauf je KI-Eintrag und Punkte im Selbstcheck
 
 ## Tests
 
