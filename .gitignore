@@ -14,3 +14,6 @@ daten/
 # Die Meldung fuer die Push-Benachrichtigung. Entsteht bei jedem Lauf neu
 # und wird von der Automatik sofort verschickt.
 meldung.json
+
+# Geheimnisse der Edge Functions (stehen nur bei Supabase).
+supabase/functions/*/geheim.ts

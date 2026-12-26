@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-Prueft die Funktion "post" (echter Server).
+Prueft die Funktionen "post" und "post-abholen" (echter Server).
 
 WARUM ES DIESEN TEST GIBT
 
 Die Funktion liefert Kopfdaten von Friedrichs Mails: Absender, Betreff,
-Datum. Antwortet sie dem falschen Code, liest jemand anderes mit, wer ihm
-schreibt. Und nimmt sie Mails von jedem an, koennte jeder ihm
-Benachrichtigungen aufs Handy schicken.
+Datum, Claudes Satz. Antwortet sie dem falschen Code, liest jemand anderes
+mit, wer ihm schreibt. Und liesse sich "post-abholen" von jedem anstossen,
+koennte jeder die Postfaecher im Minutentakt abfragen lassen.
 
 Geprueft wird von aussen mit dem oeffentlichen Schluessel, also mit genau
 den Rechten, die jede Besucherin der Seite hat. Weder Friedrichs Code noch
-das Einliefer-Geheimnis stehen in diesem Test.
+das Abhol-Geheimnis stehen in diesem Test.
 
 Aufruf:  python3 tests/test_post.py
 """
@@ -59,18 +59,22 @@ for name, felder in [
     pruefe(name + ": 403", status == 403, str(status))
     pruefe(name + ": keine Mails in der Antwort", "betreff" not in text and "absender" not in text, text[:80])
 
-print("\n2. Fremde liefern nichts ein")
+print("\n2. Einliefern gibt es nicht mehr, Abholen nur mit Geheimnis")
 
 probe = [{"kennung": "test-post-py", "gruppe": "noten", "absender": "TEST", "betreff": "TEST",
           "eingegangen": "2026-10-14T10:00:00Z", "link": "https://mail.google.com/x", "melden": True}]
+status, text = anfrage("/functions/v1/post", {"aktion": "einliefern", "geheimnis": "x" * 40, "mails": probe})
+pruefe("post nimmt keine Mails mehr an", status == 400, f"{status} {text[:60]}")
+
 for name, felder in [
-    ("ohne Geheimnis", {"aktion": "einliefern", "mails": probe}),
-    ("mit falschem Geheimnis", {"aktion": "einliefern", "geheimnis": "x" * 40, "mails": probe}),
-    ("mit leerem Geheimnis", {"aktion": "einliefern", "geheimnis": "", "mails": probe}),
+    ("ohne Geheimnis", {}),
+    ("mit falschem Geheimnis", {"geheimnis": "x" * 43}),
+    ("mit leerem Geheimnis", {"geheimnis": ""}),
 ]:
-    status, text = anfrage("/functions/v1/post", felder)
-    # 503 solange das Secret noch nicht gesetzt ist, danach 403
-    pruefe(name + ": abgewiesen", status in (403, 503), f"{status} {text[:60]}")
+    status, text = anfrage("/functions/v1/post-abholen", felder)
+    pruefe("post-abholen " + name + ": 403", status == 403, f"{status} {text[:60]}")
+status, _ = anfrage("/functions/v1/post-abholen", methode="GET")
+pruefe("post-abholen: GET wird abgewiesen", status == 405, str(status))
 
 status, _ = anfrage("/functions/v1/post", methode="GET")
 pruefe("GET wird abgewiesen", status == 405, str(status))
@@ -82,11 +86,17 @@ for funktion, felder in [
     ("post_erlaubt", {"schluessel": "ERFUNDENERCODEXXXXXXXXXXX"}),
     ("post_einliefern", {"p_mails": probe}),
     ("post_aufraeumen", {}),
+    ("post_gemeldet", {"p_kennungen": ["x"]}),
+    ("post_postfaecher", {}),
+    ("post_stand_lesen", {}),
+    ("post_lauf_beginnen", {}),
+    ("post_stand_setzen", {"p_schluessel": "X", "p_name": "", "p_uidvalidity": None,
+                           "p_letzte_uid": None, "p_fehler": "", "p_fingerabdruck": ""}),
 ]:
     status, text = anfrage("/rest/v1/rpc/" + funktion, felder, mit_schluessel=True)
     pruefe(funktion + " ist fuer die Seite gesperrt", status in (401, 403, 404), f"{status} {text[:60]}")
 
-for tabelle in ("post_eintraege", "post_zugang"):
+for tabelle in ("post_eintraege", "post_zugang", "post_stand", "post_lauf"):
     status, text = anfrage("/rest/v1/" + tabelle + "?select=*", methode="GET", mit_schluessel=True)
     pruefe(tabelle + " ist nicht lesbar", status in (401, 403, 404, 406), f"{status} {text[:60]}")
 

@@ -126,11 +126,11 @@ echo "== Training: nur Friedrichs Code bekommt Gymbro-Daten =="
 python3 tests/test_training.py
 
 echo
-echo "== Post: Google-Skript schickt nur Kopfdaten =="
-osascript -l JavaScript tests/test_post_skript.js
+echo "== Post: IMAP nur lesend, Mails entschluesseln, Regeln fuers Melden =="
+node tests/test_post_abholen.js
 
 echo
-echo "== Post: nur Friedrichs Code liest, nur das Skript liefert ein =="
+echo "== Post: nur Friedrichs Code liest, nur der Zeitplan holt ab =="
 python3 tests/test_post.py
 
 echo
