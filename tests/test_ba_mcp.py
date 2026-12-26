@@ -4,12 +4,14 @@ Prueft den Claude-Connector "ba-mcp" des BA-Cockpits von aussen (echter Server).
 
 Geprueft wird, dass niemand ohne Anmeldung hineinkommt, dass sich nur
 Claude registrieren kann, dass erfundene Sitzungen und Codes abgewiesen
-werden und dass die Schluesseltabellen fuer die oeffentliche Seite
-gesperrt sind.
+werden und dass alle BA-Tabellen ohne Anmeldung gesperrt sind.
 
 Den vollen Ablauf mit allen Werkzeugen spielt ein lokaler Test gegen eine
-Attrappe der Datenbank durch (127 Pruefungen, 26.12.2026), damit kein
-Testkonto im gemeinsamen Supabase-Projekt noetig ist.
+Attrappe der Datenbank durch (264 Pruefungen, 26.12.2026), damit kein
+Testkonto im gemeinsamen Supabase-Projekt noetig ist. Dabei versucht ein
+Konto in jedem der 17 Bereiche, einen fremden Eintrag zu lesen, zu aendern
+und zu loeschen. Dass jede Anfrage den Nutzer nennt, prueft dauerhaft
+tests/test_ba_mcp_regeln.js.
 
 Aufruf:  python3 tests/test_ba_mcp.py
 """
@@ -84,12 +86,17 @@ s, h, t = anfrage(B + "/token", roh=b"grant_type=refresh_token&refresh_token=erf
                   kopf={"Content-Type": "application/x-www-form-urlencoded"})
 pruefe("erfundener Erneuerungsschluessel: invalid_grant", s == 400 and "invalid_grant" in t, (s, t))
 
-print("\n3. Schluesseltabellen fuer die oeffentliche Seite gesperrt")
-for tabelle in ["ba_mcp_tokens", "ba_mcp_codes"]:
+print("\n3. Alle BA-Tabellen ohne Anmeldung gesperrt")
+TABELLEN = ["ba_mcp_tokens", "ba_mcp_codes", "ba_anhang", "ba_bausteine", "ba_boards", "ba_checkpunkte",
+            "ba_datenzugang", "ba_erhebungstage", "ba_etappen", "ba_fragen", "ba_fuellwoerter", "ba_gespraeche",
+            "ba_gliederung", "ba_ki_erlaubnis", "ba_ki_protokoll", "ba_notizen", "ba_quellen",
+            "ba_quellen_bausteine", "ba_quellen_dateien", "ba_quellen_texte", "ba_schritte", "ba_termine",
+            "ba_word_stand", "ba_zitate"]
+for tabelle in TABELLEN:
     s, h, t = anfrage(URL + "/rest/v1/" + tabelle + "?select=*", methode="GET", kopf={"apikey": OEFFENTLICH})
-    pruefe(tabelle + " lesen ohne Anmeldung gesperrt", s in (401, 403) or t.strip() == "[]", (s, t[:80]))
-    s, h, t = anfrage(URL + "/rest/v1/" + tabelle, {"token_hash": "x"}, kopf={"apikey": OEFFENTLICH})
-    pruefe(tabelle + " schreiben ohne Anmeldung gesperrt", s in (401, 403), (s, t[:80]))
+    pruefe(tabelle + " lesen gesperrt", s in (401, 403) or t.strip() == "[]", (s, t[:80]))
+    s, h, t = anfrage(URL + "/rest/v1/" + tabelle, {}, kopf={"apikey": OEFFENTLICH})
+    pruefe(tabelle + " schreiben gesperrt", s in (401, 403), (s, t[:80]))
 
 print()
 if fehler:
