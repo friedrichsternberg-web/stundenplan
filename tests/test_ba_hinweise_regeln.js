@@ -115,7 +115,7 @@ gleich("Buch braucht kein Abrufdatum", kurz({ quellen: [seite({ typ: "buch", pdf
 /* --- Gespräche ------------------------------------------------------------------ */
 
 gleich("Gespräch heute ohne Protokoll", hakt({ gespraeche: [{ partner: "Leitung", datum: HEUTE, protokollart: "keins" }] }),
-  [{ text: "Gespräch ohne Protokoll", details: "Leitung", ziel: "#/nachweise/gespraeche" }]);
+  [{ text: "Gespräch ohne Protokoll", details: "Leitung", ziel: "#/empirie/gespraeche" }]);
 gleich("Geplantes Gespräch braucht noch keins", kurz({ gespraeche: [{ partner: "Leitung", datum: "2027-02-11", protokollart: "keins" }] }), []);
 gleich("Gespräch ohne Datum", kurz({ gespraeche: [{ partner: "Leitung", datum: null, protokollart: "keins" }] }).length, 1);
 gleich("Mit Protokoll", kurz({ gespraeche: [{ partner: "Leitung", datum: HEUTE, protokollart: "inhaltsprotokoll" }] }), []);

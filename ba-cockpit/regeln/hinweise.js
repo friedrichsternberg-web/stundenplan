@@ -75,7 +75,7 @@ function haktGerade(daten, heute) {
     daten.gespraeche
       .filter(gespraech => gespraech.protokollart === "keins" && !(gespraech.datum && gespraech.datum > heute))
       .map(gespraech => gespraech.partner),
-    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/nachweise/gespraeche");
+    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/empirie/gespraeche");
 
   return hinweise.slice(0, HOECHSTENS_HINWEISE);
 }

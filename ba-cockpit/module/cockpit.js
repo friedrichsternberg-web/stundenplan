@@ -238,6 +238,12 @@ function schritteKarte(werkzeug) {
         await werkzeug.speichern(kontext.datenbank.from("ba_schritte").delete().eq("id", schritt.id), wiederherstellen);
         return;
       }
+      const verstoss = keineFirmenzahlen(neuerText);
+      if (verstoss) {
+        schritt.entwurf = neuerText;
+        kontext.hinweisZeigen(verstoss);
+        return;
+      }
       const alterText = schritt.text;
       schritt.text = neuerText;
       schritt.entwurf = null;
@@ -266,6 +272,8 @@ function schritteKarte(werkzeug) {
       ereignis.preventDefault();
       const text = eingabe.value.trim();
       if (!text) return;
+      const verstoss = keineFirmenzahlen(text);
+      if (verstoss) { kontext.hinweisZeigen(verstoss); return; }
       // Sofort leeren: Ein zweites Enter speichert nichts doppelt, und
       // was während des Speicherns schon getippt wird, bleibt stehen.
       eingabe.value = "";
@@ -481,6 +489,9 @@ function terminFormular(werkzeug, termin) {
     if (!werte.bezeichnung) { meldung.textContent = "Bezeichnung fehlt."; return; }
     if (werte.ende && !werte.beginn) { meldung.textContent = "Beginn fehlt."; return; }
     if (werte.ende && werte.ende < werte.beginn) { meldung.textContent = "Ende liegt vor Beginn."; return; }
+
+    const verstoss = keineFirmenzahlen(werte.bezeichnung) || keineFirmenzahlen(werte.hinweis);
+    if (verstoss) { meldung.textContent = verstoss; return; }
 
     // Während des Speicherns gesperrt, damit doppeltes Tippen keinen
     // Termin doppelt anlegt.

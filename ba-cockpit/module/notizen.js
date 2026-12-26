@@ -9,7 +9,8 @@
 
    Gespeichert wird von selbst. Leere Felder verschwinden beim Verlassen.
    Zieht man eine Notiz auf ein anderes Board in der Spalte, wandert sie dorthin.
-   Raster und Aufräumen stehen in regeln/notizen.js.
+   Raster und Aufräumen stehen in regeln/notizen.js. Text mit Zahlen von
+   Karls speichert das Brett nicht, das Feld sagt es dazu.
    ========================================================================= */
 
 "use strict";
@@ -234,7 +235,9 @@ function boardsZeigen(bereich, boards, alle, kontext) {
     const fertig = () => {
       if (umbenannt !== board) return;
       umbenannt = null;
-      const name = verworfen ? board.name : boardName(feld.value, board.name);
+      const verstoss = keineFirmenzahlen(feld.value);
+      if (verstoss) hinweisZeigen(verstoss);
+      const name = verworfen || verstoss ? board.name : boardName(feld.value, board.name);
       const bisher = board.name;
       board.name = name;
       spalteZeichnen();
@@ -381,7 +384,8 @@ function notizbrettBauen(bereich, alle, board, kontext, { nachAenderung, boardUn
       farbknopf,
       element("button", { type: "button", klasse: "notizweg", "aria-label": "Notiz löschen", beiKlick: () => entfernen() }, "×"));
     const rand = alsBrett ? element("div", { klasse: "notizrand", "aria-hidden": "true" }) : null;
-    const kasten = element("article", { klasse: "notiz" }, griff, feld, rand);
+    const warnung = element("p", { klasse: "notizwarnung", role: "status" });
+    const kasten = element("article", { klasse: "notiz" }, griff, feld, warnung, rand);
     kaesten.set(notiz.id, kasten);
 
     function farbeZeigen() {
@@ -393,10 +397,18 @@ function notizbrettBauen(bereich, alle, board, kontext, { nachAenderung, boardUn
       farbeZeigen();
       sichern({ farbe: notiz.farbe }, 600);
     }
+    /* Mit einer Zahl von Karls bleibt der letzte erlaubte Text gespeichert.
+       Der neue steht weiter im Feld und wird beim Zurückkehren in die App
+       nicht überschrieben. */
+    function verstossZeigen() {
+      warnung.textContent = notiz.verstoss ? "Nicht gespeichert. " + notiz.verstoss : "";
+      warnung.hidden = !notiz.verstoss;
+      kasten.toggleAttribute("data-eingabe-offen", !!notiz.verstoss);
+    }
     /* Leere neue Felder kommen erst mit dem ersten Zeichen in die Datenbank. */
     function sichern(felder, warten) {
-      if (notiz.entwurf && !notiz.text.trim()) return;
-      const { entwurf, erstellt_am, id, ...alles } = notiz;
+      if (notiz.entwurf && (!notiz.text.trim() || notiz.verstoss)) return;
+      const { entwurf, erstellt_am, id, verstoss, ...alles } = notiz;
       notizMerken(id, entwurf ? alles : felder, { neu: !!entwurf, warten });
       if (!entwurf) return;
       delete notiz.entwurf;
@@ -412,9 +424,11 @@ function notizbrettBauen(bereich, alle, board, kontext, { nachAenderung, boardUn
 
     feld.addEventListener("input", () => {
       notiz.text = feld.value;
+      notiz.verstoss = keineFirmenzahlen(notiz.text);
+      verstossZeigen();
       kasten.hoeheAnpassen();
       rueckgaengigVerwerfen();
-      sichern({ text: notiz.text }, 600);
+      if (!notiz.verstoss) sichern({ text: notiz.text }, 600);
       flaecheAnpassen();
     });
     feld.addEventListener("keydown", ereignis => { if (ereignis.key === "Escape") feld.blur(); });
@@ -515,6 +529,7 @@ function notizbrettBauen(bereich, alle, board, kontext, { nachAenderung, boardUn
     }
 
     farbeZeigen();
+    verstossZeigen();
     return kasten;
   }
 

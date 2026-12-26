@@ -1,19 +1,19 @@
 /* =========================================================================
    Modul 6: Offene Fragen und Nachweise
 
-   Vier Reiter, jeder mit eigener Adresse:
-     #/nachweise/fragen      offene Fragen an Karls, Controlling, Betreuer
-     #/nachweise/ki          KI-Verzeichnis als Protokoll, Export im HWR-Format
-     #/nachweise/gespraeche  Gesprächsprotokolle
-     #/nachweise/anhang      Register des digitalen Anhangs
+   Drei Reiter, jeder mit eigener Adresse:
+     #/nachweise/fragen  offene Fragen an Karls, Controlling, Betreuer
+     #/nachweise/ki      KI-Verzeichnis als Protokoll, Export im HWR-Format
+     #/nachweise/anhang  Register des digitalen Anhangs
 
    Mit einer Kennung dahinter öffnet sich gleich das Formular des Eintrags.
 
-   Alle vier Listen nutzen den Baustein Eintragsliste. Hier steht nur,
+   Alle drei Listen nutzen den Baustein Eintragsliste. Hier steht nur,
    welche Felder es gibt und wie eine Zeile aussieht.
 
    Unternehmensdaten von Karls gehören nicht in die App: Bei den Fragen
-   steht deshalb nur das Ergebnis in Stichworten, keine Zahlen.
+   steht deshalb nur das Ergebnis in Stichworten, keine Zahlen. Die Gespräche
+   stehen im Modul Empirie.
    ========================================================================= */
 
 "use strict";
@@ -21,7 +21,6 @@
 const NACHWEIS_REITER = [
   ["fragen", "Fragen"],
   ["ki", "KI"],
-  ["gespraeche", "Gespräche"],
   ["anhang", "Anhang"],
 ];
 
@@ -45,7 +44,7 @@ const MODUL_NACHWEISE = {
 
 
 /* -------------------------------------------------------------------------
-   Die vier Listen
+   Die drei Listen
    ------------------------------------------------------------------------- */
 
 /* Farbe der Statusmarke: offen fällt auf, geklärt ist grün. */
@@ -90,7 +89,7 @@ function fragenEinstellung(punkte, kapitelText = frage => kapitelName(punkte(), 
       { name: "status", beschriftung: "Status", art: "auswahl", optionen: FRAGE_STATUS },
       { name: "datum", beschriftung: "Datum", art: "datum" },
       { name: "kapitel_id", beschriftung: "Kapitel", art: "auswahl", leerOption: true, optionen: () => kapitelAuswahl(punkte()) },
-      { name: "ergebnis", beschriftung: "Ergebnis", art: "mehrzeilig", platzhalter: "Stichworte, keine Zahlen" },
+      { name: "ergebnis", beschriftung: "Ergebnis", hinweis: OHNE_FIRMENZAHLEN, art: "mehrzeilig", platzhalter: "Stichworte" },
     ],
   };
 }
@@ -141,43 +140,6 @@ const NACHWEIS_LISTEN = {
       { name: "prompt", beschriftung: "Prompt", art: "mehrzeilig" },
       { name: "output_kurz", beschriftung: "Output in Kürze", art: "mehrzeilig" },
       { name: "eigene_pruefung", beschriftung: "Selbst geprüft und geändert", art: "mehrzeilig" },
-    ],
-  },
-
-  gespraeche: {
-    tabelle: "ba_gespraeche",
-    spalten: "id, erstellt_am, partner, vertraulich, unternehmen, datum, art, protokollart, audio_vorhanden, im_anhang",
-    titel: "Gespräche",
-    leer: "Noch keine Gespräche.",
-    sortieren: neuesteZuerst,
-    neu: () => ({ protokollart: "keins" }),
-    zeile: gespraech => ({
-      titel: gespraech.partner,
-      details: [[
-        gespraech.unternehmen,
-        gespraech.datum ? datumAnzeigen(gespraech.datum) : "",
-        bezeichnungVon(GESPRAECH_ARTEN, gespraech.art),
-      ].filter(Boolean).join(" · ")],
-      // Grün ist erledigt, grau fehlt noch.
-      marken: [
-        gespraech.vertraulich ? { text: "vertraulich", klasse: "warnung" } : null,
-        { text: "Protokoll", klasse: gespraech.protokollart !== "keins" ? "gut" : "fehlt" },
-        { text: "Audio", klasse: gespraech.audio_vorhanden ? "gut" : "fehlt" },
-        { text: "Anhang", klasse: gespraech.im_anhang ? "gut" : "fehlt" },
-      ].filter(Boolean),
-    }),
-    felder: [
-      { name: "partner", beschriftung: "Interviewpartner", art: "text", pflicht: true, platzhalter: "Name oder Position" },
-      { name: "vertraulich", beschriftung: "Vertraulich, nur Position nennen", art: "haken" },
-      {
-        name: "unternehmen", beschriftung: "Unternehmen", art: "text",
-        vorschlaege: gespraeche => bisherigeWerte(gespraeche, "unternehmen", ["Karls Erlebnis-Dorf"]),
-      },
-      { name: "datum", beschriftung: "Datum", art: "datum" },
-      { name: "art", beschriftung: "Art", art: "auswahl", optionen: GESPRAECH_ARTEN, leerOption: true },
-      { name: "protokollart", beschriftung: "Protokoll", art: "auswahl", optionen: PROTOKOLL_ARTEN },
-      { name: "audio_vorhanden", beschriftung: "Audiodatei vorhanden", art: "haken" },
-      { name: "im_anhang", beschriftung: "Im digitalen Anhang", art: "haken" },
     ],
   },
 

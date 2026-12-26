@@ -1,13 +1,14 @@
 /* =========================================================================
-   BA-Cockpit-Connector für Claude (MCP über Streamable HTTP)  ·  23.12.2026
+   BA-Cockpit-Connector für Claude (MCP über Streamable HTTP)  ·  26.12.2026
 
    Friedrich fügt diese Adresse in claude.ai als eigenen Connector hinzu:
 
      https://copydwpdqpnwjvknsakz.supabase.co/functions/v1/ba-mcp
 
    Danach kann Claude im BA-Cockpit lesen und eintragen: offene Fragen,
-   KI-Verzeichnis, Gespräche, Anhang, Termine, Etappen, Schritte, Quellen,
-   Zitate, Gliederung, Bausteine, Checklisten, Notizen und Boards. In den
+   KI-Verzeichnis, Erhebungstage, Gespräche, Datenzugang, Anhang, Termine,
+   Etappen, Schritte, Quellen, Zitate, Gliederung, Bausteine, Checklisten,
+   Notizen und Boards. In den
    hochgeladenen PDFs sucht er nach Textstellen. Claude schreibt keine Texte
    für die Arbeit; der Connector legt nur Einträge an, die Friedrich nennt.
 
@@ -276,7 +277,7 @@ function haktGerade(daten: Record<string, any[]>, heute: any) {
     daten.gespraeche
       .filter(gespraech => gespraech.protokollart === "keins" && !(gespraech.datum && gespraech.datum > heute))
       .map(gespraech => gespraech.partner),
-    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/nachweise/gespraeche");
+    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/empirie/gespraeche");
 
   return hinweise.slice(0, HOECHSTENS_HINWEISE);
 }
@@ -399,11 +400,38 @@ const BEREICHE: Record<string, Bereich> = {
       datum: { art: "datum", text: "Datum (YYYY-MM-DD)" },
       art: { art: "wahl", werte: ["persoenlich", "telefonisch"], text: "Wie geführt" },
       protokollart: { art: "wahl", werte: ["keins", "inhaltsprotokoll", "wortprotokoll"], text: "Art des Protokolls" },
+      einwilligung: { art: "haken", text: "Einwilligung zur Aufnahme liegt vor" },
       audio_vorhanden: { art: "haken", text: "Aufnahme vorhanden" },
       im_anhang: { art: "haken", text: "Protokoll im Anhang abgelegt" },
     },
-    zeile: z => teile(z.partner, z.vertraulich ? "vertraulich" : "", z.unternehmen, datum(z.datum), z.art, z.protokollart, z.im_anhang ? "im Anhang" : ""),
+    zeile: z => teile(z.partner, z.vertraulich ? "vertraulich" : "", z.unternehmen, datum(z.datum), z.art, z.protokollart,
+      z.audio_vorhanden && !z.einwilligung ? "AUDIO OHNE EINWILLIGUNG" : "", z.im_anhang ? "im Anhang" : ""),
     sortieren: "&order=datum,erstellt_am",
+  },
+  erhebungstag: {
+    tabelle: "ba_erhebungstage", name: "Erhebungstag", werkzeug: "erhebungstag_anlegen",
+    beschreibung: "Tag, an dem Friedrich im Park erhebt. Nur Planung und Stand, nie Messwerte oder Besucherzahlen.",
+    felder: {
+      datum: { art: "datum", text: "Datum (YYYY-MM-DD)", pflicht: true },
+      auslastung: { art: "wahl", werte: ["niedrig", "mittel", "hoch"], text: "Erwartete Auslastung", pflicht: true },
+      attraktionen: { art: "text", text: "Welche Attraktionen, mit Komma getrennt" },
+      status: { art: "wahl", werte: ["geplant", "erledigt", "ausgefallen"], text: "Stand, Vorgabe geplant" },
+      notiz: { art: "lang", text: "Wetter oder Besonderheiten, keine Zahlen von Karls" },
+      daten_gesichert: { art: "haken", text: "Daten außerhalb der App gesichert" },
+    },
+    zeile: z => teile(datum(z.datum), "Auslastung " + z.auslastung, z.status, z.attraktionen,
+      z.status === "erledigt" ? (z.daten_gesichert ? "Daten gesichert" : "Daten nicht gesichert") : "", z.notiz),
+    sortieren: "&order=datum,erstellt_am",
+  },
+  datenzugang: {
+    tabelle: "ba_datenzugang", name: "Datenzugang", werkzeug: "datenzugang_anlegen",
+    beschreibung: "Daten, die Friedrich für die Arbeit braucht, und ob er sie bekommt. Nur die Bezeichnung, nie Werte.",
+    felder: {
+      bezeichnung: { art: "text", text: "Welche Daten, z. B. Kassendaten einer Saison", pflicht: true },
+      status: { art: "wahl", werte: ["offen", "angefragt", "freigegeben", "abgelehnt"], text: "Stand, Vorgabe offen" },
+    },
+    zeile: z => teile(z.bezeichnung, z.status),
+    sortieren: "&order=erstellt_am",
   },
   anhang: {
     tabelle: "ba_anhang", name: "Anhang-Datei", werkzeug: "anhang_anlegen",
@@ -608,7 +636,7 @@ const BEREICHE: Record<string, Bereich> = {
 
 /* Mehrzahl, wie Claude sie bei lesen angibt. */
 const MEHRZAHL: Record<string, string> = {
-  fragen: "frage", ki: "ki", gespraeche: "gespraech", anhang: "anhang", termine: "termin",
+  fragen: "frage", ki: "ki", erhebungstage: "erhebungstag", gespraeche: "gespraech", datenzugang: "datenzugang", anhang: "anhang", termine: "termin",
   etappen: "etappe", schritte: "schritt", quellen: "quelle", zitate: "zitat", gliederung: "gliederung",
   bausteine: "baustein", checklisten: "checkpunkt", fuellwoerter: "fuellwort", boards: "board", notizen: "notiz",
 };
@@ -622,16 +650,46 @@ function bereichFinden(name: unknown): [string, Bereich] {
 
 /* --- Prüfung der Eingaben ------------------------------------------------ */
 
-/* Keine Unternehmenszahlen von Karls: Geldbeträge und Zahlen zu Umsatz,
-   Kosten oder Gehältern werden abgewiesen. Offene Fragen dazu gehören
-   als Stichwort in die Liste, nicht als Wert. */
-const GELDBETRAG = /\d[\d.,]*\s*(€|eur\b|euro\b|tsd\.?\s*€|mio\.?)|(€|eur)\s*\d/i;
-/* Eine Jahreszahl nach dem Stichwort ("Umsatz 2025?") ist erlaubt. */
-const FIRMENZAHL = /(umsatz|umsätze|erlös|personalkosten|lohnkosten|gehalt|gehälter|gewinn|ebit)\D{0,25}(?!(19|20)\d\d\b)\d/i;
-function keineFirmenzahlen(text: string) {
-  if (GELDBETRAG.test(text) || FIRMENZAHL.test(text)) {
-    throw new Error("Keine Unternehmenszahlen von Karls speichern (Umsätze, Kosten, Gehälter). Nur als Stichwort, ohne Wert.");
+/* Keine Zahlen von Karls: Geldbeträge, Zahlen zu Umsatz, Kosten oder
+   Gehältern und Besucherzahlen werden abgewiesen. Dieselben Regeln stehen in
+   ba-cockpit/regeln/firmenzahlen.js, die der Server nicht laden kann.
+   tests/test_ba_firmenzahlen_regeln.js vergleicht beide Stellen. */
+
+/* Bausteine der Suchmuster. Die Lücke steht zwischen Stichwort und Zahl. */
+const FZ_JAHR = "(?:19|20)\\d\\d\\b";
+const FZ_KEINE_MENGE = `(?!${FZ_JAHR}|\\d{1,2}\\.\\s?(?:\\d{1,2}\\.|jan|feb|mär|apr|mai|jun|jul|aug|sep|okt|nov|dez)`
+  + "|\\d{1,2}\\s*(?:jahr|monat|woche|tag|saison|quartal|stunde|uhr))";
+const FZ_LUECKE = "(?:(?!kapitel|abschnitt|seite|frage|schritt|anhang|tabelle|\\bq[1-4]\\b)[^\\d?!;\\n]){0,25}";
+const FZ_ABSTAND = `${FZ_LUECKE}(?:${FZ_JAHR}${FZ_LUECKE})?${FZ_KEINE_MENGE}`;
+const FZ_GROSSE_ZAHL = "(?:\\d{1,3}(?:[. ]\\d{3})+|\\d{4,}|\\d+(?:,\\d+)?\\s*(?:tsd|tausend|mio|millionen))\\b\\.?";
+const FZ_BESUCHER = "[a-zäöü]*(?:besucher|gäste|besucherinnen|personen|eintritte|tickets)n?\\b";
+
+const FIRMENZAHLEN = [
+  // 4.500 €, 3 Mio.
+  "\\d[\\d.,]*\\s*(?:€|eur\\b|euro\\b|tsd\\.?\\s*€|mio\\b)|(?:€|\\beuro?)\\s*\\d[\\d.,]*",
+  // Personalkosten: 40. "Festgehalten" und "Erkenntnisgewinn" sind keine Stichworte.
+  `(?:umsatz|umsätze|erlös|personalkosten|lohnkosten|stundenlohn|\\b(?:brutto|netto|monats|jahres)?gehalt(?!en)|gehälter|\\b(?:jahres|roh|rein|netto)?gewinne?\\b|\\bebit)${FZ_ABSTAND}\\d[\\d.,]*`,
+  // Besucherzahl 2026: 850
+  `(?:besucherzahl|gästezahl|besucheraufkommen)${FZ_ABSTAND}(?:${FZ_GROSSE_ZAHL}|\\d{3,})`,
+  // Besucher am Samstag: 4.500
+  `${FZ_BESUCHER}${FZ_ABSTAND}${FZ_GROSSE_ZAHL}`,
+  // 12.000 zahlende Besucher
+  `(?:^|[^\\d.,])(?!${FZ_JAHR})${FZ_GROSSE_ZAHL}\\s*(?:[a-zäöüß]+\\s+)?${FZ_BESUCHER}`,
+  // 800 Gäste pro Stunde
+  `\\d{3,}\\s*(?:[a-zäöüß]+\\s+)?${FZ_BESUCHER}\\s*(?:/|pro\\b|je\\b|täglich|stündlich)`,
+].map(muster => new RegExp(muster, "i"));
+
+/* Die erste gefundene Stelle als Text, sonst null. */
+function firmenzahlFinden(text: any) {
+  for (const muster of FIRMENZAHLEN) {
+    const treffer = muster.exec(String(text || ""));
+    if (treffer) return treffer[0].replace(/^[^\wäöü€]+/i, "").trim();
   }
+  return null;
+}
+function keineFirmenzahlen(text: string) {
+  const stelle = firmenzahlFinden(text);
+  if (stelle) throw new Error(`Keine Zahlen von Karls speichern (Umsätze, Kosten, Gehälter, Besucherzahlen): „${stelle}“. Nur als Stichwort, ohne Wert.`);
 }
 
 function personenLesen(wert: unknown, name: string) {
@@ -1286,7 +1344,7 @@ const ANLEITUNG = [
   "",
   "So arbeitest du:",
   "- Rufe zu Beginn ba_ueberblick auf.",
-  "- Keine Unternehmensdaten von Karls speichern (keine Umsätze, Personalkosten oder andere Firmenzahlen). Offene Fragen dazu nur als Stichwort.",
+  "- Keine Unternehmensdaten von Karls speichern (keine Umsätze, Personalkosten, Besucherzahlen oder andere Firmenzahlen, auch keine Messwerte). Offene Fragen dazu nur als Stichwort.",
   "- Anlegen darfst du direkt.",
   "- Ändern, Ergänzen und Abhaken: Verlangt Friedrich es selbst („ergänze die Seitenzahlen“, „hake das ab“), ist das seine Bestätigung, dann mach es direkt. Ist es dein eigener Vorschlag oder unklar, welcher Eintrag gemeint ist, frag vorher.",
   "- Löschen und Etappen abschließen immer erst, nachdem Friedrich es ausdrücklich bestätigt hat.",
@@ -1320,7 +1378,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.6.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.7.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

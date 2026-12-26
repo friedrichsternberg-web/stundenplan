@@ -14,7 +14,7 @@
      sortieren(eintraege)                       → sortierte Liste,
      neu(eintraege)                             → Startwerte für "+",
      zeile(eintrag)                             → { titel, details: [Text oder Element], marken: [{ text, klasse }], ebene },
-     felder: [{ name, beschriftung, art, optionen, leerOption, pflicht,
+     felder: [{ name, beschriftung, hinweis, art, optionen, leerOption, pflicht,
                 platzhalter, vorschlaege, sichtbar, speichern }],
      ziel(eintrag)                              (optional, Adresse: Antippen öffnet diese Seite statt des Formulars),
      schnellHaken: { feld, beschriftung,        (optional, Haken direkt in der Zeile),
@@ -22,6 +22,8 @@
      eingebettet: true                          (optional, ohne eigene Karte, für Listen in einer Karte),
      kopfZusatz(eintraege, werkzeug)            (optional, etwa ein Zähler oder ein Knopf),
      pruefen(werte, eintrag, eintraege)         (optional, Fehlertext oder nichts),
+     warnen(werte)                              (optional, Hinweis im Formular, gespeichert wird trotzdem),
+     literatur: true                            (optional, Zahlen sind erlaubt, sonst gilt regeln/firmenzahlen.js),
      ergaenzen(werte, eintrag, eintraege)       (optional, weitere Spalten, etwa Position oder Liste),
      nachSpeichern(eintrag, werte, kontext)     (optional, für Felder mit speichern: false),
      nachAenderung(eintraege)                   (optional, etwa um eine Auswertung neu zu zeichnen),
@@ -331,6 +333,7 @@ async function eintragVerschieben(werkzeug, geschwister, eintrag, richtung, spal
 
 function eintragsformular(werkzeug, eintrag) {
   const { einstellung, zustand, kontext } = werkzeug;
+  const warnung = element("p", { klasse: "meldung warnung", role: "status" });
   const meldung = element("p", { klasse: "meldung fehler", role: "alert" });
   const knopfSpeichern = element("button", { type: "submit" }, "Speichern");
   const kennung = eintrag.id || crypto.randomUUID();
@@ -348,12 +351,25 @@ function eintragsformular(werkzeug, eintrag) {
     return werte;
   }
 
-  // Felder, die nur bei bestimmten Eingaben gelten, ein- oder ausblenden.
-  function sichtbarkeitAnpassen() {
+  // Felder, die nur bei bestimmten Eingaben gelten, ein- oder ausblenden,
+  // dazu die Warnung.
+  function anpassen() {
     const werte = alleWerte();
     for (const { feld, huelle } of eingaben) {
       if (feld.sichtbar) huelle.hidden = !feld.sichtbar(werte);
     }
+    warnung.textContent = einstellung.warnen ? einstellung.warnen(werte) || "" : "";
+    warnung.hidden = !warnung.textContent;
+  }
+
+  /* Geprüft wird nur, was sich geändert hat. Sonst ließe sich ein alter
+     Eintrag nicht mehr abhaken. */
+  function zahlenPruefen(werte) {
+    if (einstellung.literatur) return null;
+    return einstellung.felder
+      .filter(feld => (feld.art === "text" || feld.art === "mehrzeilig") && werte[feld.name] !== eintrag[feld.name])
+      .map(feld => keineFirmenzahlen(werte[feld.name]))
+      .find(Boolean);
   }
 
   function schliessen() {
@@ -376,7 +392,7 @@ function eintragsformular(werkzeug, eintrag) {
       meldung.textContent = keineZahl.beschriftung + ": keine Zahl.";
       return;
     }
-    const pruefFehler = einstellung.pruefen ? einstellung.pruefen(alle, eintrag, zustand.eintraege) : null;
+    const pruefFehler = zahlenPruefen(alle) || (einstellung.pruefen && einstellung.pruefen(alle, eintrag, zustand.eintraege));
     if (pruefFehler) {
       meldung.textContent = pruefFehler;
       return;
@@ -435,8 +451,9 @@ function eintragsformular(werkzeug, eintrag) {
     schliessen();
   }
 
-  const formular = element("form", { klasse: "eintragsformular", beiAbsenden: speichern, beiAenderung: sichtbarkeitAnpassen },
+  const formular = element("form", { klasse: "eintragsformular", beiAbsenden: speichern, beiAenderung: anpassen },
     ...eingaben.map(eingabe => eingabe.huelle),
+    warnung,
     meldung,
     element("div", { klasse: "knopfzeile" },
       knopfSpeichern,
@@ -447,14 +464,14 @@ function eintragsformular(werkzeug, eintrag) {
         : null,
     ),
   );
-  sichtbarkeitAnpassen();
+  anpassen();
   return formular;
 }
 
 /* Baut ein Feld samt Beschriftung. Gibt die Hülle für die Seite und
    eine Funktion zurück, die den eingegebenen Wert liest. */
 function feldBauen(feld, wert, alleEintraege, eintrag) {
-  const beschriftung = element("span", { klasse: "leise klein" }, feld.beschriftung);
+  const beschriftung = element("span", { klasse: "leise klein" }, feld.hinweis ? `${feld.beschriftung} · ${feld.hinweis}` : feld.beschriftung);
   const optionen = typeof feld.optionen === "function" ? feld.optionen(eintrag) : feld.optionen;
 
   if (feld.art === "haken") {
