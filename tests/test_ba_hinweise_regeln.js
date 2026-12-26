@@ -72,8 +72,8 @@ gleich("Abgeschlossene Etappe hakt nicht", kurz({ etappen: [{ name: "Literatur",
 /* --- KI-Erlaubnis ------------------------------------------------------------ */
 
 gleich("KI-Eintrag ohne Erlaubnis", hakt({ kiEintraege: [{}] }),
-  [{ text: "KI-Erlaubnis fehlt", details: "1 KI-Eintrag", ziel: "#/nachweise/anhang" }]);
-gleich("Mehrere KI-Einträge", kurz({ kiEintraege: [{}, {}] }), ["KI-Erlaubnis fehlt | 2 KI-Einträge"]);
+  [{ text: "KI-Erlaubnis fehlt im Anhang", details: "1 KI-Eintrag", ziel: "#/nachweise/anhang" }]);
+gleich("Mehrere KI-Einträge", kurz({ kiEintraege: [{}, {}] }), ["KI-Erlaubnis fehlt im Anhang | 2 KI-Einträge"]);
 gleich("Erlaubnis nur vorgemerkt, nicht abgelegt", kurz({ kiEintraege: [{}], anhang: [{ art: "ki_erlaubnis", abgelegt: false }] }).length, 1);
 gleich("Erlaubnis abgelegt", kurz({ kiEintraege: [{}], anhang: [{ art: "ki_erlaubnis", abgelegt: true }] }), []);
 gleich("Andere Datei zählt nicht", kurz({ kiEintraege: [{}], anhang: [{ art: "intern", abgelegt: true }] }).length, 1);
@@ -115,7 +115,7 @@ gleich("Buch braucht kein Abrufdatum", kurz({ quellen: [seite({ typ: "buch", pdf
 /* --- Gespräche ------------------------------------------------------------------ */
 
 gleich("Gespräch heute ohne Protokoll", hakt({ gespraeche: [{ partner: "Leitung", datum: HEUTE, protokollart: "keins" }] }),
-  [{ text: "Gespräch ohne Protokoll", details: "Leitung", ziel: "#/nachweise/gespraeche" }]);
+  [{ text: "Gespräch ohne Protokoll", details: "Leitung", ziel: "#/empirie/gespraeche" }]);
 gleich("Geplantes Gespräch braucht noch keins", kurz({ gespraeche: [{ partner: "Leitung", datum: "2027-02-11", protokollart: "keins" }] }), []);
 gleich("Gespräch ohne Datum", kurz({ gespraeche: [{ partner: "Leitung", datum: null, protokollart: "keins" }] }).length, 1);
 gleich("Mit Protokoll", kurz({ gespraeche: [{ partner: "Leitung", datum: HEUTE, protokollart: "inhaltsprotokoll" }] }), []);

@@ -32,7 +32,7 @@ const WURZEL = (function () {
 const regeln = eval(
   lies(WURZEL + "/ba-cockpit/regeln/nachweise.js") + "\n" +
   "({ bezeichnungVon, FRAGE_STATUS, KI_EINSATZFORMEN, fragenSortieren, datumDeutsch," +
-  "   kiVerzeichnisZeilen, kiVerzeichnisHtml, kiVerzeichnisText })",
+  "   kiVerzeichnisZeilen, kiVerzeichnisHtml, kiVerzeichnisText, kiErlaubnisWarnung, kiErlaubnisAbgelegt })",
 );
 
 let fehlschlaege = 0;
@@ -67,6 +67,20 @@ const fragen = [
 ];
 gleich("Fragen: offen, angefragt, geklärt", regeln.fragenSortieren(fragen).map(frage => frage.id), ["o1", "o2", "a", "g"]);
 gleich("Fragen: Original bleibt unverändert", fragen.map(frage => frage.id), ["g", "o2", "a", "o1"]);
+
+
+/* --- KI-Erlaubnis -------------------------------------------------------- */
+
+gleich("Hinweis, solange die Erlaubnis nicht erteilt ist",
+  ["offen", "angefragt", "abgelehnt", "erteilt", undefined].map(regeln.kiErlaubnisWarnung),
+  ["KI-Erlaubnis liegt noch nicht vor.", "KI-Erlaubnis liegt noch nicht vor.", "KI-Erlaubnis wurde abgelehnt.", null, "KI-Erlaubnis liegt noch nicht vor."]);
+gleich("Nachweis zählt erst, wenn er abgelegt ist",
+  [[], [{ art: "ki_erlaubnis", abgelegt: false }], [{ art: "sonstiges", abgelegt: true }], [{ art: "ki_erlaubnis", abgelegt: true }]].map(regeln.kiErlaubnisAbgelegt),
+  [false, false, false, true]);
+const mitChat = { werkzeug: "Claude", datum: "2027-05-03", einsatzform: "recherche", eigene_pruefung: "geprüft", anhang_id: "a1" };
+gleich("Export nennt den Chatverlauf", regeln.kiVerzeichnisZeilen([mitChat], [{ id: "a1", dateiname: "Chat_Mai.pdf" }])[0][3],
+  "03.05.2027. Eigene Prüfung: geprüft. Chatverlauf im digitalen Anhang: „Chat_Mai.pdf“.");
+gleich("Export ohne die Datei im Register", regeln.kiVerzeichnisZeilen([mitChat], [])[0][3], "03.05.2027. Eigene Prüfung: geprüft.");
 
 
 /* --- KI-Verzeichnis ---------------------------------------------------- */

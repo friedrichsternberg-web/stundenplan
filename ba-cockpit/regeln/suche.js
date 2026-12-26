@@ -47,7 +47,7 @@ function allesSucheVerstehen(eingabe) {
 
 const verbunden = (...teile) => teile.filter(Boolean).join(" · ");
 
-function suchbestand({ quellen, zitate, gliederung, etappen, schritte, fragen, gespraeche, ki, anhang, notizen, boards }) {
+function suchbestand({ quellen, zitate, gliederung, etappen, schritte, fragen, tage, gespraeche, datenzugang, ki, anhang, notizen, boards }) {
   const kapitel = new Map(kapitelAuswahl(gliederung));
   const quelleVon = new Map(quellen.map(quelle => [quelle.id, quelle]));
   const etappeVon = new Map(etappen.map(etappe => [etappe.id, etappe.name]));
@@ -90,10 +90,19 @@ function suchbestand({ quellen, zitate, gliederung, etappen, schritte, fragen, g
       detail: verbunden(bezeichnungVon(FRAGE_STATUS, frage.status), frage.ansprechpartner, frage.thema),
       texte: [frage.ansprechpartner, frage.thema, frage.ergebnis],
     })),
-    gruppe("Gespräche", "#/nachweise/gespraeche/", gespraeche, gespraech => ({
+    gruppe("Erhebungstage", "#/empirie/tage/", erhebungstageSortieren(tage), tag => ({
+      titel: datumAnzeigen(tag.datum),
+      detail: verbunden("Auslastung " + bezeichnungVon(AUSLASTUNGEN, tag.auslastung), bezeichnungVon(ERHEBUNG_STATUS, tag.status)),
+      texte: [tag.attraktionen, tag.notiz],
+    })),
+    gruppe("Gespräche", "#/empirie/gespraeche/", gespraeche, gespraech => ({
       titel: gespraech.partner,
       detail: verbunden(gespraech.unternehmen, gespraech.datum && datumAnzeigen(gespraech.datum)),
       texte: [gespraech.unternehmen],
+    })),
+    gruppe("Datenzugang", "#/empirie/datenzugang/", datenzugangSortieren(datenzugang), eintrag => ({
+      titel: eintrag.bezeichnung,
+      detail: bezeichnungVon(DATENZUGANG_STATUS, eintrag.status),
     })),
     gruppe("KI", "#/nachweise/ki/", ki, eintrag => ({
       titel: [eintrag.werkzeug, eintrag.version].filter(Boolean).join(" "),
