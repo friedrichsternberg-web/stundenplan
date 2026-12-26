@@ -246,7 +246,11 @@ async function benachrichtigen(raum: string, n: { titel: string; text: string; m
 
 async function lauf() {
   const liste = postfaecher();
-  if (!liste.length) return { zustand: "keine_postfaecher" };
+  if (!liste.length) {
+    // Nur die NAMEN, nie die Werte: hilft beim Einrichten (Tippfehler im Namen).
+    const gesehen = Object.keys(Deno.env.toObject()).filter(n => /^(POST_|ANTHROPIC_)/.test(n)).sort();
+    return { zustand: "keine_postfaecher", gesehen };
+  }
 
   const staende = new Map<string, Stand>(
     ((await rufen("post_stand_lesen", {})) as Stand[] ?? []).map(s => [s.schluessel, s]));
