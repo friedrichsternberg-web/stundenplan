@@ -837,6 +837,22 @@ grob 5 bis 10 € im Monat; mit `POST_MODELL=claude-haiku-5-5` deutlich
 unter 1 €. Ohne Schlüssel sortieren feste Stichwort-Regeln (dann ohne
 Satz).
 
+### Ohne API-Guthaben: nachsortieren über das Claude-Abo (seit 29.12.2026)
+
+Friedrich nutzt keinen `ANTHROPIC_API_KEY`. Beim Abholen sortieren deshalb
+die Stichwort-Regeln, und gemeldet wird, was sie als Note oder Frist
+erkennen. Täglich um 9, 14 und 19 Uhr geht eine geplante Cloud-Aufgabe in
+Claude („Post im Planer nachsortieren“, Haiku 5.5, zählt aufs Pro-Abo) die
+neuen Einträge durch und setzt Gruppe und Satz.
+
+- Sie bekommt nur den Planer-Connector, mit `post_neue_lesen` und
+  `post_einordnen` (in `planer-mcp`). Kein Zugriff auf Postfächer.
+- Sie sieht nur Absender und Betreff, der Mailtext wird nicht gespeichert.
+- Jede Mail wird genau einmal eingeordnet (Spalte `geprueft`).
+- Sie verschickt keine Benachrichtigungen.
+- Datenbank: `supabase/post_nachsortieren.sql`.
+- Verwalten: claude.ai/code/routines
+
 ### Robust
 
 - Scheitert Claude vorübergehend (429/5xx), wird nichts gespeichert und
