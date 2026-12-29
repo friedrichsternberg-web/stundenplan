@@ -783,6 +783,19 @@ const SYMBOLE = {
   pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
   phasen: '<path d="M2.5 9.5L12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.5c3 2.2 8 2.2 11 0v-4.5M21.5 9.5v5"/>',
   verlauf: '<path d="M3 17l5.5-5.5 4 4L21 7"/><path d="M15 7h6v6"/>',
+  // Post: Konten und Gruppen
+  gmail: '<path d="M3.5 19V6.5l8.5 7 8.5-7V19"/><path d="M3.5 19h3.2M17.3 19h3.2"/>',
+  familie: '<path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 17.2l-2.3-2.2a1.5 1.5 0 0 1 2.3-1.9 1.5 1.5 0 0 1 2.3 1.9z"/>',
+  alle: '<path d="M3.5 13l2.6-7.2A2 2 0 0 1 8 4.5h8a2 2 0 0 1 1.9 1.3l2.6 7.2v4.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 13H8l1.5 2.5h5L16 13h4.5"/>',
+  note: '<circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.4L7 21l5-2.6 5 2.6-1.6-7.6"/>',
+  frist: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.5h5M12 2.5v3"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
+  buch: '<path d="M12 6.5C10 5 7 4.5 3.5 4.7v13.6c3.5-.2 6.5.3 8.5 1.7 2-1.4 5-1.9 8.5-1.7V4.7C17 4.5 14 5 12 6.5z"/><path d="M12 6.5V20"/>',
+  schild: '<path d="M3.5 11.5V4.5a1 1 0 0 1 1-1h7L20.5 12.5l-8 8z"/><circle cx="8" cy="8" r="1.3"/>',
+  stern: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  klammer: '<path d="M19.5 11.5l-7.6 7.6a4.7 4.7 0 0 1-6.7-6.7l8-8a3.1 3.1 0 0 1 4.5 4.5l-7.9 7.9a1.6 1.6 0 0 1-2.2-2.2l7-7"/>',
+  glocke: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/>',
+  funken: '<path d="M11 4l1.7 5.3L18 11l-5.3 1.7L11 18l-1.7-5.3L4 11l5.3-1.7z"/><path d="M18.5 15.5v5M16 18h5"/>',
   post: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
   uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   aufteilung: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.5A7 7 0 0 1 21.5 9H15z"/>',
@@ -5477,6 +5490,7 @@ function trainingStartKarte(jetzt) {
    aus Gmail, dem HWR-Postfach und dem Family-Postfach (IMAP, nur lesend).
    Claude sortiert sie in Gruppen und schreibt zu jeder einen Satz.
    Gespeichert werden nur Kopfdaten und dieser Satz, 30 Tage - kein Text.
+   Die ganze Mail wird erst beim Antippen aus dem Postfach geholt.
    Noten, Fristen und persönlich Wichtiges kommen zusätzlich als
    Benachrichtigung aufs Handy.
 
@@ -5493,19 +5507,36 @@ const POST_FRISCH_MS = 2 * 60 * 1000;
 const POST_NEIN_MERKEN_MS = 24 * 60 * 60 * 1000;
 
 const POST_GRUPPEN = {
-  noten:     { name: "Noten",      zeichen: "🎓" },
-  fristen:   { name: "Fristen",    zeichen: "📅" },
-  privat:    { name: "Persönlich", zeichen: "⭐" },
-  uni:       { name: "Uni",        zeichen: "🏫" },
-  unwichtig: { name: "Sonstiges",  zeichen: "✉️" },
+  noten:     { name: "Noten",      einzeln: "Note",       symbol: "note" },
+  fristen:   { name: "Fristen",    einzeln: "Frist",      symbol: "frist" },
+  privat:    { name: "Persönlich", einzeln: "Persönlich", symbol: "person" },
+  uni:       { name: "Studium",    einzeln: "Studium",    symbol: "buch" },
+  unwichtig: { name: "Sonstiges",  einzeln: "Sonstiges",  symbol: "schild" },
 };
 // Was als "wichtig" gilt und auf der Übersicht vorn steht.
 const POST_WICHTIG = ["noten", "fristen", "privat"];
+
+/* Wie die Postfächer in der App heißen und aussehen. Der Schlüssel ist der
+   Name vom Server. Ein neues Postfach erscheint auch ohne Eintrag hier,
+   dann mit seinem Servernamen und dem Briefsymbol. */
+const POST_KONTEN = {
+  Gmail:  { name: "Gmail",  symbol: "gmail",   farbe: "rot",   platz: 1 },
+  HWR:    { name: "Uni",    symbol: "phasen",  farbe: "blau",  platz: 2 },
+  Family: { name: "Family", symbol: "familie", farbe: "gruen", platz: 3 },
+};
+function postKonto(fach) {
+  return POST_KONTEN[fach] || { name: fach || "Post", symbol: "post", farbe: "grau", platz: 9 };
+}
 
 let post = null;         // { abgerufenAm, mails: [...], postfaecher: [...] }
 let postLaeuft = false;
 let postFilter = "";     // im Fenster: "" = alle, "wichtig" oder eine Gruppe
 let postFach = "";       // im Fenster: "" = alle Postfächer, sonst ein Name
+let postOffen = "";      // Kennung der Mail, die gerade ganz angezeigt wird
+let postRollstand = 0;   // wo die Liste stand, bevor eine Mail aufging
+/* Ganze Mails, die schon geholt wurden. Absichtlich nur im Arbeitsspeicher:
+   der Mailtext soll auch auf dem Gerät nicht dauerhaft liegen. */
+const postInhalte = new Map();
 
 function postLaden() {
   try {
@@ -5588,7 +5619,8 @@ function postAbholen(zwingen) {
     .then(() => {
       postLaeuft = false;
       if (seite === "start") startZeichnen();
-      postFensterZeichnen();
+      // Eine offene Mail nicht unter den Augen neu aufbauen.
+      if (!postOffen) postFensterZeichnen();
     });
 }
 
@@ -5604,26 +5636,62 @@ function postWann(iso, jetzt) {
   return WOCHENTAGE[zeit.getDay()].slice(0, 2) + " " + datumKurz(zeit);
 }
 
-/* Eine Zeile: Gruppenzeichen, Betreff (fett, solange nicht angetippt),
-   darunter Claudes Satz, darunter Absender, Postfach und Zeit. Mit Link
-   (Gmail, Webmail) öffnet Antippen die Mail; ohne Link merkt es sie nur
-   als gesehen. */
+/* Kleines Schild mit Symbol: aus welchem Postfach die Mail kommt. */
+function postKontoSchild(fach) {
+  const konto = postKonto(fach);
+  return `<span class="post-konto post-konto-${konto.farbe}">${symbol(konto.symbol)}${sicher(konto.name)}</span>`;
+}
+
+/* Kommt die Mail erst beim nächsten Durchgang (9, 14, 19 Uhr) dran? Dann
+   steht sie nur nach Stichworten sortiert da und hat noch keinen Satz. */
+function postUnsortiert(mail) {
+  return mail.gruppe === "unwichtig" && !mail.zusammenfassung;
+}
+
+/* Eine Zeile: links das Zeichen der Gruppe, daneben Absender und Zeit,
+   darunter Claudes Satz (ohne Satz der Betreff), darunter Postfach und
+   Betreff. Fett heißt: noch nicht geöffnet. */
 function postZeile(mail, jetzt, gesehen) {
   const gruppe = POST_GRUPPEN[mail.gruppe] || POST_GRUPPEN.unwichtig;
   const neu = !gesehen.has(mail.kennung);
-  const link = /^https:\/\//.test(mail.link || "") ? mail.link : "";
-  const klasse = "post-zeile" + (neu ? " post-neu" : "") + (mail.gruppe === "unwichtig" ? " post-leise" : "");
-  const unten = [mail.absender, mail.postfach, postWann(mail.eingegangen, jetzt)].filter(Boolean).map(sicher).join(" · ");
-  const innen = `
-      <span class="post-zeichen post-zeichen-${sicher(mail.gruppe)}" aria-label="${gruppe.name}">${gruppe.zeichen}</span>
+  const betreff = mail.betreff || "(ohne Betreff)";
+  const klasse = "post-zeile" + (neu ? " post-neu" : "")
+    + (mail.gruppe === "unwichtig" && !postUnsortiert(mail) ? " post-leise" : "");
+  return `<button type="button" class="${klasse}" data-post-oeffnen="${sicher(mail.kennung)}">
+      <span class="post-zeichen post-zeichen-${sicher(mail.gruppe)}" role="img" aria-label="${gruppe.einzeln}">${symbol(gruppe.symbol)}</span>
       <span class="post-text">
-        <span class="post-betreff">${sicher(mail.betreff || "(ohne Betreff)")}${mail.gemeldet ? ` <span class="post-glocke" aria-label="gemeldet">🔔</span>` : ""}</span>
-        ${mail.zusammenfassung ? `<span class="post-satz">${sicher(mail.zusammenfassung)}</span>` : ""}
-        <span class="post-unterzeile">${unten}</span>
-      </span>`;
-  return link
-    ? `<a class="${klasse}" href="${sicher(link)}" target="_blank" rel="noopener" data-post-oeffnen="${sicher(mail.kennung)}">${innen}</a>`
-    : `<div class="${klasse}" role="button" tabindex="0" data-post-oeffnen="${sicher(mail.kennung)}">${innen}</div>`;
+        <span class="post-oben">
+          <span class="post-absender">${sicher(mail.absender || "Unbekannt")}</span>
+          ${mail.gemeldet ? `<span class="post-glocke" role="img" aria-label="gemeldet">${symbol("glocke")}</span>` : ""}
+          <span class="post-zeit">${sicher(postWann(mail.eingegangen, jetzt))}</span>
+        </span>
+        <span class="post-satz">${sicher(mail.zusammenfassung || betreff)}</span>
+        <span class="post-unterzeile">${postKontoSchild(mail.postfach)}${
+          mail.zusammenfassung ? `<span class="post-betreff">${sicher(betreff)}</span>`
+          : postUnsortiert(mail) ? `<span class="post-betreff">wird noch sortiert</span>` : ""}</span>
+      </span>
+    </button>`;
+}
+
+/* Die Leiste mit den Postfächern: Alle, Gmail, Uni, Family. Die Zahl sagt,
+   wie viele ungeöffnete Mails dort liegen (Sonstiges zählt nicht mit). */
+function postKontenLeiste(mails, gesehen) {
+  const faecher = [...new Set(mails.map(m => m.postfach)
+    .concat(((post && post.postfaecher) || []).map(p => p && p.name)).filter(Boolean))]
+    .sort((a, b) => postKonto(a).platz - postKonto(b).platz || a.localeCompare(b));
+  if (faecher.length < 2) return "";
+  const neue = fach => mails.filter(m => (!fach || m.postfach === fach)
+    && m.gruppe !== "unwichtig" && !gesehen.has(m.kennung)).length;
+  const knopf = (fach, name, zeichen, farbe) => {
+    const zahl = neue(fach);
+    return `<button type="button" class="post-fach post-fach-${farbe}" aria-pressed="${postFach === fach}" data-post-fach="${sicher(fach)}">
+        ${symbol(zeichen)}<span>${sicher(name)}</span>${zahl ? `<span class="post-fach-zahl" aria-label="${zahl} neu">${zahl}</span>` : ""}
+      </button>`;
+  };
+  return `<div class="post-faecher" role="group" aria-label="Postfach">
+      ${knopf("", "Alle", "alle", "grau")}
+      ${faecher.map(f => { const k = postKonto(f); return knopf(f, k.name, k.symbol, k.farbe); }).join("")}
+    </div>`;
 }
 
 /* Die Karte auf der Übersicht: oben je Gruppe, wie viele in den letzten
@@ -5633,14 +5701,16 @@ function postStartKarte(jetzt) {
   if (!postSichtbar() || !post) return "";
   const gesehen = postGesehen();
   const woche = tageDazu(jetzt, -7);
-  const neueste = post.mails.filter(m => new Date(m.eingegangen) >= woche && m.gruppe !== "unwichtig");
+  const letzte = post.mails.filter(m => new Date(m.eingegangen) >= woche);
+  const wichtig = letzte.filter(m => m.gruppe !== "unwichtig");
+  const neueste = wichtig.filter(m => !postFach || m.postfach === postFach);
 
   const zahlen = Object.keys(POST_GRUPPEN).filter(g => g !== "unwichtig").map(g => {
     const anzahl = neueste.filter(m => m.gruppe === g).length;
     const ungesehen = neueste.filter(m => m.gruppe === g && !gesehen.has(m.kennung)).length;
     return anzahl ? `
       <button type="button" class="post-zahl post-zahl-${g}${ungesehen ? " post-zahl-neu" : ""}" data-post-filter="${g}">
-        <span>${POST_GRUPPEN[g].zeichen}</span><strong>${anzahl}</strong><span>${POST_GRUPPEN[g].name}</span>
+        ${symbol(POST_GRUPPEN[g].symbol)}<strong>${anzahl}</strong><span>${POST_GRUPPEN[g].name}</span>
       </button>` : "";
   }).join("");
 
@@ -5651,13 +5721,14 @@ function postStartKarte(jetzt) {
     .sort((a, b) => vorn(a) - vorn(b) || Date.parse(b.eingegangen) - Date.parse(a.eingegangen))
     .slice(0, 4);
 
-  const ungesehenGesamt = neueste.filter(m => !gesehen.has(m.kennung)).length;
+  const ungesehenGesamt = wichtig.filter(m => !gesehen.has(m.kennung)).length;
   const stoerung = postStoerungen();
   const inhalt = `
-    ${stoerung.length ? `<p class="post-stoerung">⚠️ ${stoerung.map(s => sicher(s.name)).join(", ")}: Abholen klemmt – Details unter „Alle“</p>` : ""}
+    ${stoerung.length ? `<p class="post-stoerung">⚠️ ${stoerung.map(s => sicher(postKonto(s.name).name)).join(", ")}: Abholen klemmt – Details unter „Alle“</p>` : ""}
+    ${postKontenLeiste(letzte, gesehen)}
     ${zahlen ? `<div class="post-zahlen">${zahlen}</div>` : ""}
     ${liste.length ? `<div class="post-liste">${liste.map(m => postZeile(m, jetzt, gesehen)).join("")}</div>`
-      : `<p class="start-leer">In den letzten sieben Tagen nichts Wichtiges.</p>`}`;
+      : `<p class="start-leer">In den letzten sieben Tagen nichts Wichtiges${postFach ? " in diesem Postfach" : ""}.</p>`}`;
   return startKarte("Post", "post", "Alle", inhalt, {
     symbol: "post", farbe: "blau", breit: true, klasse: "start-karte-post",
     unterzeile: ungesehenGesamt ? ungesehenGesamt + " neu" : "",
@@ -5671,10 +5742,18 @@ function postStoerungen() {
 
 function postFensterZeigen(filter) {
   postFilter = filter || "";
+  postOffen = "";
   postFensterZeichnen();
   const fenster = document.getElementById("postHintergrund");
   if (fenster) fenster.hidden = false;
   postAbholen(true);
+}
+
+function postFensterSchliessen() {
+  const fenster = document.getElementById("postHintergrund");
+  if (fenster) fenster.hidden = true;
+  postOffen = "";
+  if (seite === "start") startZeichnen();
 }
 
 function postPasst(mail) {
@@ -5683,53 +5762,268 @@ function postPasst(mail) {
   return !postFach || mail.postfach === postFach;
 }
 
-/* Alle Mails der letzten 30 Tage, nach Tagen, mit Filter nach Gruppe und
-   Postfach. Unten steht je Postfach, wann zuletzt abgeholt wurde. */
+/* Alle Mails der letzten 30 Tage, nach Tagen. Oben die Postfächer, darunter
+   die Gruppen. Ohne Gruppenfilter liegt Sonstiges je Tag eingeklappt unter
+   den übrigen Mails. Unten steht, wann zuletzt abgeholt wurde. */
 function postFensterZeichnen() {
   const bereich = document.getElementById("postInhalt");
   if (!bereich) return;
+  if (postOffen) { postMailZeichnen(bereich); return; }
   const jetzt = new Date();
   const gesehen = postGesehen();
   const alle = (post && post.mails) || [];
+  const imFach = alle.filter(m => !postFach || m.postfach === postFach);
   const gefiltert = alle.filter(postPasst);
 
-  const knopf = (wert, text, art) => {
-    const aktiv = (art === "fach" ? postFach : postFilter) === wert;
-    return `<button type="button" class="training-filter${aktiv ? " training-filter-aktiv" : ""}"
-            data-post-${art === "fach" ? "fach" : "filter"}="${sicher(wert)}">${text}</button>`;
-  };
-  const faecher = [...new Set(alle.map(m => m.postfach).filter(Boolean)
-    .concat(((post && post.postfaecher) || []).map(p => p.name).filter(Boolean)))].sort();
+  const knopf = (wert, name, zeichen, zahl) => `
+      <button type="button" class="post-gruppe" aria-pressed="${postFilter === wert}" data-post-filter="${sicher(wert)}">
+        ${zeichen ? symbol(zeichen) : ""}<span>${name}</span>${zahl ? `<span class="post-gruppe-zahl">${zahl}</span>` : ""}
+      </button>`;
+  // Leere Gruppen lenken nur ab - außer der, die gerade gewählt ist.
+  const gruppen = Object.keys(POST_GRUPPEN).map(g => {
+    const zahl = imFach.filter(m => m.gruppe === g).length;
+    return zahl || postFilter === g ? knopf(g, POST_GRUPPEN[g].name, POST_GRUPPEN[g].symbol, zahl) : "";
+  }).join("");
 
   const tage = [];
   for (const mail of gefiltert) {
     const tag = tagesSchluessel(new Date(mail.eingegangen));
-    if (!tage.length || tage[tage.length - 1].tag !== tag) tage.push({ tag, liste: [] });
-    tage[tage.length - 1].liste.push(mail);
+    if (!tage.length || tage[tage.length - 1].tag !== tag) tage.push({ tag, liste: [], rest: [] });
+    const heute = tage[tage.length - 1];
+    (!postFilter && mail.gruppe === "unwichtig" && !postUnsortiert(mail) ? heute.rest : heute.liste).push(mail);
   }
+  const zeilen = liste => `<div class="post-liste">${liste.map(m => postZeile(m, jetzt, gesehen)).join("")}</div>`;
+  // Aufgeklapptes bleibt offen, wenn im Hintergrund neue Mails kommen.
+  const offen = new Set([...bereich.querySelectorAll("details[open]")].map(d => d.getAttribute("data-tag")));
 
   const stand = ((post && post.postfaecher) || []).map(p => {
     const wann = p.abgeholt_am ? postWann(p.abgeholt_am, jetzt) : "noch nie";
+    const name = sicher(postKonto(p.name).name);
     return p.fehler
-      ? `<li class="post-stand-fehler">⚠️ <strong>${sicher(p.name)}</strong>: ${sicher(postFehlerText(p.fehler))}</li>`
-      : `<li><strong>${sicher(p.name)}</strong>: zuletzt abgeholt ${sicher(wann)}</li>`;
+      ? `<li class="post-stand-fehler">⚠️ <strong>${name}</strong>: ${sicher(postFehlerText(p.fehler))}</li>`
+      : `<li><strong>${name}</strong>: zuletzt abgeholt ${sicher(wann)}</li>`;
   }).join("");
 
   bereich.innerHTML = `
-    <div class="training-filterleiste">
-      ${knopf("", "Alle")}
-      ${knopf("wichtig", "⭐ Wichtig")}
-      ${Object.keys(POST_GRUPPEN).map(g => knopf(g, POST_GRUPPEN[g].zeichen + " " + POST_GRUPPEN[g].name)).join("")}
+    ${postKontenLeiste(alle, gesehen)}
+    <div class="post-gruppen" role="group" aria-label="Art der Mail">
+      ${knopf("", "Alles", "", 0)}
+      ${knopf("wichtig", "Wichtig", "stern", imFach.filter(m => POST_WICHTIG.includes(m.gruppe)).length)}
+      ${gruppen}
     </div>
-    ${faecher.length > 1 ? `<div class="training-filterleiste post-faecher">
-      ${knopf("", "Alle Postfächer", "fach")}
-      ${faecher.map(f => knopf(f, sicher(f), "fach")).join("")}
-    </div>` : ""}
     ${gefiltert.length ? tage.map(t => `
-      <div class="post-tag">${sicher(tagLesbar(t.tag))}</div>
-      <div class="post-liste">${t.liste.map(m => postZeile(m, jetzt, gesehen)).join("")}</div>`).join("")
+      <h3 class="post-tag">${sicher(tagLesbar(t.tag))}</h3>
+      ${t.liste.length ? zeilen(t.liste) : ""}
+      ${t.rest.length ? `<details class="post-rest" data-tag="${t.tag}"${offen.has(t.tag) ? " open" : ""}>
+        <summary>${symbol("schild")}<span>${t.rest.length} × Sonstiges</span></summary>
+        ${zeilen(t.rest)}
+      </details>` : ""}`).join("")
       : `<p class="leer-text">${alle.length ? "Nichts für diesen Filter." : "Noch keine Mails."}</p>`}
     ${stand ? `<ul class="post-stand">${stand}</ul>` : ""}`;
+}
+
+/* --- Eine Mail ganz ansehen (seit 29.12.2026) ----------------------------
+
+   In der Datenbank liegt kein Mailtext. Beim Antippen holt die Funktion
+   "post" die eine Mail frisch aus dem Postfach, nur lesend: dort bleibt sie
+   ungelesen. Was sie liefert, ist fremdes HTML und wird entsprechend
+   behandelt (siehe postHtmlEntschaerfen).
+   ---------------------------------------------------------------------- */
+
+function postMailZeigen(kennung) {
+  const fenster = document.getElementById("postHintergrund");
+  const kasten = fenster && fenster.querySelector(".filter-fenster");
+  postRollstand = fenster && !fenster.hidden && kasten ? kasten.scrollTop : 0;
+  postAlsGesehen(kennung);
+  postOffen = kennung;
+  if (fenster) fenster.hidden = false;
+  postFensterZeichnen();
+  if (kasten) kasten.scrollTop = 0;
+  if (seite === "start") startZeichnen();
+  const da = postInhalte.get(kennung);
+  if (!da || da.zustand !== "ok") postMailHolen(kennung);
+}
+
+function postMailZurueck() {
+  postOffen = "";
+  postFensterZeichnen();
+  const kasten = document.querySelector("#postHintergrund .filter-fenster");
+  if (kasten) kasten.scrollTop = postRollstand;
+}
+
+function postMailHolen(kennung) {
+  postInhalte.set(kennung, { zustand: "laedt" });
+  if (postOffen === kennung) postFensterZeichnen();
+  fetch(ABGLEICH_URL + POST_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ aktion: "mail", code: Abgleich.code(), kennung }),
+  })
+    .then(a => a.json())
+    .then(inhalt => {
+      postInhalte.set(kennung, inhalt && inhalt.zustand === "ok" && inhalt.mail
+        ? { zustand: "ok", mail: inhalt.mail, alsText: !inhalt.mail.html, bilder: false }
+        : { zustand: (inhalt && inhalt.zustand) || "nicht_erreichbar" });
+    })
+    .catch(() => { postInhalte.set(kennung, { zustand: "kein_netz" }); })
+    .then(() => { if (postOffen === kennung) postFensterZeichnen(); });
+}
+
+const POST_MAIL_FEHLER = {
+  nicht_da: "Diese Mail liegt nicht mehr im Posteingang. Wahrscheinlich wurde sie gelöscht, archiviert oder verschoben.",
+  anmeldung: "Das Postfach lehnt die Anmeldung gerade ab. Prüf das Passwort im Supabase-Secret.",
+  kein_netz: "Keine Verbindung. Prüf dein Internet und versuch es noch einmal.",
+  nicht_erreichbar: "Der Mailserver antwortet gerade nicht. Versuch es gleich noch einmal.",
+};
+
+function postMailZeichnen(bereich) {
+  const mail = ((post && post.mails) || []).find(m => m.kennung === postOffen);
+  if (!mail) { postOffen = ""; postFensterZeichnen(); return; }
+  const stand = postInhalte.get(mail.kennung) || { zustand: "laedt" };
+  const ganz = stand.zustand === "ok" ? stand.mail : null;
+  const gruppe = POST_GRUPPEN[mail.gruppe] || POST_GRUPPEN.unwichtig;
+  const zeit = new Date(mail.eingegangen);
+  const link = /^https:\/\//.test(mail.link || "") ? mail.link : "";
+  const fremdeBilder = Boolean(ganz && ganz.html && !stand.alsText && !stand.bilder
+    && /(src|background)\s*=\s*["']?\s*(https?:)?\/\/|url\(\s*["']?https?:/i.test(ganz.html));
+
+  let inhalt;
+  if (stand.zustand === "laedt") {
+    inhalt = `<div class="post-laedt" role="status"><span></span><span></span><span></span><em>Mail wird geholt …</em></div>`;
+  } else if (!ganz) {
+    inhalt = `<div class="post-mail-fehler" role="status"><p>${POST_MAIL_FEHLER[stand.zustand] || POST_MAIL_FEHLER.nicht_erreichbar}</p>
+      ${stand.zustand === "nicht_da" ? "" : `<button type="button" class="knopf-schlicht" data-post-mail="nochmal">Noch einmal</button>`}</div>`;
+  } else if (stand.alsText) {
+    inhalt = `<div class="post-mail-text">${ganz.text ? postTextZeigen(ganz.text) : "<em>Diese Mail enthält keinen Text.</em>"}</div>`;
+  } else {
+    inhalt = `<iframe class="post-mail-html" title="Inhalt der Mail" referrerpolicy="no-referrer"
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>`;
+  }
+
+  bereich.innerHTML = `
+    <div class="post-mail-leiste">
+      <button type="button" class="knopf-schlicht" data-post-mail="zurueck">‹ Alle Mails</button>
+      ${link ? `<a class="knopf-schlicht" href="${sicher(link)}" target="_blank" rel="noopener">Im Postfach öffnen ↗</a>` : ""}
+    </div>
+    <article class="post-mail">
+      <h3>${sicher(mail.betreff || "(ohne Betreff)")}</h3>
+      <div class="post-mail-kopf">
+        <span class="post-zeichen post-zeichen-${sicher(mail.gruppe)}">${symbol(gruppe.symbol)}</span>
+        <div>
+          <strong>${sicher(mail.absender)}</strong>
+          ${ganz && ganz.adresse && ganz.adresse !== mail.absender ? `<span>${sicher(ganz.adresse)}</span>` : ""}
+          ${ganz && ganz.an ? `<span>an ${sicher(ganz.an)}</span>` : ""}
+          <span>${sicher(tagLesbar(tagesSchluessel(zeit)))}, ${zeit.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr</span>
+        </div>
+      </div>
+      <div class="post-mail-schilder">${postKontoSchild(mail.postfach)}
+        <span class="post-konto post-art-${sicher(mail.gruppe)}">${symbol(gruppe.symbol)}${gruppe.einzeln}</span></div>
+      ${mail.zusammenfassung ? `<p class="post-kurz">${symbol("funken")}<span>${sicher(mail.zusammenfassung)}</span></p>` : ""}
+      ${ganz && ganz.html ? `<div class="post-mail-werkzeug">
+        ${fremdeBilder ? `<button type="button" class="knopf-schlicht" data-post-mail="bilder">Bilder laden</button>` : ""}
+        <button type="button" class="knopf-schlicht" data-post-mail="ansicht">${stand.alsText ? "Mit Gestaltung" : "Nur Text"}</button>
+      </div>` : ""}
+      ${inhalt}
+      ${ganz && ganz.gekuerzt ? `<p class="post-mail-hinweis">Sehr große Mail: Hier steht nur der Anfang.</p>` : ""}
+      ${ganz && ganz.anhaenge && ganz.anhaenge.length ? `<div class="post-anhaenge">
+        ${ganz.anhaenge.map(a => `<span>${symbol("klammer")}${sicher(a)}</span>`).join("")}
+        <p class="post-mail-hinweis">Anhänge öffnest du in deinem Mailprogramm.</p></div>` : ""}
+    </article>`;
+
+  const rahmen = bereich.querySelector(".post-mail-html");
+  if (rahmen) postRahmenFuellen(rahmen, ganz.html, stand.bilder);
+}
+
+/* Klartext mit anklickbaren Adressen. Alles geht durch sicher(). */
+function postTextZeigen(text) {
+  return String(text).split(/(https?:\/\/[^\s<>"']+)/).map((stueck, i) => {
+    if (i % 2 === 0) return sicher(stueck);
+    const ende = (stueck.match(/[.,;:!?)\]]+$/) || [""])[0];
+    const adresse = stueck.slice(0, stueck.length - ende.length);
+    const kurz = adresse.length > 60 ? adresse.slice(0, 57) + "…" : adresse;
+    return `<a href="${sicher(adresse)}" target="_blank" rel="noopener noreferrer">${sicher(kurz)}</a>${sicher(ende)}`;
+  }).join("");
+}
+
+/* Fremdes HTML unschädlich machen. Drei Riegel hintereinander:
+   1. hier: alles raus, was handelt, nachlädt oder weiterleitet,
+   2. im Rahmen: sandbox ohne allow-scripts, es läuft also kein Skript,
+   3. eine Content-Security-Policy, die Nachladen verbietet. Bilder aus dem
+      Netz gibt sie erst frei, wenn Friedrich "Bilder laden" antippt - an
+      ihnen erkennen Absender sonst, dass und wann er die Mail geöffnet hat. */
+function postHtmlEntschaerfen(html, bilder) {
+  const seiteFremd = new DOMParser().parseFromString(html, "text/html");
+  seiteFremd.querySelectorAll("script,noscript,iframe,frame,frameset,object,embed,applet,form,input,button,select,"
+    + "textarea,meta,base,link,svg,math,audio,video,template,title").forEach(e => {
+    // Aus Formularen den Inhalt behalten, sonst fehlt manchmal die halbe Mail.
+    if (e.tagName === "FORM") e.replaceWith(...e.childNodes); else e.remove();
+  });
+  seiteFremd.querySelectorAll("*").forEach(e => {
+    for (const { name } of [...e.attributes]) {
+      if (/^on/i.test(name) || /^(srcdoc|formaction|ping|target)$/i.test(name)) e.removeAttribute(name);
+    }
+    if (e.hasAttribute("href")) {
+      if (/^\s*(https?:|mailto:|tel:)/i.test(e.getAttribute("href"))) {
+        e.setAttribute("target", "_blank");
+        e.setAttribute("rel", "noopener noreferrer");
+      } else e.removeAttribute("href");
+    }
+  });
+  // Gesperrte Bilder ganz ohne Adresse, sonst steht da ein kaputtes Symbol.
+  if (!bilder) seiteFremd.querySelectorAll("img").forEach(e => {
+    e.removeAttribute("srcset");
+    if (!/^\s*data:/i.test(e.getAttribute("src") || "")) e.removeAttribute("src");
+  });
+  const stile = [...seiteFremd.querySelectorAll("style")].map(e => { e.remove(); return e.textContent; }).join("\n");
+  const koerper = seiteFremd.body;
+  const hinten = koerper.getAttribute("style") || "";
+  const farbe = koerper.getAttribute("bgcolor") || "";
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${bilder ? " https: http:" : ""}; form-action 'none'; base-uri 'none'">
+    <meta name="referrer" content="no-referrer">
+    <style>${stile.replace(/<\/style/gi, "")}</style>
+    <style>:root{color-scheme:light}html,body{height:auto!important;min-height:0!important}
+      body{margin:0!important;padding:14px!important;box-sizing:border-box;font-family:-apple-system,system-ui,sans-serif;font-size:15px;line-height:1.45;color:#1c1f23;overflow-wrap:anywhere}
+      img{max-width:100%!important;height:auto}pre{white-space:pre-wrap}</style></head>
+    <body style="${sicher(hinten)}"${farbe ? ` bgcolor="${sicher(farbe)}"` : ""}>${koerper.innerHTML}</body></html>`;
+}
+
+/* Der Rahmen wird so hoch wie die Mail, damit nur das Fenster rollt. Ist
+   sie breiter als der Platz (Newsletter sind oft fest 600 Pixel breit),
+   wird sie im Ganzen verkleinert. */
+function postRahmenFuellen(rahmen, html, bilder) {
+  rahmen.addEventListener("load", () => {
+    const innen = rahmen.contentDocument;
+    if (!innen || !innen.body) return;
+    const messen = () => {
+      const platz = rahmen.clientWidth;
+      if (!platz) return;
+      innen.body.style.zoom = "";
+      const breite = Math.max(innen.body.scrollWidth, innen.documentElement.scrollWidth) + (innen.body.scrollWidth > platz ? 14 : 0);
+      const faktor = breite > platz + 1 ? Math.max(0.45, platz / breite) : 1;
+      if (faktor < 1) innen.body.style.zoom = String(faktor);
+      rahmen.style.height = Math.ceil(innen.body.getBoundingClientRect().height * (faktor < 1 && innen.body.currentCSSZoom === undefined ? faktor : 1)) + 2 + "px";
+    };
+    messen();
+    // Nachgeladene Bilder ändern die Höhe.
+    innen.querySelectorAll("img").forEach(b => { b.addEventListener("load", messen); b.addEventListener("error", messen); });
+    if (typeof ResizeObserver === "function") {
+      let breite = rahmen.clientWidth;
+      new ResizeObserver(() => { if (rahmen.clientWidth !== breite) { breite = rahmen.clientWidth; messen(); } }).observe(rahmen);
+    }
+  });
+  rahmen.srcdoc = postHtmlEntschaerfen(html, bilder);
+}
+
+/* Die Knöpfe in der Mail-Ansicht. */
+function postMailKnopf(was) {
+  if (was === "zurueck") { postMailZurueck(); return; }
+  if (was === "nochmal") { postMailHolen(postOffen); return; }
+  const stand = postInhalte.get(postOffen);
+  if (!stand || stand.zustand !== "ok") return;
+  if (was === "bilder") stand.bilder = true;
+  if (was === "ansicht") stand.alsText = !stand.alsText;
+  postFensterZeichnen();
 }
 
 /* Fehler aus der Abholfunktion in einen Satz für Friedrich übersetzen. */
@@ -8917,33 +9211,29 @@ function knoepfeVerbinden() {
     if (ereignis.target === fenster) fensterSchliessen();
   });
 
-  /* Post: Mail antippen merkt sie als gesehen (ein Link öffnet sie in
-     Gmail), Gruppen- und Postfachknöpfe filtern im Fenster. */
+  /* Post: Mail antippen zeigt sie ganz, Postfach- und Gruppenknöpfe
+     filtern - die Postfächer auch schon in der Karte auf der Übersicht. */
   const postFenster = document.getElementById("postHintergrund");
   if (postFenster) {
-    document.getElementById("postSchliessen").addEventListener("click", () => { postFenster.hidden = true; });
+    document.getElementById("postSchliessen").addEventListener("click", postFensterSchliessen);
     postFenster.addEventListener("click", ereignis => {
-      if (ereignis.target === postFenster) postFenster.hidden = true;
+      if (ereignis.target === postFenster) postFensterSchliessen();
     });
   }
   document.addEventListener("click", ereignis => {
     const ziel = ereignis.target && ereignis.target.closest
-      ? ereignis.target.closest("[data-post-oeffnen],[data-post-filter],[data-post-fach]") : null;
+      ? ereignis.target.closest("[data-post-oeffnen],[data-post-filter],[data-post-fach],[data-post-mail]") : null;
     if (!ziel) return;
+    const imFenster = postFenster && !postFenster.hidden;
+    if (ziel.hasAttribute("data-post-mail")) { postMailKnopf(ziel.getAttribute("data-post-mail")); return; }
+    if (ziel.hasAttribute("data-post-oeffnen")) { postMailZeigen(ziel.getAttribute("data-post-oeffnen")); return; }
     if (ziel.hasAttribute("data-post-fach")) {
       postFach = ziel.getAttribute("data-post-fach");
-      postFensterZeichnen();
-      return;
-    }
-    const kennung = ziel.getAttribute("data-post-oeffnen");
-    if (kennung) {
-      postAlsGesehen(kennung);
-      // Erst nach dem Öffnen neu zeichnen, sonst verschwindet der Link unter dem Finger.
-      setTimeout(() => { if (seite === "start") startZeichnen(); postFensterZeichnen(); }, 300);
+      if (imFenster) postFensterZeichnen(); else startZeichnen();
       return;
     }
     const filter = ziel.getAttribute("data-post-filter");
-    if (postFenster && !postFenster.hidden) { postFilter = filter; postFensterZeichnen(); }
+    if (imFenster) { postFilter = filter; postFensterZeichnen(); }
     else postFensterZeigen(filter);
   });
 

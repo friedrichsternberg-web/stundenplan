@@ -173,6 +173,99 @@
     return "";
   }
 
+  /* Dateiname eines Anhangs, auch in der Form filename*=UTF-8''M%C3%BCller.pdf */
+  function dateiname(teilKopf) {
+    const ablage = inhaltsart(teilKopf["content-disposition"] || "").werte;
+    const name = ablage.filename || inhaltsart(teilKopf["content-type"]).werte.name || "";
+    const erweitert = name.match(/^([\w-]+)'[^']*'(.+)$/);
+    if (erweitert) {
+      return dekodieren(erweitert[2].replace(/%([0-9A-Fa-f]{2})/g,
+        (_, hex) => String.fromCharCode(parseInt(hex, 16))), erweitert[1]);
+    }
+    return worteDekodieren(name);
+  }
+
+  const BILD_HOECHSTENS = 400000;      // je eingebettetes Bild (base64-Zeichen)
+
+  /* Geht alle Teile durch und sammelt Text, HTML, eingebettete Bilder und
+     die Namen der Anhänge. Anders als textAus() wird nichts ausgewählt. */
+  function sammeln(kopf, koerper, tiefe, topf) {
+    const art = inhaltsart(kopf["content-type"]);
+    const anhang = /^\s*attachment/i.test(kopf["content-disposition"] || "");
+    if (art.typ.startsWith("multipart/")) {
+      const grenze = art.werte.boundary;
+      if (!grenze || tiefe > 6) return;
+      for (const stueck of ("\r\n" + koerper).split("\n--" + grenze).slice(1)) {
+        if (stueck.startsWith("--")) break;
+        const inhalt = stueck.replace(/^[ \t]*\r?\n/, "");
+        // Ein Teil ohne eigene Kopfzeilen beginnt gleich mit der Leerzeile.
+        const ohneKopf = /^\r?\n/.test(inhalt);
+        const trenner = ohneKopf ? 0 : inhalt.search(/\r?\n\r?\n/);
+        const teilKopf = ohneKopf ? {} : kopfZerlegen(trenner < 0 ? inhalt : inhalt.slice(0, trenner));
+        const teilKoerper = ohneKopf ? inhalt.replace(/^\r?\n/, "")
+          : trenner < 0 ? "" : inhalt.slice(trenner).replace(/^\r?\n\r?\n/, "");
+        sammeln(teilKopf, teilKoerper.replace(/\r$/, ""), tiefe + 1, topf);
+      }
+      return;
+    }
+    if (!anhang && art.typ === "text/plain") {
+      const text = teilDekodieren(kopf, koerper);
+      if (text.trim()) topf.text.push(text);
+      return;
+    }
+    if (!anhang && art.typ === "text/html") {
+      const kodierung = String(kopf["content-transfer-encoding"] || "").trim().toLowerCase();
+      const roh = kodierung === "base64" ? base64(koerper)
+        : kodierung === "quoted-printable" ? quotedPrintable(koerper) : koerper;
+      topf.html.push(dekodieren(roh, art.werte.charset));
+      return;
+    }
+    const name = dateiname(kopf);
+    const cid = String(kopf["content-id"] || "").replace(/^\s*<|>\s*$/g, "");
+    const daten = koerper.replace(/\s+/g, "");
+    if (cid && /^image\/(png|jpe?g|gif|webp)$/.test(art.typ) && daten.length <= BILD_HOECHSTENS
+        && /^base64$/i.test(String(kopf["content-transfer-encoding"] || "").trim())
+        && /^[A-Za-z0-9+/]+=*$/.test(daten)) {
+      topf.bilder.push({ cid, name, quelle: "data:" + art.typ + ";base64," + daten });
+      return;
+    }
+    topf.anhaenge.push(name || (art.typ === "message/rfc822" ? "Weitergeleitete Mail"
+      : art.typ === "text/calendar" ? "Termineinladung" : "Anhang ohne Namen"));
+  }
+
+  /* Eine ganze rohe Mail für die Ansicht in der App: Kopfangaben, Text,
+     HTML (unverändert - unschädlich macht es die App beim Anzeigen) und
+     die Namen der Anhänge. */
+  function mailInhalt(binaer) {
+    const trenner = binaer.search(/\r?\n\r?\n/);
+    const kopf = kopfZerlegen(trenner < 0 ? binaer : binaer.slice(0, trenner));
+    const koerper = trenner < 0 ? "" : binaer.slice(trenner).replace(/^\r?\n\r?\n/, "");
+    const topf = { text: [], html: [], bilder: [], anhaenge: [] };
+    sammeln(kopf, koerper, 0, topf);
+
+    let html = topf.html.join("\n<hr>\n");
+    for (const bild of topf.bilder) {
+      const vorher = html;
+      for (const form of new Set([bild.cid, encodeURIComponent(bild.cid)])) {
+        html = html.split("cid:" + form).join(bild.quelle);
+      }
+      // Im HTML nicht verwendet? Dann ist es ein gewöhnlicher Anhang.
+      if (html === vorher) topf.anhaenge.push(bild.name || "Bild");
+    }
+    const text = topf.text.length ? topf.text.join("\n\n") : htmlZuText(topf.html.join("\n"))
+      .replace(/[ \t\u00a0]+/g, " ").replace(/ ?\n ?/g, "\n");
+    const von = absender(kopf.from || "");
+    return {
+      von: von.name, adresse: von.adresse,
+      an: knapp(worteDekodieren(kopf.to || ""), 300),
+      kopie: knapp(worteDekodieren(kopf.cc || ""), 300),
+      betreff: knapp(worteDekodieren(kopf.subject || ""), 300),
+      text: text.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim(),
+      html,
+      anhaenge: topf.anhaenge.map(n => knapp(n, 150)),
+    };
+  }
+
   /* "\"Müller, Anna\" <anna@example.org>" -> { name: "Müller, Anna", adresse: "anna@example.org" } */
   function absender(wert) {
     const text = worteDekodieren(wert);
@@ -189,6 +282,6 @@
 
   wurzel.PostMime = {
     bytesAus, binaerAus, dekodieren, worteDekodieren, kopfZerlegen, inhaltsart,
-    htmlZuText, textAus, absender, knapp, base64, quotedPrintable,
+    htmlZuText, textAus, mailInhalt, absender, knapp, base64, quotedPrintable,
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
