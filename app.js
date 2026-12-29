@@ -5471,16 +5471,18 @@ function trainingStartKarte(jetzt) {
 
 
 /* -------------------------------------------------------------------------
-   5b2. Post: wichtige Mails aus Gmail (seit 14.10.2026)
+   5b2. Post: Mails aus allen Postfächern (seit 14.10.2026, IMAP seit 26.12.2026)
 
-   Ein Google Apps Script in Friedrichs Google-Konto (gmail/post.gs) lässt
-   neue Mails von Claude sortieren und liefert die wichtigen als
-   KOPFDATEN an die Supabase-Funktion "post": Absender, Betreff, Datum,
-   Gruppe, Link. Kein Text. Nach 30 Tagen löscht der Server sie.
+   Die Supabase-Funktion "post-abholen" holt alle fünf Minuten neue Mails
+   aus Gmail, dem HWR-Postfach und dem Family-Postfach (IMAP, nur lesend).
+   Claude sortiert sie in Gruppen und schreibt zu jeder einen Satz.
+   Gespeichert werden nur Kopfdaten und dieser Satz, 30 Tage - kein Text.
+   Noten, Fristen und persönlich Wichtiges kommen zusätzlich als
+   Benachrichtigung aufs Handy.
 
-   Die App holt sie hier mit dem Gerätecode ab. Freigegeben ist nur
-   Friedrichs Raum (sync.post_zugang) - für alle anderen bleibt die Karte
-   weg, genau wie das Training.
+   Die App holt die Liste hier mit dem Gerätecode ab (Funktion "post").
+   Freigegeben ist nur Friedrichs Raum (sync.post_zugang) - für alle
+   anderen bleibt die Karte weg, genau wie das Training.
    ------------------------------------------------------------------------- */
 
 const POST_URL = "/functions/v1/post";
@@ -5491,15 +5493,19 @@ const POST_FRISCH_MS = 2 * 60 * 1000;
 const POST_NEIN_MERKEN_MS = 24 * 60 * 60 * 1000;
 
 const POST_GRUPPEN = {
-  noten:   { name: "Noten",   zeichen: "🎓", farbe: "gruen" },
-  fristen: { name: "Fristen", zeichen: "📅", farbe: "rot" },
-  uni:     { name: "Uni",     zeichen: "🏫", farbe: "blau" },
-  privat:  { name: "Privat",  zeichen: "⭐", farbe: "gelb" },
+  noten:     { name: "Noten",      zeichen: "🎓" },
+  fristen:   { name: "Fristen",    zeichen: "📅" },
+  privat:    { name: "Persönlich", zeichen: "⭐" },
+  uni:       { name: "Uni",        zeichen: "🏫" },
+  unwichtig: { name: "Sonstiges",  zeichen: "✉️" },
 };
+// Was als "wichtig" gilt und auf der Übersicht vorn steht.
+const POST_WICHTIG = ["noten", "fristen", "privat"];
 
-let post = null;         // { abgerufenAm, mails: [...] }
+let post = null;         // { abgerufenAm, mails: [...], postfaecher: [...] }
 let postLaeuft = false;
-let postFilter = "";     // im Fenster: "" = alle, sonst eine Gruppe
+let postFilter = "";     // im Fenster: "" = alle, "wichtig" oder eine Gruppe
+let postFach = "";       // im Fenster: "" = alle Postfächer, sonst ein Name
 
 function postLaden() {
   try {
@@ -5531,7 +5537,7 @@ function postSichtbar() {
 }
 
 /* Welche Mails schon angetippt wurden. Nur auf diesem Gerät - ein
-   "gelesen" in Gmail bekommt die App nicht mit. */
+   "gelesen" im Postfach bekommt die App nicht mit (sie liest nur). */
 function postGesehen() {
   try { return new Set(JSON.parse(localStorage.getItem(SPEICHER_POST_GESEHEN) || "[]")); }
   catch (fehler) { return new Set(); }
@@ -5569,7 +5575,11 @@ function postAbholen(zwingen) {
       if (status === 403) { postZugangMerken("nein"); return; }
       if (inhalt && inhalt.zustand === "ok") {
         postZugangMerken("ja");
-        post = { abgerufenAm: inhalt.abgerufenAm, mails: Array.isArray(inhalt.mails) ? inhalt.mails : [] };
+        post = {
+          abgerufenAm: inhalt.abgerufenAm,
+          mails: Array.isArray(inhalt.mails) ? inhalt.mails : [],
+          postfaecher: Array.isArray(inhalt.postfaecher) ? inhalt.postfaecher : [],
+        };
         try { localStorage.setItem(SPEICHER_POST, JSON.stringify(post)); }
         catch (fehler) { /* dann nur bis zum Neuladen */ }
       }
@@ -5595,31 +5605,37 @@ function postWann(iso, jetzt) {
 }
 
 /* Eine Zeile: Gruppenzeichen, Betreff (fett, solange nicht angetippt),
-   darunter Absender und Zeit. Antippen öffnet die Mail in Gmail. */
+   darunter Claudes Satz, darunter Absender, Postfach und Zeit. Mit Link
+   (Gmail, Webmail) öffnet Antippen die Mail; ohne Link merkt es sie nur
+   als gesehen. */
 function postZeile(mail, jetzt, gesehen) {
-  const gruppe = POST_GRUPPEN[mail.gruppe] || POST_GRUPPEN.uni;
+  const gruppe = POST_GRUPPEN[mail.gruppe] || POST_GRUPPEN.unwichtig;
   const neu = !gesehen.has(mail.kennung);
-  return `
-    <a class="post-zeile${neu ? " post-neu" : ""}" href="${sicher(mail.link || "#")}"
-       target="_blank" rel="noopener" data-post-oeffnen="${sicher(mail.kennung)}">
+  const link = /^https:\/\//.test(mail.link || "") ? mail.link : "";
+  const klasse = "post-zeile" + (neu ? " post-neu" : "") + (mail.gruppe === "unwichtig" ? " post-leise" : "");
+  const unten = [mail.absender, mail.postfach, postWann(mail.eingegangen, jetzt)].filter(Boolean).map(sicher).join(" · ");
+  const innen = `
       <span class="post-zeichen post-zeichen-${sicher(mail.gruppe)}" aria-label="${gruppe.name}">${gruppe.zeichen}</span>
       <span class="post-text">
-        <span class="post-betreff">${sicher(mail.betreff || "(ohne Betreff)")}</span>
-        <span class="post-unterzeile">${sicher(mail.absender)} · ${sicher(postWann(mail.eingegangen, jetzt))}</span>
-      </span>
-    </a>`;
+        <span class="post-betreff">${sicher(mail.betreff || "(ohne Betreff)")}${mail.gemeldet ? ` <span class="post-glocke" aria-label="gemeldet">🔔</span>` : ""}</span>
+        ${mail.zusammenfassung ? `<span class="post-satz">${sicher(mail.zusammenfassung)}</span>` : ""}
+        <span class="post-unterzeile">${unten}</span>
+      </span>`;
+  return link
+    ? `<a class="${klasse}" href="${sicher(link)}" target="_blank" rel="noopener" data-post-oeffnen="${sicher(mail.kennung)}">${innen}</a>`
+    : `<div class="${klasse}" role="button" tabindex="0" data-post-oeffnen="${sicher(mail.kennung)}">${innen}</div>`;
 }
 
 /* Die Karte auf der Übersicht: oben je Gruppe, wie viele in den letzten
-   sieben Tagen kamen, darunter die neuesten. Noten und Fristen, die noch
-   nicht angetippt wurden, stehen vorn. */
+   sieben Tagen kamen (ohne Sonstiges), darunter die neuesten wichtigen
+   und Uni-Mails. Ungelesenes Wichtiges steht vorn. */
 function postStartKarte(jetzt) {
   if (!postSichtbar() || !post) return "";
   const gesehen = postGesehen();
   const woche = tageDazu(jetzt, -7);
-  const neueste = post.mails.filter(m => new Date(m.eingegangen) >= woche);
+  const neueste = post.mails.filter(m => new Date(m.eingegangen) >= woche && m.gruppe !== "unwichtig");
 
-  const zahlen = Object.keys(POST_GRUPPEN).map(g => {
+  const zahlen = Object.keys(POST_GRUPPEN).filter(g => g !== "unwichtig").map(g => {
     const anzahl = neueste.filter(m => m.gruppe === g).length;
     const ungesehen = neueste.filter(m => m.gruppe === g && !gesehen.has(m.kennung)).length;
     return anzahl ? `
@@ -5628,23 +5644,29 @@ function postStartKarte(jetzt) {
       </button>` : "";
   }).join("");
 
-  // Nur frische, ungelesene Noten und Fristen nach vorn - eine Woche alte
-  // drängen sonst neue Mails aus der Karte.
-  const vorn = m => (!gesehen.has(m.kennung) && (m.gruppe === "noten" || m.gruppe === "fristen")
-                     && new Date(m.eingegangen) >= woche) ? 0 : 1;
-  const liste = post.mails.slice()
+  // Nur frisches, ungelesenes Wichtiges nach vorn - eine Woche alte Mails
+  // drängen sonst neue aus der Karte.
+  const vorn = m => (!gesehen.has(m.kennung) && POST_WICHTIG.includes(m.gruppe)) ? 0 : 1;
+  const liste = neueste.slice()
     .sort((a, b) => vorn(a) - vorn(b) || Date.parse(b.eingegangen) - Date.parse(a.eingegangen))
     .slice(0, 4);
 
   const ungesehenGesamt = neueste.filter(m => !gesehen.has(m.kennung)).length;
+  const stoerung = postStoerungen();
   const inhalt = `
+    ${stoerung.length ? `<p class="post-stoerung">⚠️ ${stoerung.map(s => sicher(s.name)).join(", ")}: Abholen klemmt – Details unter „Alle“</p>` : ""}
     ${zahlen ? `<div class="post-zahlen">${zahlen}</div>` : ""}
     ${liste.length ? `<div class="post-liste">${liste.map(m => postZeile(m, jetzt, gesehen)).join("")}</div>`
-      : `<p class="start-leer">In den letzten 30 Tagen nichts Wichtiges.</p>`}`;
+      : `<p class="start-leer">In den letzten sieben Tagen nichts Wichtiges.</p>`}`;
   return startKarte("Post", "post", "Alle", inhalt, {
     symbol: "post", farbe: "blau", breit: true, klasse: "start-karte-post",
     unterzeile: ungesehenGesamt ? ungesehenGesamt + " neu" : "",
   });
+}
+
+/* Postfächer, bei denen das Abholen gerade nicht klappt. */
+function postStoerungen() {
+  return ((post && post.postfaecher) || []).filter(p => p && p.fehler);
 }
 
 function postFensterZeigen(filter) {
@@ -5655,18 +5677,29 @@ function postFensterZeigen(filter) {
   postAbholen(true);
 }
 
-/* Alle Mails der letzten 30 Tage, nach Tagen, mit Filter nach Gruppe. */
+function postPasst(mail) {
+  if (postFilter === "wichtig" ? !POST_WICHTIG.includes(mail.gruppe)
+      : (postFilter && mail.gruppe !== postFilter)) return false;
+  return !postFach || mail.postfach === postFach;
+}
+
+/* Alle Mails der letzten 30 Tage, nach Tagen, mit Filter nach Gruppe und
+   Postfach. Unten steht je Postfach, wann zuletzt abgeholt wurde. */
 function postFensterZeichnen() {
   const bereich = document.getElementById("postInhalt");
   if (!bereich) return;
   const jetzt = new Date();
   const gesehen = postGesehen();
   const alle = (post && post.mails) || [];
-  const gefiltert = alle.filter(m => !postFilter || m.gruppe === postFilter);
+  const gefiltert = alle.filter(postPasst);
 
-  const knopf = (wert, text) => `
-    <button type="button" class="training-filter${postFilter === wert ? " training-filter-aktiv" : ""}"
-            data-post-filter="${wert}">${text}</button>`;
+  const knopf = (wert, text, art) => {
+    const aktiv = (art === "fach" ? postFach : postFilter) === wert;
+    return `<button type="button" class="training-filter${aktiv ? " training-filter-aktiv" : ""}"
+            data-post-${art === "fach" ? "fach" : "filter"}="${sicher(wert)}">${text}</button>`;
+  };
+  const faecher = [...new Set(alle.map(m => m.postfach).filter(Boolean)
+    .concat(((post && post.postfaecher) || []).map(p => p.name).filter(Boolean)))].sort();
 
   const tage = [];
   for (const mail of gefiltert) {
@@ -5675,15 +5708,36 @@ function postFensterZeichnen() {
     tage[tage.length - 1].liste.push(mail);
   }
 
+  const stand = ((post && post.postfaecher) || []).map(p => {
+    const wann = p.abgeholt_am ? postWann(p.abgeholt_am, jetzt) : "noch nie";
+    return p.fehler
+      ? `<li class="post-stand-fehler">⚠️ <strong>${sicher(p.name)}</strong>: ${sicher(postFehlerText(p.fehler))}</li>`
+      : `<li><strong>${sicher(p.name)}</strong>: zuletzt abgeholt ${sicher(wann)}</li>`;
+  }).join("");
+
   bereich.innerHTML = `
     <div class="training-filterleiste">
       ${knopf("", "Alle")}
+      ${knopf("wichtig", "⭐ Wichtig")}
       ${Object.keys(POST_GRUPPEN).map(g => knopf(g, POST_GRUPPEN[g].zeichen + " " + POST_GRUPPEN[g].name)).join("")}
     </div>
+    ${faecher.length > 1 ? `<div class="training-filterleiste post-faecher">
+      ${knopf("", "Alle Postfächer", "fach")}
+      ${faecher.map(f => knopf(f, sicher(f), "fach")).join("")}
+    </div>` : ""}
     ${gefiltert.length ? tage.map(t => `
       <div class="post-tag">${sicher(tagLesbar(t.tag))}</div>
       <div class="post-liste">${t.liste.map(m => postZeile(m, jetzt, gesehen)).join("")}</div>`).join("")
-      : `<p class="leer-text">${alle.length ? "Nichts in dieser Gruppe." : "Noch keine Mails."}</p>`}`;
+      : `<p class="leer-text">${alle.length ? "Nichts für diesen Filter." : "Noch keine Mails."}</p>`}
+    ${stand ? `<ul class="post-stand">${stand}</ul>` : ""}`;
+}
+
+/* Fehler aus der Abholfunktion in einen Satz für Friedrich übersetzen. */
+function postFehlerText(fehler) {
+  if (/^Anmeldung/.test(fehler)) return "Anmeldung abgelehnt. Passwort im Supabase-Secret prüfen – neuer Versuch, sobald es geändert ist (sonst in 6 Stunden).";
+  if (/SERVER fehlt|BENUTZER fehlt/.test(fehler)) return "Einrichtung unvollständig: " + fehler + ".";
+  if (/Zeitüberschreitung|nicht erreichbar|Verbindung/.test(fehler)) return "Server gerade nicht erreichbar, es wird weiter versucht.";
+  return fehler;
 }
 
 
@@ -8863,8 +8917,8 @@ function knoepfeVerbinden() {
     if (ereignis.target === fenster) fensterSchliessen();
   });
 
-  /* Post: Mail antippen merkt sie als gesehen (der Link selbst öffnet
-     Gmail), Gruppenknöpfe filtern im Fenster. */
+  /* Post: Mail antippen merkt sie als gesehen (ein Link öffnet sie in
+     Gmail), Gruppen- und Postfachknöpfe filtern im Fenster. */
   const postFenster = document.getElementById("postHintergrund");
   if (postFenster) {
     document.getElementById("postSchliessen").addEventListener("click", () => { postFenster.hidden = true; });
@@ -8874,8 +8928,13 @@ function knoepfeVerbinden() {
   }
   document.addEventListener("click", ereignis => {
     const ziel = ereignis.target && ereignis.target.closest
-      ? ereignis.target.closest("[data-post-oeffnen],[data-post-filter]") : null;
+      ? ereignis.target.closest("[data-post-oeffnen],[data-post-filter],[data-post-fach]") : null;
     if (!ziel) return;
+    if (ziel.hasAttribute("data-post-fach")) {
+      postFach = ziel.getAttribute("data-post-fach");
+      postFensterZeichnen();
+      return;
+    }
     const kennung = ziel.getAttribute("data-post-oeffnen");
     if (kennung) {
       postAlsGesehen(kennung);

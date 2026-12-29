@@ -75,7 +75,9 @@ print("\n4. Datenbankfunktionen gesperrt")
 kopf = {"apikey": OEFFENTLICH, "Authorization": "Bearer " + OEFFENTLICH}
 for f, felder in [("mcp_raum_lesen", {"p_raum": "0" * 64}), ("mcp_raum_schreiben", {"p_raum": "0" * 64, "p_inhalt": {}, "p_fassung": 1}),
                   ("mcp_token_pruefen", {"p_token_hash": "x", "p_art": "access"}), ("mcp_raum_zum_code", {"schluessel": "x" * 25}),
-                  ("mcp_kopplung_einloesen", {"p_code_hash": "x"})]:
+                  ("mcp_kopplung_einloesen", {"p_code_hash": "x"}),
+                  ("post_ungeprueft", {"p_raum": "0" * 64}), ("post_nachsortieren", {"p_raum": "0" * 64, "p_urteile": []}),
+                  ("post_wichtiges_melden", {"p_raum": "0" * 64})]:
     s, h, t = anfrage(URL + "/rest/v1/rpc/" + f, felder, kopf=kopf)
     pruefe(f + " ist gesperrt", s in (401, 403, 404), s)
 for tabelle in ("mcp_tokens", "mcp_zugang", "mcp_clients"):

@@ -759,46 +759,144 @@ funktionen gesperrt). Der volle Ablauf (Registrieren, Anmelden mit
 Verbindungscode, PKCE, alle Werkzeuge, Erneuern, Trennen) wurde am
 19.10.2026 mit einem Testraum durchgespielt und der Testraum danach gelöscht.
 
-## Post: wichtige Mails aus Gmail (seit 14.10.2026)
+## Post: alle Postfächer im Planer (seit 14.10.2026, IMAP seit 26.12.2026)
 
-Wichtige Mails (Noten, Fristen, Uni, privat Wichtiges) erscheinen als
-Karte „Post“ auf der Übersicht, gleich unter „Heute“, und Noten sowie
-dringende Fristen melden sich sofort per Benachrichtigung.
+Alle Mails aus Gmail, dem HWR-Postfach und dem Family-Postfach stehen
+im Planer: als Karte „Post“ auf der Übersicht (Wichtiges und Uni) und im
+Fenster „Alle“ (alles der letzten 30 Tage, filterbar nach Gruppe und
+Postfach). Noten, Fristen und persönlich Wichtiges kommen sofort als
+Benachrichtigung aufs Handy.
 
 ```
-Gmail (Uni-Mails per Weiterleitung aus dem HWR-Postfach)
-   ↓  alle 5 Min. gmail/post.gs (Google Apps Script in Friedrichs Konto)
-Claude sortiert: noten · fristen · uni · privat · unwichtig
-   ↓  nur Kopfdaten + Ein-Satz-Zusammenfassung, mit POST_GEHEIMNIS
-Edge Function "post"  → speichert Kopfdaten 30 Tage (sync.post_eintraege)
-   ↓                  → meldet über stundenplan-melden (Zusammenfassung nur hier)
-Planer holt die Liste mit dem Gerätecode (nur Räume in sync.post_zugang)
+Gmail · HWR · Family  (IMAP, nur lesend: EXAMINE + BODY.PEEK)
+   ↓  alle 5 Min. pg_cron "post-abholen" (Minute 2, 7, 12 …)
+Edge Function "post-abholen"
+   ↓  Claude sortiert: noten · fristen · privat · uni · unwichtig
+   ↓  + ein Satz je Mail; melden ja/nein
+sync.post_eintraege (Kopfdaten + Satz, 30 Tage)   → stundenplan-melden (Push)
+   ↓
+Edge Function "post" (nur lesen, mit Gerätecode, nur Räume in sync.post_zugang)
+   ↓
+Planer: Karte „Post“ und Fenster „Alle“
 ```
 
-**Entscheidungen vom 14.10.2026:** Claude sortiert (Betreff, Absender und
-die ersten 1500 Zeichen jeder neuen Mail gehen an Anthropic). Gespeichert
-werden nur Kopfdaten: Absender, Betreff, Datum, Gruppe, Link zu Gmail,
-kein Text, 30 Tage (pg_cron `post-aufraeumen` löscht täglich). Die
-Zusammenfassung steht nur in der Benachrichtigung.
+**Entscheidungen vom 26.12.2026:** Abgeholt wird auf dem Server, nicht
+über eine Weiterleitung an Gmail. Gespeichert werden nur Postfach,
+Absender, Betreff, Zeit, Gruppe, Link und Claudes Satz, 30 Tage, kein
+Mailtext (der geht nur an Claude: Kopf und die ersten 1500 Zeichen).
+Gemeldet werden nur Noten, Fristen und persönlich Wichtiges, nie Uni-
+Rundmails oder Unwichtiges. Das HWR-Postfach wird mit dem zentralen
+HWR-Passwort abgeholt (das Risiko ist bekannt, siehe unten).
 
-**Geheimnisse:** `ANTHROPIC_API_KEY` und `POST_GEHEIMNIS` liegen in den
-Skripteigenschaften bei Google, `POST_GEHEIMNIS` zusätzlich als
-Supabase-Secret. Nichts davon im Repository. Modell über die
-Skripteigenschaft `MODELL` (Standard `claude-opus-5-5`, etwa 5 bis 10 € im
-Monat bei 30 bis 50 Mails am Tag; `claude-haiku-5-5` etwa 0,25 €).
+**Nur lesend:** Die Funktion öffnet den Posteingang mit `EXAMINE` und
+holt Mails mit `BODY.PEEK` – nichts wird als gelesen markiert,
+verschoben oder gelöscht. Gemerkt wird je Postfach nur die letzte UID
+(`sync.post_stand`), keine Passwörter.
 
-**Robust:** Scheitert Claude vorübergehend (429/5xx), bleibt alles
-liegen und der nächste Lauf versucht es erneut. Bei einer Ablehnung oder
-ohne Schlüssel sortieren feste Stichwort-Regeln. Beim Einrichten wird
-nichts gemeldet, was schon im Postfach liegt. Doppeltes verhindert die
-Liste `ERLEDIGT` im Skript und der Primärschlüssel in der Datenbank.
+### Einrichten
 
-**Tests:** `tests/test_post_skript.js` prüft das Skript mit nachgebautem
-Gmail, Claude und Supabase (vor allem: kein Mailtext an Supabase),
-`tests/test_post.py` von außen, dass fremde Codes nichts lesen und
-niemand ohne Geheimnis einliefert.
+Alles steht als **Supabase-Secret** (Dashboard → Edge Functions →
+Secrets), nie im Repository oder in einem Chat. Je Postfach ein Kürzel:
+
+| Secret | Gmail | HWR | Family |
+|---|---|---|---|
+| `POST_<K>_BENUTZER` | volle Gmail-Adresse | `s_…` (ohne @…) | Anmeldename beim Anbieter |
+| `POST_<K>_PASSWORT` | **App-Passwort** (16 Zeichen) | HWR-Passwort | Passwort |
+| `POST_<K>_SERVER` | – (imap.gmail.com) | – (imap.stud.hwr-berlin.de) | IMAP-Server des Anbieters |
+| `POST_<K>_NAME` | freiwillig | freiwillig | freiwillig (Standard „Family“) |
+| `POST_<K>_WEBMAIL` | – (Link öffnet Gmail) | freiwillig, z. B. Webmail-Adresse | freiwillig |
+
+Dazu `ANTHROPIC_API_KEY` (Claude) und freiwillig `POST_MODELL`.
+`POST_<K>_PORT` nur, wenn der Server nicht 993 nutzt (nur TLS, kein
+STARTTLS).
+
+- **Gmail:** In Google zuerst die Bestätigung in zwei Schritten
+  einschalten, dann unter myaccount.google.com/apppasswords ein
+  App-Passwort „Planer“ anlegen. IMAP ist in Gmail seit 2025 immer an.
+  Das App-Passwort lässt sich dort jederzeit widerrufen.
+- **HWR:** Das HWR-Passwort ist das zentrale (Moodle,
+  Prüfungsverwaltung). App-Passwörter gibt es nicht, und die
+  IT-Richtlinien der HWR verbieten womöglich, es in einem fremden Dienst
+  zu hinterlegen – Friedrichs Entscheidung, auf eigenes Risiko. Nach
+  jedem Passwortwechsel bei der HWR `POST_HWR_PASSWORT` neu setzen. Bis
+  dahin zeigt die App „Anmeldung abgelehnt“, und die Funktion versucht es
+  nur alle 6 Stunden, damit das Konto nicht gesperrt wird.
+- **Family:** IMAP-Server steht in den Hilfeseiten des Anbieters
+  (oft `imap.<domain>` oder der Server des Hosters).
+
+Ein neues Postfach wird beim nächsten Lauf erkannt. Beim ersten Lauf
+holt die Funktion die Mails der letzten drei Tage (höchstens 15) und
+meldet davon nichts – sonst gäbe es beim Einrichten einen Schwall.
+
+### Kosten und Modell
+
+Standard ist `claude-opus-5-6` (braucht 30 Tage Datenaufbewahrung bei
+Anthropic). Alle neuen Mails eines Laufs gehen in einem Aufruf an
+Claude (niedriger Aufwand, feste JSON-Form). Bei 30 bis 50 Mails am Tag
+grob 5 bis 10 € im Monat; mit `POST_MODELL=claude-haiku-5-5` deutlich
+unter 1 €. Ohne Schlüssel sortieren feste Stichwort-Regeln (dann ohne
+Satz).
+
+### Ohne API-Guthaben: nachsortieren über das Claude-Abo (seit 29.12.2026)
+
+Friedrich nutzt keinen `ANTHROPIC_API_KEY`. Beim Abholen sortieren deshalb
+die Stichwort-Regeln, und gemeldet wird, was sie als Note oder Frist
+erkennen. Täglich um 9, 14 und 19 Uhr geht eine geplante Cloud-Aufgabe in
+Claude („Post im Planer nachsortieren“, Haiku 5.5, zählt aufs Pro-Abo) die
+neuen Einträge durch und setzt Gruppe und Satz.
+
+- Sie bekommt nur den Planer-Connector, mit `post_neue_lesen` und
+  `post_einordnen` (in `planer-mcp`). Kein Zugriff auf Postfächer.
+- Sie sieht nur Absender und Betreff, der Mailtext wird nicht gespeichert.
+- Jede Mail wird genau einmal eingeordnet (Spalte `geprueft`).
+- Was sie als Note, Frist oder persönlich wichtig einordnet, meldet die
+  Datenbank danach aufs Handy (`post_wichtiges_melden`): eine Mail einzeln,
+  mehrere als eine gemeinsame Meldung, keine Mail zweimal. Das
+  Melde-Geheimnis dafür liegt im Supabase-Vault unter `stundenplan_melden`.
+- Datenbank: `supabase/post_nachsortieren.sql`.
+- Verwalten: claude.ai/code/routines
+
+### Robust
+
+- Scheitert Claude vorübergehend (429/5xx), wird nichts gespeichert und
+  der Stand nicht weitergerückt; der nächste Lauf versucht es erneut.
+  Wartet eine Mail schon eine halbe Stunde, sortieren die Regeln.
+- Abgelehnt (Sicherheitsfilter) springt serverseitig ein anderes Modell
+  ein; sonst sortieren die Regeln.
+- Ein Postfach, das klemmt, hält die anderen nicht auf. Die App zeigt
+  den Fehler unter „Alle“ und als Hinweis auf der Karte.
+- `sync.post_lauf` sperrt für 4 Minuten, damit sich zwei Läufe nicht
+  überholen. Mails älter als 6 Stunden melden nicht mehr.
+
+### Geheimnisse der Funktion
+
+`supabase/functions/post-abholen/geheim.ts` liegt **nicht** im
+Repository (steht in `.gitignore`). Darin das Geheimnis, mit dem sich
+der Cron-Job ausweist, und das Melde-Geheimnis für `stundenplan-melden`.
+Wer die Funktion neu hochlädt, nimmt die Datei aus dem bisherigen Stand
+(Dashboard → Edge Functions → post-abholen → Code).
+
+### Tests
+
+`tests/test_post_abholen.js` prüft ohne Netz: Mails entschlüsseln
+(Zeichensätze, mehrteilig, abgeschnitten), IMAP gegen einen
+Spielzeug-Server (nur `EXAMINE`/`BODY.PEEK`, die `n:*`-Falle, Stand,
+neue UIDVALIDITY, falsches Passwort, Umlaute im Passwort) und die
+Regeln fürs Melden. `tests/test_post.py` prüft am echten Server, dass
+fremde Codes nichts lesen, niemand ohne Geheimnis abholen lässt und die
+Datenbankfunktionen gesperrt sind.
+
+Bis 26.12.2026 sortierte ein Google-Apps-Script in Gmail
+(`gmail/post.gs`, nie eingeschaltet). Das ist entfernt; das Secret
+`POST_GEHEIMNIS` wird nicht mehr gebraucht.
 
 ## Neue Mail melden
+
+> **Seit 26.12.2026 überholt:** „Post“ (oben) holt das HWR-Postfach auf dem
+> Server ab und meldet nur noch Wichtiges. Läuft `postfach.py` auf dem Mac
+> weiter, kommt jede HWR-Mail doppelt aufs Handy. Abschalten mit
+> `bash postfach-ausschalten.sh`, sobald das HWR-Postfach in „Post“
+> eingerichtet ist.
 
 Das HWR-Postfach wird alle fünf Minuten angeschaut. Kommt etwas Neues und
 Ungelesenes an, meldet sich das Handy mit Absender und Betreff.
