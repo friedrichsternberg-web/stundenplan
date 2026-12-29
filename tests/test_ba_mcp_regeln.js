@@ -55,7 +55,7 @@ function ohneNutzer(quelltext) {
     // Lesen, Ändern und Löschen filtern über die Adresse.
     if (/rest\("(GET|PATCH|DELETE)"|method: "HEAD"/.test(stelle)) return !stelle.includes("user_id=eq.${nutzer}");
     // Anlegen und Suchen schicken den Nutzer mit, Dateien liegen in seinem Ordner.
-    return !/user_id: nutzer|, nutzer \}|`\$\{nutzer\}\//.test(stelle);
+    return !/user_id: nutzer|, nutzer \}|[`/]\$\{nutzer\}\//.test(stelle);
   });
 }
 
@@ -68,10 +68,12 @@ pruefe("keine Anfrage ohne user_id", !ohneNutzer(QUELLTEXT).length, ohneNutzer(Q
   const luecke = "await rest(\"" + fall[0] + "\", " + fall[1] + ");";
   pruefe("eine Lücke bei " + fall[0] + " fällt auf", ohneNutzer(QUELLTEXT + luecke).length === 1, luecke);
 });
+const FREMDER_ORDNER = "await fetch(`${URL_BASIS}/storage/v1/object/ba-quellen/${kennung}.pdf`, {});";
+pruefe("eine Datei außerhalb des eigenen Ordners fällt auf", ohneNutzer(QUELLTEXT + FREMDER_ORDNER).length === 1, FREMDER_ORDNER);
 pruefe("user_id ist kein Feld, das Claude setzen kann", !/user_id: \{ art:/.test(QUELLTEXT), "Feld user_id gefunden");
 
 ausgabe.push("Bereiche und Felder sind vollständig");
-["etappen", "erhebungstage", "datenzugang", "gespraeche"].forEach(function (bereich) {
+["etappen", "erhebungstage", "datenzugang", "gespraeche", "dateien"].forEach(function (bereich) {
   pruefe("Bereich " + bereich, new RegExp("\\b" + bereich + ": \"\\w+\"").test(QUELLTEXT), "fehlt");
 });
 ["faellig_am", "kapitel_id", "lesestatus", "kernaussage", "einwilligung", "anhang_id"].forEach(function (feld) {
