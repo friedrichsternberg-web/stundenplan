@@ -172,6 +172,7 @@ const werkzeug = eval(
   "  postStartKarte: postStartKarte," +
   "  postSetzen: function (p) { post = p; }," +
   "  postFachSetzen: function (f) { postFach = f; }," +
+  "  postAlleGelesen: postAlleGelesen," +
   "  postTextZeigen: postTextZeigen," +
   "  postAlsGesehen: postAlsGesehen," +
   "  erinnerungHinzufuegen: erinnerungHinzufuegen," +
@@ -1493,9 +1494,7 @@ let karte22 = werkzeug.postStartKarte(jetzt22);
 pruefe("mit Freigabe gibt es sie", karte22.indexOf("Post") >= 0);
 pruefe("die ungelesene Note steht vorn, vor neueren Uni-Mails",
        karte22.indexOf("Notenbekanntgabe") < karte22.indexOf("Kursinfo"));
-pruefe("Kacheln je Gruppe: 2 Uni in der Woche",
-       /data-post-filter="uni"[\s\S]*?<strong>2<\/strong>/.test(karte22));
-pruefe("die acht Tage alte Frist zaehlt nicht zur Woche", karte22.indexOf('data-post-filter="fristen"') < 0);
+pruefe("die acht Tage alte Frist steht nicht in der Karte", karte22.indexOf("Alte Frist") < 0);
 pruefe("hoechstens vier Zeilen", karte22.split('class="post-zeile').length - 1 === 4);
 pruefe("eingeschleustes HTML im Betreff wird Text", karte22.indexOf("<img src=x") < 0
        && karte22.indexOf("&lt;img") >= 0);
@@ -1518,13 +1517,29 @@ pruefe("Leiste: Alle, Gmail, Uni, Family in dieser Reihenfolge",
        (karte22.match(/data-post-fach="([^"]*)"/g) || []).join() ===
        'data-post-fach="",data-post-fach="Gmail",data-post-fach="HWR",data-post-fach="Family"');
 pruefe("Gmail zaehlt 1 neu, Werbung zaehlt nicht mit", /data-post-fach="Gmail"[\s\S]*?aria-label="1 neu"/.test(karte22));
-pruefe("Claudes Satz steht gross, der Betreff klein darunter",
-       karte22.indexOf("Lena fragt nach Samstag.") > 0
-       && karte22.indexOf("Lena fragt nach Samstag.") < karte22.indexOf("Abendessen"));
+pruefe("Claudes Satz ersetzt den Betreff",
+       karte22.indexOf("Lena fragt nach Samstag.") > 0 && karte22.indexOf("Abendessen") < 0);
+pruefe("unter Alle zeigt ein Symbol das Postfach", /post-herkunft[^>]*aria-label="Gmail"/.test(karte22));
 werkzeug.postFachSetzen("HWR");
 karte22 = werkzeug.postStartKarte(jetzt22);
-pruefe("nur Uni gewaehlt: Gmail-Mail ist weg", karte22.indexOf("Raumwechsel") > 0 && karte22.indexOf("Abendessen") < 0);
+pruefe("nur Uni gewaehlt: Gmail-Mail ist weg", karte22.indexOf("Raumwechsel") > 0 && karte22.indexOf("Lena fragt") < 0
+       && karte22.indexOf("post-herkunft") < 0);
+
+// "Alle gelesen" gilt fuer das gewaehlte Postfach, bei "Alle" fuer alle.
+pruefe("es gibt den Knopf Alle gelesen", karte22.indexOf('data-post-gelesen="alle"') > 0);
+werkzeug.postAlleGelesen();
+karte22 = werkzeug.postStartKarte(jetzt22);
+pruefe("Uni gelesen: Gmail bleibt bei 1 neu, Rueckgaengig ist da",
+       /data-post-fach="Gmail"[\s\S]*?aria-label="1 neu"/.test(karte22)
+       && (karte22.match(/aria-label="1 neu"/g) || []).length === 2      // Alle und Gmail
+       && karte22.indexOf('data-post-gelesen="zurueck"') > 0);
 werkzeug.postFachSetzen("");
+werkzeug.postAlleGelesen();
+karte22 = werkzeug.postStartKarte(jetzt22);
+pruefe("alles gelesen: keine Zahl mehr", karte22.indexOf(" neu") < 0 && karte22.indexOf("post-neu") < 0
+       && karte22.indexOf("Alles gelesen") > 0);
+pruefe("Sonstiges bleibt aussen vor und kann spaeter noch neu werden",
+       JSON.parse(localStorage.getItem("stundenplan.postGesehen")).indexOf("w") < 0);
 pruefe("Mailtext: Adressen anklickbar, HTML wird Text",
        werkzeug.postTextZeigen("Siehe https://a.de/x?b=1&c=2. <script>") ===
        'Siehe <a href="https://a.de/x?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">https://a.de/x?b=1&amp;c=2</a>. &lt;script&gt;');

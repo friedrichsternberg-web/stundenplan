@@ -798,6 +798,7 @@ const SYMBOLE = {
   funken: '<path d="M11 4l1.7 5.3L18 11l-5.3 1.7L11 18l-1.7-5.3L4 11l5.3-1.7z"/><path d="M18.5 15.5v5M16 18h5"/>',
   post: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
   uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  haken: '<path d="M2.5 12.5l4.5 4.5L16 8M12 16l1 1 8.5-9"/>',
   aufteilung: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.5A7 7 0 0 1 21.5 9H15z"/>',
 };
 
@@ -5533,6 +5534,7 @@ let postLaeuft = false;
 let postFilter = "";     // im Fenster: "" = alle, "wichtig" oder eine Gruppe
 let postFach = "";       // im Fenster: "" = alle Postfächer, sonst ein Name
 let postOffen = "";      // Kennung der Mail, die gerade ganz angezeigt wird
+let postVorher = null;   // was vor "Alle gelesen" schon geöffnet war, für "Rückgängig"
 let postRollstand = 0;   // wo die Liste stand, bevor eine Mail aufging
 /* Ganze Mails, die schon geholt wurden. Absichtlich nur im Arbeitsspeicher:
    der Mailtext soll auch auf dem Gerät nicht dauerhaft liegen. */
@@ -5582,6 +5584,40 @@ function postAlsGesehen(kennung) {
   const rest = [...gesehen].filter(k => vorhanden.has(k) || k === kennung);
   try { localStorage.setItem(SPEICHER_POST_GESEHEN, JSON.stringify(rest)); }
   catch (fehler) { /* dann bleibt sie eben fett */ }
+}
+
+/* Zählt eine Mail als neu? Nicht geöffnet, nicht Sonstiges und höchstens
+   sieben Tage alt. Danach richten sich Punkt, Fettschrift und alle Zahlen. */
+function postIstNeu(mail, gesehen, jetzt) {
+  return mail.gruppe !== "unwichtig" && !gesehen.has(mail.kennung)
+    && new Date(mail.eingegangen) >= tageDazu(jetzt, -7);
+}
+
+/* "Alle gelesen": gilt für das gewählte Postfach, bei "Alle" für alle.
+   Was noch unter Sonstiges liegt, bleibt außen vor. Stuft Claude so eine
+   Mail beim nächsten Durchgang als wichtig ein, zählt sie dann als neu. */
+function postAlleGelesen() {
+  const gesehen = postGesehen();
+  postVorher = [...gesehen];
+  for (const mail of (post && post.mails) || []) {
+    if (mail.gruppe !== "unwichtig" && (!postFach || mail.postfach === postFach)) gesehen.add(mail.kennung);
+  }
+  postGesehenSpeichern(gesehen);
+}
+
+function postGesehenSpeichern(kennungen) {
+  try { localStorage.setItem(SPEICHER_POST_GESEHEN, JSON.stringify([...kennungen])); }
+  catch (fehler) { /* dann bleiben sie eben fett */ }
+}
+
+/* Die Zeile unter den Postfächern: wie viele neu sind und der Knopf, der
+   sie auf null setzt. Direkt danach steht dort "Rückgängig". */
+function postLeseZeile(mails, gesehen, jetzt) {
+  const zahl = mails.filter(m => (!postFach || m.postfach === postFach) && postIstNeu(m, gesehen, jetzt)).length;
+  const knopf = zahl
+    ? `<button type="button" class="post-gelesen" data-post-gelesen="alle">${symbol("haken")}Alle gelesen</button>`
+    : postVorher ? `<button type="button" class="post-gelesen" data-post-gelesen="zurueck">Rückgängig</button>` : "";
+  return `<div class="post-lesen"><span role="status">${zahl ? `<strong>${zahl}</strong> ungelesen` : "Alles gelesen"}</span>${knopf}</div>`;
 }
 
 function postAbholen(zwingen) {
@@ -5649,39 +5685,36 @@ function postUnsortiert(mail) {
 }
 
 /* Eine Zeile: links das Zeichen der Gruppe, daneben Absender und Zeit,
-   darunter Claudes Satz (ohne Satz der Betreff), darunter Postfach und
-   Betreff. Fett heißt: noch nicht geöffnet. */
+   darunter Claudes Satz. Der Betreff steht nur da, solange es noch keinen
+   Satz gibt, sonst stünde dasselbe zweimal da. Aus welchem Postfach die
+   Mail kommt, zeigt ein kleines Symbol, aber nur unter "Alle". */
 function postZeile(mail, jetzt, gesehen) {
   const gruppe = POST_GRUPPEN[mail.gruppe] || POST_GRUPPEN.unwichtig;
-  const neu = !gesehen.has(mail.kennung);
-  const betreff = mail.betreff || "(ohne Betreff)";
-  const klasse = "post-zeile" + (neu ? " post-neu" : "")
-    + (mail.gruppe === "unwichtig" && !postUnsortiert(mail) ? " post-leise" : "");
+  const konto = postKonto(mail.postfach);
+  const klasse = "post-zeile" + (postIstNeu(mail, gesehen, jetzt) ? " post-neu" : "")
+    + (mail.gruppe === "unwichtig" ? " post-leise" : "");
   return `<button type="button" class="${klasse}" data-post-oeffnen="${sicher(mail.kennung)}">
       <span class="post-zeichen post-zeichen-${sicher(mail.gruppe)}" role="img" aria-label="${gruppe.einzeln}">${symbol(gruppe.symbol)}</span>
       <span class="post-text">
         <span class="post-oben">
           <span class="post-absender">${sicher(mail.absender || "Unbekannt")}</span>
-          ${mail.gemeldet ? `<span class="post-glocke" role="img" aria-label="gemeldet">${symbol("glocke")}</span>` : ""}
           <span class="post-zeit">${sicher(postWann(mail.eingegangen, jetzt))}</span>
+          ${postFach ? "" : `<span class="post-herkunft post-fach-${konto.farbe}" role="img" aria-label="${sicher(konto.name)}">${symbol(konto.symbol)}</span>`}
         </span>
-        <span class="post-satz">${sicher(mail.zusammenfassung || betreff)}</span>
-        <span class="post-unterzeile">${postKontoSchild(mail.postfach)}${
-          mail.zusammenfassung ? `<span class="post-betreff">${sicher(betreff)}</span>`
-          : postUnsortiert(mail) ? `<span class="post-betreff">wird noch sortiert</span>` : ""}</span>
+        <span class="post-satz">${sicher(mail.zusammenfassung || mail.betreff || "(ohne Betreff)")}</span>
       </span>
     </button>`;
 }
 
 /* Die Leiste mit den Postfächern: Alle, Gmail, Uni, Family. Die Zahl sagt,
    wie viele ungeöffnete Mails dort liegen (Sonstiges zählt nicht mit). */
-function postKontenLeiste(mails, gesehen) {
+function postKontenLeiste(mails, gesehen, jetzt) {
   const faecher = [...new Set(mails.map(m => m.postfach)
     .concat(((post && post.postfaecher) || []).map(p => p && p.name)).filter(Boolean))]
     .sort((a, b) => postKonto(a).platz - postKonto(b).platz || a.localeCompare(b));
   if (faecher.length < 2) return "";
   const neue = fach => mails.filter(m => (!fach || m.postfach === fach)
-    && m.gruppe !== "unwichtig" && !gesehen.has(m.kennung)).length;
+    && postIstNeu(m, gesehen, jetzt)).length;
   const knopf = (fach, name, zeichen, farbe) => {
     const zahl = neue(fach);
     return `<button type="button" class="post-fach post-fach-${farbe}" aria-pressed="${postFach === fach}" data-post-fach="${sicher(fach)}">
@@ -5694,9 +5727,9 @@ function postKontenLeiste(mails, gesehen) {
     </div>`;
 }
 
-/* Die Karte auf der Übersicht: oben je Gruppe, wie viele in den letzten
-   sieben Tagen kamen (ohne Sonstiges), darunter die neuesten wichtigen
-   und Uni-Mails. Ungelesenes Wichtiges steht vorn. */
+/* Die Karte auf der Übersicht: die Postfächer, wie viele neu sind, und die
+   neuesten Mails der letzten sieben Tage ohne Sonstiges. Ungelesenes
+   Wichtiges steht vorn. */
 function postStartKarte(jetzt) {
   if (!postSichtbar() || !post) return "";
   const gesehen = postGesehen();
@@ -5705,15 +5738,6 @@ function postStartKarte(jetzt) {
   const wichtig = letzte.filter(m => m.gruppe !== "unwichtig");
   const neueste = wichtig.filter(m => !postFach || m.postfach === postFach);
 
-  const zahlen = Object.keys(POST_GRUPPEN).filter(g => g !== "unwichtig").map(g => {
-    const anzahl = neueste.filter(m => m.gruppe === g).length;
-    const ungesehen = neueste.filter(m => m.gruppe === g && !gesehen.has(m.kennung)).length;
-    return anzahl ? `
-      <button type="button" class="post-zahl post-zahl-${g}${ungesehen ? " post-zahl-neu" : ""}" data-post-filter="${g}">
-        ${symbol(POST_GRUPPEN[g].symbol)}<strong>${anzahl}</strong><span>${POST_GRUPPEN[g].name}</span>
-      </button>` : "";
-  }).join("");
-
   // Nur frisches, ungelesenes Wichtiges nach vorn - eine Woche alte Mails
   // drängen sonst neue aus der Karte.
   const vorn = m => (!gesehen.has(m.kennung) && POST_WICHTIG.includes(m.gruppe)) ? 0 : 1;
@@ -5721,12 +5745,12 @@ function postStartKarte(jetzt) {
     .sort((a, b) => vorn(a) - vorn(b) || Date.parse(b.eingegangen) - Date.parse(a.eingegangen))
     .slice(0, 4);
 
-  const ungesehenGesamt = wichtig.filter(m => !gesehen.has(m.kennung)).length;
+  const ungesehenGesamt = wichtig.filter(m => postIstNeu(m, gesehen, jetzt)).length;
   const stoerung = postStoerungen();
   const inhalt = `
     ${stoerung.length ? `<p class="post-stoerung">⚠️ ${stoerung.map(s => sicher(postKonto(s.name).name)).join(", ")}: Abholen klemmt – Details unter „Alle“</p>` : ""}
-    ${postKontenLeiste(letzte, gesehen)}
-    ${zahlen ? `<div class="post-zahlen">${zahlen}</div>` : ""}
+    ${postKontenLeiste(letzte, gesehen, jetzt)}
+    ${postLeseZeile(letzte, gesehen, jetzt)}
     ${liste.length ? `<div class="post-liste">${liste.map(m => postZeile(m, jetzt, gesehen)).join("")}</div>`
       : `<p class="start-leer">In den letzten sieben Tagen nichts Wichtiges${postFach ? " in diesem Postfach" : ""}.</p>`}`;
   return startKarte("Post", "post", "Alle", inhalt, {
@@ -5743,6 +5767,7 @@ function postStoerungen() {
 function postFensterZeigen(filter) {
   postFilter = filter || "";
   postOffen = "";
+  postVorher = null;
   postFensterZeichnen();
   const fenster = document.getElementById("postHintergrund");
   if (fenster) fenster.hidden = false;
@@ -5753,6 +5778,7 @@ function postFensterSchliessen() {
   const fenster = document.getElementById("postHintergrund");
   if (fenster) fenster.hidden = true;
   postOffen = "";
+  postVorher = null;
   if (seite === "start") startZeichnen();
 }
 
@@ -5796,28 +5822,32 @@ function postFensterZeichnen() {
   // Aufgeklapptes bleibt offen, wenn im Hintergrund neue Mails kommen.
   const offen = new Set([...bereich.querySelectorAll("details[open]")].map(d => d.getAttribute("data-tag")));
 
-  const stand = ((post && post.postfaecher) || []).map(p => {
-    const wann = p.abgeholt_am ? postWann(p.abgeholt_am, jetzt) : "noch nie";
-    const name = sicher(postKonto(p.name).name);
-    return p.fehler
-      ? `<li class="post-stand-fehler">⚠️ <strong>${name}</strong>: ${sicher(postFehlerText(p.fehler))}</li>`
-      : `<li><strong>${name}</strong>: zuletzt abgeholt ${sicher(wann)}</li>`;
-  }).join("");
+  // Klappt alles, reicht eine Zeile. Nur was klemmt, steht einzeln da.
+  const faecher = (post && post.postfaecher) || [];
+  const zuletzt = faecher.filter(p => p.abgeholt_am && !p.fehler).map(p => p.abgeholt_am).sort()[0];
+  const stand = postStoerungen().map(p =>
+      `<li class="post-stand-fehler">⚠️ <strong>${sicher(postKonto(p.name).name)}</strong>: ${sicher(postFehlerText(p.fehler))}</li>`).join("")
+    + (zuletzt ? `<li>Zuletzt abgeholt: ${sicher(postWann(zuletzt, jetzt))}</li>` : "");
+  const wartend = gefiltert.filter(postUnsortiert).length;
 
   bereich.innerHTML = `
-    ${postKontenLeiste(alle, gesehen)}
+    ${postKontenLeiste(alle, gesehen, jetzt)}
     <div class="post-gruppen" role="group" aria-label="Art der Mail">
       ${knopf("", "Alles", "", 0)}
       ${knopf("wichtig", "Wichtig", "stern", imFach.filter(m => POST_WICHTIG.includes(m.gruppe)).length)}
       ${gruppen}
     </div>
+    ${alle.length ? postLeseZeile(alle, gesehen, jetzt) : ""}
+    ${wartend ? `<p class="post-wartend">${symbol("funken")}<span>${wartend === 1 ? "1 Zusammenfassung folgt" : wartend + " Zusammenfassungen folgen"} um 9, 14 oder 19 Uhr.</span></p>` : ""}
     ${gefiltert.length ? tage.map(t => `
       <h3 class="post-tag">${sicher(tagLesbar(t.tag))}</h3>
+      <div class="post-tagkarte">
       ${t.liste.length ? zeilen(t.liste) : ""}
       ${t.rest.length ? `<details class="post-rest" data-tag="${t.tag}"${offen.has(t.tag) ? " open" : ""}>
         <summary>${symbol("schild")}<span>${t.rest.length} × Sonstiges</span></summary>
         ${zeilen(t.rest)}
-      </details>` : ""}`).join("")
+      </details>` : ""}
+      </div>`).join("")
       : `<p class="leer-text">${alle.length ? "Nichts für diesen Filter." : "Noch keine Mails."}</p>`}
     ${stand ? `<ul class="post-stand">${stand}</ul>` : ""}`;
 }
@@ -5835,6 +5865,7 @@ function postMailZeigen(kennung) {
   const kasten = fenster && fenster.querySelector(".filter-fenster");
   postRollstand = fenster && !fenster.hidden && kasten ? kasten.scrollTop : 0;
   postAlsGesehen(kennung);
+  postVorher = null;
   postOffen = kennung;
   if (fenster) fenster.hidden = false;
   postFensterZeichnen();
@@ -9222,13 +9253,20 @@ function knoepfeVerbinden() {
   }
   document.addEventListener("click", ereignis => {
     const ziel = ereignis.target && ereignis.target.closest
-      ? ereignis.target.closest("[data-post-oeffnen],[data-post-filter],[data-post-fach],[data-post-mail]") : null;
+      ? ereignis.target.closest("[data-post-oeffnen],[data-post-filter],[data-post-fach],[data-post-mail],[data-post-gelesen]") : null;
     if (!ziel) return;
     const imFenster = postFenster && !postFenster.hidden;
     if (ziel.hasAttribute("data-post-mail")) { postMailKnopf(ziel.getAttribute("data-post-mail")); return; }
     if (ziel.hasAttribute("data-post-oeffnen")) { postMailZeigen(ziel.getAttribute("data-post-oeffnen")); return; }
+    if (ziel.hasAttribute("data-post-gelesen")) {
+      if (ziel.getAttribute("data-post-gelesen") === "alle") postAlleGelesen();
+      else if (postVorher) { postGesehenSpeichern(postVorher); postVorher = null; }
+      if (imFenster) postFensterZeichnen(); else startZeichnen();
+      return;
+    }
     if (ziel.hasAttribute("data-post-fach")) {
       postFach = ziel.getAttribute("data-post-fach");
+      postVorher = null;
       if (imFenster) postFensterZeichnen(); else startZeichnen();
       return;
     }

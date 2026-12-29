@@ -841,10 +841,14 @@ Satz).
 
 - **Postfächer filtern:** Alle, Gmail, Uni, Family, in der Karte auf der
   Übersicht und im Fenster. Namen, Symbole und Reihenfolge stehen in
-  `POST_KONTEN` (`app.js`). Die Zahl zählt Ungeöffnetes ohne Sonstiges.
-- **Zeilen:** Symbol der Gruppe, Absender, Claudes Satz groß, Betreff klein.
-  Sonstiges liegt je Tag eingeklappt darunter. Was Claude noch nicht
-  gesehen hat, steht als „wird noch sortiert“ da.
+  `POST_KONTEN` (`app.js`). Die Zahl zählt Ungeöffnetes der letzten sieben
+  Tage ohne Sonstiges (`postIstNeu`).
+- **Alle gelesen:** setzt die Zahl auf null, für das gewählte Postfach oder
+  unter „Alle“ für alle. Direkt danach geht es rückgängig. Gemerkt wird das
+  nur auf dem jeweiligen Gerät, im Postfach bleibt die Mail ungelesen.
+- **Zeilen:** Symbol der Gruppe, Absender, Claudes Satz, rechts ein Symbol
+  für das Postfach. Den Betreff zeigt die Zeile nur, solange es keinen Satz
+  gibt. Je Tag eine Karte, Sonstiges liegt darin eingeklappt.
 - **Ganze Mail:** Antippen holt sie frisch per IMAP (Funktion `post`,
   Aktion `mail`), nur lesend. Der Text wird weiterhin nirgends gespeichert,
   auch nicht auf dem Gerät. Holen lässt sich nur, was in der eigenen Liste
