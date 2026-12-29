@@ -62,7 +62,7 @@ const WOCHENTAGE = ["Sonntag", "Montag", "Dienstag", "Mittwoch",
    könnte, und die Selbstprüfung unten macht dann nichts.
 
    Wozu das gut ist, steht bei aufNeueFassungPruefen(). */
-const GEBAUTE_VERSION = "3bdcb028";
+const GEBAUTE_VERSION = "2abbc5b1";
 
 /* Die Wahlpflichtfächer, die du NICHT belegst. Sie sind von Anfang an
    ausgeblendet, ohne dass du erst durch den Filter klicken musst.
@@ -778,6 +778,7 @@ const SYMBOLE = {
   hinweis: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.2"/>',
   balken: '<path d="M4 20V11M10 20V5M16 20v-8M21.5 20h-19"/>',
   muskel: '<path d="M7 20c-2-3-2-7 1-10l3-3c1.5-1.5 4-1 4.5 1l.5 2c1.5-.5 3.5.5 3.5 2.5 0 3-3 5-6 5H11"/>',
+  ziel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   gewicht: '<path d="M6.5 7h11l2 13h-15z"/><circle cx="12" cy="4.5" r="2"/>',
   pokal: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7"/>',
   pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
@@ -4561,6 +4562,12 @@ let trainingVerlaufOffen = false;
 let trainingFilterTyp = "";
 let trainingFilterMuskel = "";
 
+/* Welches Jahr der Trainingskalender zeigt und wie viele Monate der
+   Rückblick zurückliegt. null heißt: von selbst wählen. Beides gilt nur,
+   bis die App neu geladen wird. */
+let trainingKalenderJahr = null;
+let trainingRueckblickVersatz = null;
+
 function trainingLaden() {
   try {
     const roh = localStorage.getItem(SPEICHER_TRAINING);
@@ -4932,6 +4939,158 @@ function trainingBestwerte(alle, jetzt, dauerVon) {
   return { stunden: Math.round(minuten / 60), laengstes, besteWoche, laengsteSerie };
 }
 
+/* Wie lange ein Training gedauert hat, in Minuten. null, wenn eine Zeit
+   fehlt oder es über sechs Stunden wären (Auschecken vergessen). */
+function trainingDauer(s) {
+  return s.ende && s.ende > s.start && s.ende - s.start < 6 * 3600000
+    ? (s.ende - s.start) / 60000 : null;
+}
+
+function istKrafttraining(s) {
+  return Boolean(s.typ) && AUSDAUER_TYPEN.indexOf(String(s.typ).toLowerCase()) < 0;
+}
+
+/* Das Wochenziel: wie weit diese Woche ist und wie oft es in den letzten
+   acht abgeschlossenen Wochen geklappt hat. Gemessen wird immer am
+   heutigen Ziel, frühere Ziele merkt sich die App nicht. Wochen vor dem
+   ersten Training zählen nicht mit. */
+function trainingZielstand(alle, jetzt, ziel) {
+  const montag = montagDerWoche(jetzt);
+  const ersterMontag = alle.length ? montagDerWoche(alle[alle.length - 1].start) : null;
+  const wochen = [];
+  for (let i = 8; i >= 1; i--) {
+    const von = tageDazu(montag, -7 * i);
+    if (!ersterMontag || von < ersterMontag) continue;
+    const bis = tageDazu(von, 7);
+    const anzahl = alle.filter(s => s.start >= von && s.start < bis).length;
+    wochen.push({ montag: von, anzahl, erreicht: anzahl >= ziel });
+  }
+  const anzahl = alle.filter(s => s.start >= montag).length;
+  return {
+    ziel, anzahl, wochen,
+    fehlt: Math.max(0, ziel - anzahl),
+    letzterTag: jetzt.getDay() === 0,
+    erreicht: wochen.filter(w => w.erreicht).length,
+  };
+}
+
+/* Was am längsten her ist: die Kraftart (Push, Pull, Beine …) und die
+   Muskelgruppen. Nur was in den 60 Tagen vor dem letzten Training
+   vorkam: Was er seit Monaten nicht mehr macht, stünde sonst für immer
+   oben. Einen Vorschlag gibt es erst ab zwei Arten, bei einer einzigen
+   ist nichts zu entscheiden. */
+function trainingWasIstDran(alle) {
+  const leer = { vorschlag: null, arten: [], muskeln: [] };
+  if (!alle.length) return leer;
+  const grenze = tageDazu(alle[0].start, -60);
+  const arten = new Map();
+  const muskeln = new Map();
+  for (const s of alle) {              // jüngstes zuerst: der erste Fund zählt
+    if (s.start < grenze) break;
+    if (istKrafttraining(s) && !arten.has(s.typ)) arten.set(s.typ, s.start);
+    for (const m of s.muskeln) if (m !== "run" && !muskeln.has(m)) muskeln.set(m, s.start);
+  }
+  const sortiert = karte => [...karte.entries()]
+    .map(([name, datum]) => ({ name, datum }))
+    .sort((x, y) => x.datum - y.datum);
+  const liste = sortiert(arten);
+  return {
+    vorschlag: liste.length > 1 ? liste[0] : null,
+    arten: liste,
+    muskeln: sortiert(muskeln),
+  };
+}
+
+/* Ein Jahr als Kästchen, Monat für Monat. Monate vor dem ersten Training
+   fallen weg, da gab es noch kein Gymbro. */
+function trainingKalender(alle, jetzt, wunschJahr) {
+  const erstes = alle.length ? alle[alle.length - 1].start : jetzt;
+  const von = Math.min(erstes.getFullYear(), jetzt.getFullYear());
+  const bis = jetzt.getFullYear();
+  const jahr = Math.min(bis, Math.max(von, wunschJahr === null ? bis : wunschJahr));
+  const heute = tagesSchluessel(jetzt);
+
+  const proTag = new Map();
+  for (const s of alle) {
+    if (s.start.getFullYear() !== jahr) continue;
+    const tag = tagesSchluessel(s.start);
+    if (!proTag.has(tag)) proTag.set(tag, []);
+    proTag.get(tag).unshift(s);        // alle ist neueste zuerst, am Tag früh zuerst
+  }
+
+  const monate = [];
+  for (let m = jahr === erstes.getFullYear() ? erstes.getMonth() : 0; m < 12; m++) {
+    const anfang = new Date(jahr, m, 1);
+    const tage = [];
+    for (let t = 1; t <= new Date(jahr, m + 1, 0).getDate(); t++) {
+      const schluessel = tagesSchluessel(new Date(jahr, m, t));
+      tage.push({
+        schluessel,
+        trainings: proTag.get(schluessel) || [],
+        heute: schluessel === heute,
+        kommt: schluessel > heute,
+      });
+    }
+    monate.push({
+      anfang, tage,
+      name: MONATSNAMEN_KURZ[m],
+      leer: (anfang.getDay() + 6) % 7,   // Kästchen vor dem Ersten, Montag zuerst
+      anzahl: tage.reduce((summe, t) => summe + t.trainings.length, 0),
+    });
+  }
+  const imJahr = [].concat(...proTag.values());
+  return {
+    jahr, monate,
+    zurueck: jahr > von, vor: jahr < bis,
+    anzahl: imJahr.length, trainingstage: proTag.size,
+    arten: trainingAufteilung(imJahr),
+  };
+}
+
+/* Ein Monat gegen den davor. Läuft der Monat noch, wird nur bis zum
+   gleichen Tag verglichen: Am 10. stünde sonst immer "weniger". In den
+   ersten sieben Tagen zeigt der Rückblick von selbst den Vormonat, vom
+   neuen gibt es da noch nichts zu erzählen. */
+function trainingRueckblick(alle, gewicht, jetzt, versatz) {
+  if (!alle.length) return null;
+  const erstes = alle[alle.length - 1].start;
+  const weiteste = (jetzt.getFullYear() - erstes.getFullYear()) * 12 + jetzt.getMonth() - erstes.getMonth();
+  const selbst = jetzt.getDate() <= 7 ? 1 : 0;
+  const zurueck = Math.max(0, Math.min(weiteste, versatz === null ? selbst : versatz));
+
+  const anfang = new Date(jetzt.getFullYear(), jetzt.getMonth() - zurueck, 1);
+  const ende = new Date(anfang.getFullYear(), anfang.getMonth() + 1, 1);
+  const vorAnfang = new Date(anfang.getFullYear(), anfang.getMonth() - 1, 1);
+  const laeuft = zurueck === 0;
+  const vorTage = new Date(anfang.getFullYear(), anfang.getMonth(), 0).getDate();
+  // Am Monatsletzten ist der Monat praktisch voll, dann zählt auch der ganze davor.
+  const letzterTag = laeuft && tageDazu(new Date(anfang.getFullYear(), anfang.getMonth(), jetzt.getDate()), 1) >= ende;
+  const bisTag = laeuft && !letzterTag ? Math.min(jetzt.getDate(), vorTage) : vorTage;
+  const vorEnde = new Date(vorAnfang.getFullYear(), vorAnfang.getMonth(), bisTag + 1);
+
+  const zaehlen = (von, bis) => {
+    const drin = alle.filter(s => s.start >= von && s.start < bis);
+    const minuten = drin.map(trainingDauer).filter(m => m !== null).reduce((x, y) => x + y, 0);
+    return { anzahl: drin.length, stunden: minuten / 60, arten: trainingAufteilung(drin) };
+  };
+  /* Der Monat davor taugt nur, wenn Gymbro da schon von Anfang an lief.
+     Mai ab dem 22. gegen Juni wäre kein Vergleich. */
+  const vorherGanz = erstes < tageDazu(vorAnfang, 1);
+  const vorherTeil = !vorherGanz && erstes < anfang;
+
+  const letzteWaage = (von, bis) => gewicht.filter(w => w.datum >= von && w.datum < bis).pop() || null;
+  return {
+    zurueck, laeuft, anfang, vorAnfang,
+    kannZurueck: zurueck < weiteste, kannVor: zurueck > 0,
+    jetzt: zaehlen(anfang, ende),
+    vorher: vorherGanz ? zaehlen(vorAnfang, vorEnde) : null,
+    vorherAb: vorherTeil ? erstes : null,
+    bisTag: bisTag < vorTage ? bisTag : null,
+    gewicht: letzteWaage(anfang, ende),
+    gewichtDavor: letzteWaage(new Date(0), anfang),
+  };
+}
+
 /* Alles, was die Anzeige braucht, an einer Stelle ausgerechnet. Getrennt
    vom Zeichnen, damit die Tests es mit festem Datum prüfen können. */
 function trainingAuswerten(daten, jetzt) {
@@ -4992,8 +5151,7 @@ function trainingAuswerten(daten, jetzt) {
      Cardio und Laufen zählen nicht mit: 25 Minuten auf dem Laufband neben
      80 Minuten Push ergäben einen Schnitt, der zu keinem Training passt. */
   const vor30 = tageDazu(jetzt, -30);
-  const dauerVon = s => (s.ende && s.ende > s.start && s.ende - s.start < 6 * 3600000)
-    ? (s.ende - s.start) / 60000 : null;
+  const dauerVon = trainingDauer;
   const istKraft = s => AUSDAUER_TYPEN.indexOf(String(s.typ).toLowerCase()) < 0;
   const dauern = alle
     .filter(s => s.start >= vor30 && istKraft(s))
@@ -5038,6 +5196,8 @@ function trainingAuswerten(daten, jetzt) {
 
   return {
     anzahl: alle.length,
+    zielstand: trainingZielstand(alle, jetzt, wochenziel.ziel),
+    dran: trainingWasIstDran(alle),
     letzte: alle[0] || null,
     erstes: alle[alle.length - 1] || null,
     dieseWoche, diesenMonat, wochen, serie, muskeln, dauerSchnitt, trend,
@@ -5118,6 +5278,183 @@ function trainingHinweis() {
   return "";
 }
 
+/* Farbe je Trainingsart, als Name einer CSS-Variable. Immer dieselbe,
+   egal in welcher Karte und in welcher Reihenfolge. */
+const TRAINING_ART_FARBEN = ["push", "pull", "legs", "run"];
+
+function trainingArtFarbe(typ) {
+  return TRAINING_ART_FARBEN.indexOf(typ) >= 0 ? "var(--art-" + typ + ")" : "var(--art-sonst)";
+}
+
+function trainingArtName(typ) {
+  return typ ? trainingWort(typ) : "Training";
+}
+
+/* Der Ring zum Wochenziel: so viele Stücke, wie das Ziel Trainings hat. */
+function wochenzielRing(z) {
+  const luecke = z.ziel > 1 ? 3.5 : 0;
+  const stueck = 100 / z.ziel;
+  const bogen = [];
+  for (let i = 0; i < z.ziel; i++) {
+    bogen.push(`<circle cx="50" cy="50" r="42" pathLength="100"
+      class="${i < z.anzahl ? "tz-voll" : "tz-leer"}"
+      stroke-dasharray="${(stueck - luecke).toFixed(2)} ${(100 - stueck + luecke).toFixed(2)}"
+      stroke-dashoffset="${(-(i * stueck + luecke / 2)).toFixed(2)}"/>`);
+  }
+  return `
+    <div class="tz-ring" role="img" aria-label="${z.anzahl} von ${z.ziel} Trainings diese Woche">
+      <svg viewBox="0 0 100 100" aria-hidden="true">${bogen.join("")}</svg>
+      <span class="tz-mitte" aria-hidden="true"><strong>${z.anzahl}</strong>von ${z.ziel}</span>
+    </div>`;
+}
+
+function wochenzielKarte(z) {
+  const satz = z.fehlt === 0 ? (z.anzahl > z.ziel ? "Ziel übertroffen" : "Ziel geschafft")
+    : z.letzterTag ? "Noch " + z.fehlt + ", heute ist der letzte Tag"
+    : "Noch " + z.fehlt + " bis Sonntag";
+  const punkte = z.wochen.map(w => `
+    <span class="tz-woche${w.erreicht ? " tz-woche-ja" : ""}"
+          title="KW ${kalenderwoche(w.montag)}: ${w.anzahl} von ${z.ziel}">${w.erreicht ? "✓" : w.anzahl}</span>`).join("");
+  return trainingKarte("Wochenziel", `
+    <div class="tz-oben">
+      ${wochenzielRing(z)}
+      <div class="tz-text">
+        <div class="training-gross">${sicher(satz)}</div>
+        ${z.wochen.length ? `
+          <div class="tz-wochen" role="img"
+               aria-label="Trainings pro Woche, älteste zuerst: ${z.wochen.map(w => w.anzahl).join(", ")}">${punkte}</div>
+          <div class="training-leise">${z.wochen.length === 1
+            ? (z.erreicht ? "Letzte Woche geschafft" : "Letzte Woche nicht geschafft")
+            : z.erreicht + " der letzten " + z.wochen.length + " Wochen geschafft"}</div>` : ""}
+      </div>
+    </div>`, {
+    rechts: `<div class="tz-stellen" role="group" aria-label="Wochenziel ändern">
+      <button type="button" class="knopf-schlicht start-klein" data-training-ziel="-1"
+              aria-label="Ziel um eins senken"${z.ziel <= WOCHENZIEL_MIN ? " disabled" : ""}>−</button>
+      <button type="button" class="knopf-schlicht start-klein" data-training-ziel="1"
+              aria-label="Ziel um eins erhöhen"${z.ziel >= WOCHENZIEL_MAX ? " disabled" : ""}>+</button>
+    </div>`,
+  });
+}
+
+function wasIstDranKarte(d, jetzt) {
+  if (!d.arten.length && !d.muskeln.length) return "";
+  const weitere = d.vorschlag ? d.arten.slice(1) : d.arten;
+  return trainingKarte("Was ist dran?", `
+    ${d.vorschlag ? `<div class="training-gross">${sicher(trainingWort(d.vorschlag.name))}
+      <span class="training-leise">zuletzt ${sicher(tageHer(d.vorschlag.datum, jetzt))}</span></div>` : ""}
+    ${weitere.map(e => `
+      <div class="training-reihe">
+        <span class="td-art"><i style="background:${trainingArtFarbe(e.name)}"></i>${sicher(trainingWort(e.name))}</span>
+        <span class="training-leise">${sicher(tageHer(e.datum, jetzt))}</span>
+      </div>`).join("")}
+    ${d.muskeln.length ? `
+      <div class="training-leise td-muskeln">Muskelgruppen, die am längsten Pause hatten</div>
+      <div class="training-chips">${d.muskeln.slice(0, 4).map(m => `
+        <span class="training-chip">${sicher(trainingWort(m.name))}
+          <span class="training-leise">${sicher(tageHer(m.datum, jetzt))}</span></span>`).join("")}</div>` : ""}`);
+}
+
+/* Was an einem Tag war, für die Zeile unter dem Kalender. */
+function trainingTagText(trainings) {
+  if (!trainings.length) return "";
+  return WOCHENTAGE[trainings[0].start.getDay()].slice(0, 2) + " " + datumKurz(trainings[0].start) + ": "
+    + trainings.map(s => {
+      const dauer = trainingDauer(s);
+      return trainingArtName(s.typ) + (dauer === null ? "" : ", " + Math.round(dauer) + " Min.");
+    }).join(" und ");
+}
+
+function trainingKalenderKarte(k) {
+  const kaestchen = t => {
+    const arten = [...new Set(t.trainings.map(s => s.typ))];
+    if (!arten.length) {
+      return `<span class="tk-tag${t.heute ? " tk-heute" : ""}${t.kommt ? " tk-kommt" : ""}"><i></i></span>`;
+    }
+    // Zwei Arten an einem Tag teilen sich das Kästchen schräg.
+    const text = trainingTagText(t.trainings);
+    return `<span class="tk-tag tk-voll${t.heute ? " tk-heute" : ""}${
+      arten.length === 1 && arten[0] === "run" ? " tk-rund" : ""}"
+      style="--a:${trainingArtFarbe(arten[0])};--b:${trainingArtFarbe(arten[1] === undefined ? arten[0] : arten[1])}"
+      data-training-tag="${sicher(text)}" title="${sicher(text)}"><i></i></span>`;
+  };
+  const blaettern = (richtung, geht, wort) => `
+    <button type="button" class="knopf-schlicht start-klein" data-training-jahr="${k.jahr + richtung}"
+            aria-label="${wort}"${geht ? "" : " disabled"}>${richtung < 0 ? "‹" : "›"}</button>`;
+  return trainingKarte("Trainingskalender", `
+    <div class="tk-monate">${k.monate.map(m => `
+      <div class="tk-monat">
+        <div class="tk-kopf"><span>${sicher(m.name)}</span><span class="training-leise">${m.anzahl || ""}</span></div>
+        <div class="tk-tage" role="img" aria-label="${sicher(m.name)}: ${m.anzahl} ${m.anzahl === 1 ? "Training" : "Trainings"}">
+          ${m.leer ? `<span style="grid-column:span ${m.leer}"></span>` : ""}${m.tage.map(kaestchen).join("")}
+        </div>
+      </div>`).join("")}</div>
+    <div class="tk-legende">${k.arten.map(t => `
+      <span class="td-art"><i class="${t.typ === "run" ? "tk-rund" : ""}" style="background:${trainingArtFarbe(t.typ)}"></i>${
+        sicher(t.typ ? trainingWort(t.typ) : "Ohne Art")} <strong>${t.anzahl}</strong></span>`).join("")}</div>
+    <div class="training-leise tk-info" id="trainingTagInfo" aria-live="polite"></div>`, {
+    klasse: "start-karte-breit",
+    unterzeile: k.anzahl + (k.anzahl === 1 ? " Training" : " Trainings") + " an "
+      + k.trainingstage + (k.trainingstage === 1 ? " Tag" : " Tagen"),
+    rechts: `<div class="tz-stellen">${k.zurueck || k.vor ? blaettern(-1, k.zurueck, "Jahr davor") : ""}
+      <strong class="tk-jahr">${k.jahr}</strong>
+      ${k.zurueck || k.vor ? blaettern(1, k.vor, "Jahr danach") : ""}</div>`,
+  });
+}
+
+function trainingRueckblickKarte(r) {
+  if (!r) return "";
+  const monat = d => d.toLocaleDateString("de-DE", { month: "long" });
+  const unterschied = (jetzt, davor, einheit) => {
+    const diff = Math.round((jetzt - davor) * 10) / 10;
+    if (diff === 0) return "gleich viel";
+    return (diff > 0 ? "+" : "−") + zahlLesbar(Math.abs(diff)) + einheit;
+  };
+  const kachel = (wert, name, vergleich, klasse) => `
+    <div class="tr-kachel">
+      <span class="tr-wert">${sicher(wert)}</span>
+      <span class="training-leise">${sicher(name)}</span>
+      ${vergleich ? `<span class="tr-vergleich${klasse ? " " + klasse : ""}">${sicher(vergleich)}</span>` : ""}
+    </div>`;
+  const richtung = (x, y) => Math.round((x - y) * 10) > 0 ? "tr-mehr" : "";
+
+  const kacheln = [
+    kachel(String(r.jetzt.anzahl), r.jetzt.anzahl === 1 ? "Training" : "Trainings",
+           r.vorher ? unterschied(r.jetzt.anzahl, r.vorher.anzahl, "") : "",
+           r.vorher ? richtung(r.jetzt.anzahl, r.vorher.anzahl) : ""),
+    kachel(zahlLesbar(r.jetzt.stunden), "Stunden",
+           r.vorher ? unterschied(r.jetzt.stunden, r.vorher.stunden, " Std.") : "",
+           r.vorher ? richtung(r.jetzt.stunden, r.vorher.stunden) : ""),
+  ];
+  /* Beim Gewicht keine Farbe: ob weniger gut ist, weiß die App nicht. */
+  if (r.gewicht) {
+    const diff = r.gewichtDavor ? Math.round((r.gewicht.wert - r.gewichtDavor.wert) * 10) / 10 : 0;
+    kacheln.push(kachel(zahlLesbar(r.gewicht.wert), "kg am " + datumKurz(r.gewicht.datum),
+      r.gewichtDavor ? (diff === 0 ? "gleich" : (diff > 0 ? "+" : "−") + kgLesbar(Math.abs(diff)))
+        + " seit " + datumKurz(r.gewichtDavor.datum) : ""));
+  } else {
+    kacheln.push(kachel("–", "kg, nicht gewogen", ""));
+  }
+
+  const womit = r.vorher
+    ? "Verglichen mit " + (r.bisTag ? "1. bis " + r.bisTag + ". " : "") + monat(r.vorAnfang)
+    : r.vorherAb ? monat(r.vorAnfang) + " erst ab " + datumKurz(r.vorherAb) + ", daher ohne Vergleich"
+    : "Der erste Monat mit Gymbro";
+  const knopf = (ziel, geht, zeichen, wort) => `
+    <button type="button" class="knopf-schlicht start-klein" data-training-monat="${ziel}"
+            aria-label="${wort}"${geht ? "" : " disabled"}>${zeichen}</button>`;
+  return trainingKarte("Monatsrückblick", `
+    <div class="tr-kacheln">${kacheln.join("")}</div>
+    ${r.jetzt.arten.length ? `<div class="tk-legende">${r.jetzt.arten.map(t => `
+      <span class="td-art"><i class="${t.typ === "run" ? "tk-rund" : ""}" style="background:${trainingArtFarbe(t.typ)}"></i>${
+        sicher(t.typ ? trainingWort(t.typ) : "Ohne Art")} <strong>${t.anzahl}</strong></span>`).join("")}</div>` : ""}
+    <div class="training-leise tk-info">${sicher(womit)}</div>`, {
+    unterzeile: monat(r.anfang) + " " + r.anfang.getFullYear() + (r.laeuft ? ", bis heute" : ""),
+    rechts: `<div class="tz-stellen">${knopf(r.zurueck + 1, r.kannZurueck, "‹", "Monat davor")}${
+      knopf(r.zurueck - 1, r.kannVor, "›", "Monat danach")}</div>`,
+  });
+}
+
 function trainingZeichnen() {
   const bereich = document.getElementById("trainingInhalt");
   if (!bereich) return;
@@ -5176,6 +5513,16 @@ function trainingZeichnen() {
   </div>`);
 
   const karten = [];
+  const einheiten = gymbroEinheiten(training.daten);
+
+  // --- Wochenziel und was als Nächstes dran ist ------------------------
+  if (a.anzahl > 0) {
+    karten.push(wochenzielKarte(a.zielstand));
+    karten.push(wasIstDranKarte(a.dran, jetzt));
+    karten.push(trainingKalenderKarte(trainingKalender(einheiten, jetzt, trainingKalenderJahr)));
+    karten.push(trainingRueckblickKarte(
+      trainingRueckblick(einheiten, a.gewicht, jetzt, trainingRueckblickVersatz)));
+  }
 
   // --- Letztes Training -----------------------------------------------
   if (a.letzte) {
@@ -5208,7 +5555,7 @@ function trainingZeichnen() {
     ${schnitt ? `<div class="training-zeile training-balken-fuss">${sicher(schnitt)}</div>` : ""}`));
 
   // --- Die letzten Trainings: nur die Art, dazu der Tag -----------------
-  const letzte = gymbroEinheiten(training.daten).slice(0, 6);
+  const letzte = einheiten.slice(0, 6);
   if (letzte.length) {
     karten.push(trainingKarte("Letzte Trainings", letzte.map(e => `
       <div class="training-reihe">
@@ -5405,6 +5752,10 @@ function trainingVerlaufZeichnen(daten, jetzt) {
 /* Welches Symbol und welche Farbe eine Karte im Reiter Training trägt.
    Nach dem Titel, damit die Aufrufe oben kurz bleiben. */
 const TRAINING_KARTEN_SYMBOL = {
+  "Wochenziel": ["ziel", "blau"],
+  "Was ist dran?": ["muskel", "lila"],
+  "Trainingskalender": ["heute", "gruen"],
+  "Monatsrückblick": ["verlauf", "gelb"],
   "Letztes Training": ["training", "lila"],
   "Pro Woche": ["balken", "blau"],
   "Letzte Trainings": ["training", "gruen"],
@@ -5417,9 +5768,9 @@ const TRAINING_KARTEN_SYMBOL = {
   "Pausen diesen Monat": ["pause", "grau"],
 };
 
-function trainingKarte(titel, inhalt) {
+function trainingKarte(titel, inhalt, mehr) {
   const [name, farbe] = TRAINING_KARTEN_SYMBOL[titel] || ["training", "lila"];
-  return bereichKarte({ titel, symbol: name, farbe, inhalt });
+  return bereichKarte(Object.assign({ titel, symbol: name, farbe, inhalt }, mehr));
 }
 
 /* Die Karte auf der Übersicht: wie viele Trainings diese Woche, und wohin
@@ -6191,6 +6542,40 @@ function abendSetzen(an) {
   abend = { an: Boolean(an), geaendert: Abgleich.jetzt() };
   try { localStorage.setItem(SPEICHER_ABEND, JSON.stringify(abend)); }
   catch (fehler) { /* dann gilt es bis zum Neuladen */ }
+  Abgleich.anstossen();
+}
+
+/* Das Wochenziel fürs Training. Ebenfalls abgeglichen, damit Handy und
+   Rechner dasselbe Ziel zeigen. Vier, weil er im Schnitt so oft geht. */
+const WOCHENZIEL_KENNUNG = "einstellung-wochenziel";
+const SPEICHER_WOCHENZIEL = "stundenplan.wochenziel";
+const WOCHENZIEL_MIN = 1;
+const WOCHENZIEL_MAX = 7;
+let wochenziel = { ziel: 4, geaendert: 0 };
+
+function wochenzielGeraderuecken(roh) {
+  const e = roh && typeof roh === "object" ? roh : {};
+  const zahl = Math.round(Number(e.ziel));
+  return {
+    ziel: zahl >= WOCHENZIEL_MIN && zahl <= WOCHENZIEL_MAX ? zahl : 4,
+    geaendert: Number(e.geaendert) || 0,
+  };
+}
+
+function wochenzielLaden() {
+  try { return wochenzielGeraderuecken(JSON.parse(localStorage.getItem(SPEICHER_WOCHENZIEL) || "null")); }
+  catch (fehler) { return wochenzielGeraderuecken(null); }
+}
+
+function wochenzielSpeichern() {
+  try { localStorage.setItem(SPEICHER_WOCHENZIEL, JSON.stringify(wochenziel)); }
+  catch (fehler) { /* dann gilt es bis zum Neuladen */ }
+}
+
+function wochenzielSetzen(ziel) {
+  if (ziel < WOCHENZIEL_MIN || ziel > WOCHENZIEL_MAX) return;
+  wochenziel = { ziel, geaendert: Abgleich.jetzt() };
+  wochenzielSpeichern();
   Abgleich.anstossen();
 }
 
@@ -7720,6 +8105,14 @@ function abgleichSammeln() {
     };
   }
 
+  if (wochenziel.geaendert) {
+    eintraege[WOCHENZIEL_KENNUNG] = {
+      art: "einstellung",
+      ziel: String(wochenziel.ziel),
+      geaendert: wochenziel.geaendert,
+    };
+  }
+
   for (const kennung of Object.keys(unbekannteEintraege)) {
     if (!eintraege[kennung]) eintraege[kennung] = unbekannteEintraege[kennung];
   }
@@ -7755,6 +8148,7 @@ function abgleichUebernehmen(nutzlast) {
   const neueUnbekannte = {};
   let neueUniplan = null;
   let neuerAbend = null;
+  let neuesWochenziel = null;
   let neueGruppen = null;
   const neuerEinkauf = [];
   const neueModulnotizen = [];
@@ -7799,6 +8193,10 @@ function abgleichUebernehmen(nutzlast) {
     }
     if (eintrag.art === "einstellung" && kennung === ABEND_KENNUNG) {
       neuerAbend = abendGeraderuecken(eintrag);
+      continue;
+    }
+    if (eintrag.art === "einstellung" && kennung === WOCHENZIEL_KENNUNG) {
+      neuesWochenziel = wochenzielGeraderuecken(eintrag);
       continue;
     }
     if (eintrag.art === "einstellung" && kennung === Kursgruppen.KENNUNG) {
@@ -7917,6 +8315,10 @@ function abgleichUebernehmen(nutzlast) {
     abend = neuerAbend;
     try { localStorage.setItem(SPEICHER_ABEND, JSON.stringify(abend)); }
     catch (fehler) { /* siehe unten */ }
+  }
+  if (neuesWochenziel) {
+    wochenziel = neuesWochenziel;
+    wochenzielSpeichern();
   }
   if (neueGruppen) {
     gruppenWahl = neueGruppen;
@@ -9078,7 +9480,8 @@ function knoepfeVerbinden() {
   const trainingBereich = document.getElementById("seiteTraining");
   trainingBereich.addEventListener("click", ereignis => {
     const ziel = ereignis.target && ereignis.target.closest
-      ? ereignis.target.closest("[data-training-neu],[data-training-verlauf],[data-training-typ]")
+      ? ereignis.target.closest("[data-training-neu],[data-training-verlauf],[data-training-typ],"
+          + "[data-training-ziel],[data-training-jahr],[data-training-monat],[data-training-tag]")
       : null;
     if (!ziel) return;
     if (ziel.hasAttribute("data-training-neu")) { trainingAbholen(true); return; }
@@ -9086,6 +9489,29 @@ function knoepfeVerbinden() {
       trainingVerlaufOffen = !trainingVerlaufOffen;
       trainingZeichnen();
       window.scrollTo(0, 0);
+      return;
+    }
+    if (ziel.hasAttribute("data-training-tag")) {
+      // Nur die Zeile darunter ändern, der Kalender bleibt stehen.
+      for (const alt of trainingBereich.querySelectorAll(".tk-gewaehlt")) alt.classList.remove("tk-gewaehlt");
+      ziel.classList.add("tk-gewaehlt");
+      document.getElementById("trainingTagInfo").textContent = ziel.getAttribute("data-training-tag");
+      return;
+    }
+    for (const [name, tun] of [
+      ["data-training-ziel", wert => wochenzielSetzen(wochenziel.ziel + wert)],
+      ["data-training-jahr", wert => { trainingKalenderJahr = wert; }],
+      ["data-training-monat", wert => { trainingRueckblickVersatz = wert; }],
+    ]) {
+      if (!ziel.hasAttribute(name)) continue;
+      const beschriftung = ziel.getAttribute("aria-label");
+      tun(Number(ziel.getAttribute(name)));
+      trainingZeichnen();
+      /* Das Neuzeichnen ersetzt den Knopf. Ohne das hier verlöre man mit
+         der Tastatur nach jedem Tippen die Stelle. */
+      const neu = [...trainingBereich.querySelectorAll("[" + name + "]")]
+        .find(k => k.getAttribute("aria-label") === beschriftung);
+      if (neu && !neu.disabled) neu.focus({ preventScroll: true });
       return;
     }
     trainingFilterTyp = ziel.getAttribute("data-training-typ") || "";
@@ -9452,6 +9878,7 @@ function starten() {
   if (training) trainingZustand = "ok";
   uniplan = uniplanLaden();
   abend = abendLaden();
+  wochenziel = wochenzielLaden();
   gruppenWahl = gruppenLaden();
 
   /* Das Thema steht schon am <html>, gesetzt vom kurzen Skript im Kopf der

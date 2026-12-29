@@ -3621,10 +3621,10 @@ textarea, select,
   border-radius: 5px;
   background: var(--schrift-leise);
 }
-.training-art-push { background: var(--akzent); }
-.training-art-pull { background: var(--notiz-rand); }
-.training-art-legs { background: var(--neu); }
-.training-art-cardio, .training-art-run { background: var(--geaendert); }
+.training-art-push { background: var(--art-push); }
+.training-art-pull { background: var(--art-pull); }
+.training-art-legs { background: var(--art-legs); }
+.training-art-cardio, .training-art-run { background: var(--art-run); }
 .training-anteil-zahl { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .training-monate .training-balken-saeule,
 .training-wochentage .training-balken-saeule {
@@ -5385,3 +5385,99 @@ option { background: var(--flaeche); color: var(--schrift); }
 @media (prefers-reduced-motion: reduce) {
   .reiter::before, .start-karte, .knopf-schlicht, .schalter button, .kopf-symbol { transition: none; }
 }
+
+
+/* =========================================================================
+   TRAINING: Wochenziel, Was ist dran, Kalender, Rückblick (29.12.2026)
+
+   Eigene Farben je Trainingsart. Vorher war Push blau und Pull violett,
+   das ist bei einer Rot-Grün-Schwäche dieselbe Farbe. Beine und Laufen
+   liegen auch noch nah beieinander, deshalb ist Laufen zusätzlich rund.
+   ========================================================================= */
+:root {
+  --art-push: #2f6fed;
+  --art-pull: #c2417c;
+  --art-legs: #1f9d55;
+  --art-run: #c77700;
+  --art-sonst: #64748b;
+}
+:root[data-thema="dunkel"] {
+  --art-push: #5b8dfb;
+  --art-pull: #d4569c;
+  --art-legs: #2fa866;
+  --art-run: #d08a1a;
+  --art-sonst: #94a3b8;
+}
+
+.tz-stellen { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto; }
+.tz-stellen .knopf-schlicht { min-width: 36px; min-height: 32px; font-size: 16px; line-height: 1; }
+.tz-stellen .knopf-schlicht:disabled { opacity: .35; }
+
+.tz-oben { display: flex; align-items: center; gap: 16px; padding: 4px 0; }
+.tz-text { min-width: 0; flex: 1; }
+.tz-ring { position: relative; flex: 0 0 96px; height: 96px; }
+.tz-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.tz-ring circle { fill: none; stroke-width: 11; }
+.tz-leer { stroke: var(--flaeche-gedaempft); }
+.tz-voll { stroke: var(--akzent); }
+.tz-mitte {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--schrift-leise);
+}
+.tz-mitte strong { font-size: 28px; line-height: 1; color: var(--schrift); font-variant-numeric: tabular-nums; }
+
+.tz-wochen { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; }
+.tz-woche {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--flaeche-gedaempft);
+  color: var(--schrift-leise);
+}
+.tz-woche-ja { background: var(--akzent); color: var(--akzent-schrift); }
+
+.td-art { display: inline-flex; align-items: center; gap: 6px; }
+.td-art i { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.td-art i.tk-rund { border-radius: 50%; }
+.td-muskeln { margin-top: 10px; }
+
+/* So viele Monate nebeneinander, wie hinpassen: am Handy drei. */
+.tk-monate {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 14px;
+}
+.tk-kopf { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.tk-kopf .training-leise { font-weight: 400; font-variant-numeric: tabular-nums; }
+.tk-tage { display: grid; grid-template-columns: repeat(7, 1fr); }
+/* Der Abstand liegt im Kästchen, nicht dazwischen: So trifft man mit dem
+   Finger auch dann, wenn man knapp daneben tippt. */
+.tk-tag { aspect-ratio: 1; padding: 1px; }
+.tk-tag i { display: block; width: 100%; height: 100%; border-radius: 3px; background: var(--flaeche-gedaempft); }
+.tk-kommt i { opacity: .45; }
+.tk-voll { cursor: pointer; }
+.tk-voll i { background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
+.tk-rund i { border-radius: 50%; }
+.tk-heute i { outline: 1.5px solid var(--schrift); outline-offset: 0; }
+.tk-gewaehlt i { outline: 2px solid var(--schrift); outline-offset: 1px; }
+.tk-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font-size: 12.5px; }
+.tk-info { margin-top: 8px; }
+#trainingTagInfo { font-size: 13px; color: var(--schrift); }
+#trainingTagInfo:empty { display: none; }
+.tk-jahr { font-variant-numeric: tabular-nums; }
+
+.tr-kacheln { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tr-kachel { display: flex; flex-direction: column; min-width: 0; }
+.tr-wert { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.tr-vergleich { font-size: 12px; font-weight: 600; margin-top: 2px; color: var(--schrift-leise); }
+.tr-mehr { color: var(--neu); }
