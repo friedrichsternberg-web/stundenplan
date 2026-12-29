@@ -1,0 +1,14 @@
+{
+  "name": "Transferprüfung",
+  "short_name": "Prüfung",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1769c9",
+  "lang": "de",
+  "icons": [
+    { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "symbol.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
