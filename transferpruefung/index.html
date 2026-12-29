@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Transferprüfung</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://copydwpdqpnwjvknsakz.supabase.co; base-uri 'none'; form-action 'self'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prüfung">
+<link rel="icon" href="symbol.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="symbol-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body class="konzentriert">
+<main id="ansicht" tabindex="-1"></main>
+
+<nav id="leiste" aria-label="Bereiche">
+  <button type="button" data-ziel="lernen">Lernen</button>
+  <button type="button" data-ziel="pruefung">Prüfung</button>
+  <button type="button" data-ziel="themen">Themen</button>
+</nav>
+
+<dialog id="dialog-neu" closedby="any" aria-labelledby="dialog-titel">
+  <h2 id="dialog-titel">Lernstand löschen?</h2>
+  <p>Gilt für alle Geräte und lässt sich nicht rückgängig machen.</p>
+  <div class="reihe">
+    <button type="button" id="neu-nein">Abbrechen</button>
+    <button type="button" id="neu-ja" class="gefahr">Löschen</button>
+  </div>
+</dialog>
+
+<script src="extern/supabase.js"></script>
+<script src="lernstand.js"></script>
+<script src="app.js"></script>
+<script src="konto.js"></script>
+</body>
+</html>

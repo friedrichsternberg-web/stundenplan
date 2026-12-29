@@ -135,6 +135,19 @@ jobs:
             echo "ba-cockpit: Skript ohne Versionsnummer"; exit 1
           fi
 
+          # Transferpruefung: Lern-App im Unterordner transferpruefung/.
+          # Hier liegt nur die leere Huelle mit der Anmeldung. Die Karten
+          # stehen geschuetzt in Supabase und duerfen nie in dieses
+          # oeffentliche Repository.
+          rm -rf veroeffentlichung/transferpruefung
+          cp -r transferpruefung veroeffentlichung/
+          sed -i \
+            -e "s|href=\"stil.css\"|href=\"stil.css?v=$VERSION\"|" \
+            -e "s|src=\"\([a-z_/-]*\)\.js\"|src=\"\1.js?v=$VERSION\"|g" \
+            veroeffentlichung/transferpruefung/index.html
+          grep -q "app.js?v=$VERSION" veroeffentlichung/transferpruefung/index.html \
+            || { echo "transferpruefung/index.html ohne Versionsnummer"; exit 1; }
+
           echo "Version der Anzeige-Dateien: $VERSION"
           grep -o 'v=[0-9a-f]*' veroeffentlichung/index.html
           grep -o 'GEBAUTE_VERSION = "[0-9a-f]*"' veroeffentlichung/app.js
