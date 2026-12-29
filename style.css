@@ -4198,7 +4198,7 @@ button:active:not(:disabled),
   scrollbar-width: none;
 }
 .post-gruppen::-webkit-scrollbar { display: none; }
-.post-gruppe, .post-zahl {
+.post-gruppe {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -4213,29 +4213,52 @@ button:active:not(:disabled),
   font-size: 13px;
   cursor: pointer;
 }
-.post-gruppe svg, .post-zahl svg { width: 15px; height: 15px; color: var(--schrift-leise); }
+.post-gruppe svg { width: 15px; height: 15px; color: var(--schrift-leise); }
 .post-gruppe-zahl { color: var(--schrift-leise); font-variant-numeric: tabular-nums; }
 .post-gruppe[aria-pressed="true"] { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-schrift); }
 .post-gruppe[aria-pressed="true"] svg, .post-gruppe[aria-pressed="true"] .post-gruppe-zahl { color: inherit; }
 
-/* Zahlen der Woche auf der Übersicht */
-.post-zahlen { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
-.post-zahl strong { font-variant-numeric: tabular-nums; }
-.post-zahl-noten.post-zahl-neu { border-color: var(--neu); }
-.post-zahl-fristen.post-zahl-neu { border-color: var(--entfallen); }
-.post-zahl-privat.post-zahl-neu { border-color: var(--geaendert); }
-.post-zahl-uni.post-zahl-neu { border-color: var(--akzent); }
-.post-zahl-noten svg { color: var(--neu); }
-.post-zahl-fristen svg { color: var(--entfallen); }
-.post-zahl-privat svg { color: var(--geaendert); }
-.post-zahl-uni svg { color: var(--akzent); }
+/* --- Wie viele neu sind, und "Alle gelesen" --- */
+.post-lesen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--schrift-leise);
+}
+.post-lesen strong { color: var(--schrift); font-variant-numeric: tabular-nums; }
+.post-gelesen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-right: -6px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--akzent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.post-gelesen svg { width: 17px; height: 17px; }
+.post-wartend { display: flex; gap: 8px; margin: 0 0 4px; font-size: 12px; line-height: 1.4; color: var(--schrift-leise); }
+.post-wartend svg { flex: 0 0 auto; width: 15px; height: 15px; }
 
 /* --- Zeilen --- */
 .post-tag {
-  margin: 16px 0 2px;
+  margin: 14px 2px 6px;
   font-size: 13px;
   font-weight: 700;
   color: var(--schrift-leise);
+}
+.post-tagkarte {
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--feld);
 }
 .post-liste { display: flex; flex-direction: column; }
 .post-zeile {
@@ -4254,16 +4277,16 @@ button:active:not(:disabled),
 }
 .post-liste > .post-zeile:first-child { border-top: 0; }
 .post-zeichen {
-  flex: 0 0 38px;
-  height: 38px;
-  border-radius: 11px;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--flaeche-gedaempft);
   color: var(--schrift-leise);
 }
-.post-zeichen svg { width: 20px; height: 20px; }
+.post-zeichen svg { width: 18px; height: 18px; }
 .post-zeichen-noten { background: var(--neu-flaeche); color: var(--neu); }
 .post-zeichen-fristen { background: var(--wichtig-flaeche); color: var(--entfallen); }
 .post-zeichen-uni { background: var(--akzent-flaeche); color: var(--akzent); }
@@ -4280,17 +4303,17 @@ button:active:not(:disabled),
 }
 .post-zeit { margin-left: auto; flex: 0 0 auto; font-size: 12px; color: var(--schrift-leise); }
 .post-neu .post-absender { font-weight: 700; color: var(--schrift); }
-.post-neu .post-zeit::after {
+.post-neu .post-absender::before {
   content: "";
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-left: 6px;
+  margin-right: 6px;
   border-radius: 50%;
   background: var(--akzent);
 }
-.post-glocke { flex: 0 0 auto; display: inline-flex; color: var(--schrift-leise); }
-.post-glocke svg { width: 13px; height: 13px; }
+.post-herkunft { flex: 0 0 auto; display: inline-flex; color: var(--konto, var(--schrift-leise)); }
+.post-herkunft svg { width: 15px; height: 15px; }
 .post-satz {
   font-size: 15px;
   line-height: 1.35;
@@ -4300,15 +4323,6 @@ button:active:not(:disabled),
   overflow: hidden;
 }
 .post-neu .post-satz { font-weight: 600; }
-.post-unterzeile { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 1px; }
-.post-betreff {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--schrift-leise);
-}
 .post-konto {
   flex: 0 0 auto;
   display: inline-flex;
@@ -4330,7 +4344,7 @@ button:active:not(:disabled),
 
 /* Sonstiges, je Tag eingeklappt */
 .post-rest { border-top: 1px solid var(--glas-linie, var(--linie)); }
-.post-tag + .post-rest { border-top: 0; }
+.post-rest:first-child { border-top: 0; }
 .post-rest > summary {
   display: flex;
   align-items: center;
@@ -4740,7 +4754,10 @@ button:active:not(:disabled),
    lassen jedes Tippen durch.
    ========================================================================= */
 
-.monat-rahmen { overflow: hidden; }
+.monat-rahmen {
+  overflow: hidden;
+  --raster: color-mix(in srgb, var(--schrift) 15%, transparent);
+}
 
 .monat-kopf,
 .monat-woche {
@@ -4750,7 +4767,7 @@ button:active:not(:disabled),
 
 .monat-kopf {
   padding: 7px 0 6px;
-  border-bottom: 1px solid var(--glas-linie, var(--linie));
+  border-bottom: 1px solid var(--raster);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: .05em;
@@ -4761,10 +4778,9 @@ button:active:not(:disabled),
 .monat-kopf-we { opacity: .6; }
 
 .monat-woche {
-  grid-template-rows: 27px repeat(var(--monat-bahnen, 3), 16px) 11px;
-  padding-bottom: 2px;
+  grid-template-rows: 27px repeat(var(--monat-bahnen, 3), 16px) 13px;
 }
-.monat-woche + .monat-woche { border-top: 1px solid var(--glas-linie, var(--linie)); }
+.monat-woche + .monat-woche { border-top: 1px solid var(--raster); }
 
 .monat-tag {
   grid-row: 1 / -1;
@@ -4782,7 +4798,13 @@ button:active:not(:disabled),
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.monat-tag:hover,
+/* Das Raster: Linien zwischen den Tagen, das Wochenende leicht getönt, heute
+   im Blau der App. Die Streifen liegen darüber, mehrtägige laufen durch. */
+.monat-tag + .monat-tag { border-left: 1px solid var(--raster); }
+.monat-tag-we { background: color-mix(in srgb, var(--schrift) 4%, transparent); }
+.monat-tag-heute { background: color-mix(in srgb, var(--akzent) 13%, transparent); }
+/* Nur mit Maus: am Handy bliebe der angetippte Tag sonst blau wie heute. */
+@media (hover: hover) and (pointer: fine) { .monat-tag:hover { background: var(--akzent-flaeche); } }
 .monat-tag:active { background: var(--akzent-flaeche); }
 .monat-tag:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
 
@@ -4848,7 +4870,7 @@ button:active:not(:disabled),
 .plan-monat #bearbeitenSchalter { display: none; }
 
 @media (min-width: 700px) {
-  .monat-woche { grid-template-rows: 34px repeat(var(--monat-bahnen, 4), 21px) 15px; }
+  .monat-woche { grid-template-rows: 34px repeat(var(--monat-bahnen, 4), 21px) 17px; }
   .monat-zahl { min-width: 26px; height: 26px; font-size: 15px; }
   .monat-streifen { height: 18px; margin: 0 3px; padding: 0 6px; border-radius: 5px; font-size: 11.5px; line-height: 18px; text-overflow: ellipsis; }
   .monat-streifen-weiter-links { margin-left: 0; }
@@ -5289,11 +5311,23 @@ option { background: var(--flaeche); color: var(--schrift); }
     background: var(--hauch);
     box-shadow: var(--glas-licht), 0 2px 8px -2px rgba(0, 0, 0, .18);
     transform: translateX(calc(100% * var(--platz)));
-    transition: transform .5s var(--feder);
+    /* Ohne Federn: am Rand schoss die Markierung sonst über die Leiste hinaus. */
+    transition: transform .35s cubic-bezier(.22, 1, .36, 1);
   }
+  /* Die Zahl neben das Symbol statt darauf, sonst fehlt ihm die Ecke. */
+  .reiter .reiter-zahl { top: 0; left: calc(50% + 11px); }
   .reiter .reiter-aktiv { background: transparent; box-shadow: none; }
   .reiter button { font-size: 11px; font-weight: 500; }
   .reiter-symbol { width: 25px; height: 25px; }
+}
+/* Solange am Handy die Tastatur offen ist, geht die Leiste aus dem Weg.
+   Sonst schwebt sie beim iPhone über dem Formular, in das man tippt. */
+@media (max-width: 700px) and (pointer: coarse) {
+  .reiter { transition: transform .25s ease, visibility .25s; }
+  body:has(:is(textarea, input[type="text"], input[type="search"], input:not([type])):focus) .reiter {
+    transform: translateY(calc(100% + 40px));
+    visibility: hidden;
+  }
 }
 
 
