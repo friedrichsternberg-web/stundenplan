@@ -34,6 +34,7 @@ const regeln = eval(
   lies(WURZEL + "/ba-cockpit/regeln/vorgaben_hwr.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/fahrplan.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/nachweise.js") + "\n" +
+  lies(WURZEL + "/ba-cockpit/regeln/empirie.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/literatur.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/quellensuche.js") + "\n" +
   lies(WURZEL + "/ba-cockpit/regeln/schreiben.js") + "\n" +
@@ -77,7 +78,9 @@ const daten = {
     { id: "s2", text: "Interviews führen", erledigt: true, faellig_am: null, etappe_id: null, reihenfolge: 2 },
   ],
   fragen: [{ id: "f1", frage: "Werden Tagesgäste gezählt?", status: "offen", ansprechpartner: "Controlling", thema: "Daten", ergebnis: "Ja, am Drehkreuz" }],
+  tage: [{ id: "t1", datum: "2027-05-08", auslastung: "hoch", attraktionen: "Achterbahn, Wildwasser", status: "geplant", notiz: "Feiertag" }],
   gespraeche: [{ id: "g1", partner: "Parkleitung", unternehmen: "Karls Erlebnis-Dorf", datum: "2027-03-01" }],
+  datenzugang: [{ id: "d1", bezeichnung: "Kassendaten einer Saison", status: "angefragt" }],
   ki: [{ id: "k1", werkzeug: "DeepL Write", version: "2", datum: "2027-02-01", betroffene_teile: "Kapitel 2.1", prompt: "Rechtschreibung prüfen", output_kurz: null, eigene_pruefung: "alles gelesen" }],
   anhang: [{ id: "a1", dateiname: "Interview_Parkleitung.pdf", art: "sonstiges" }],
   notizen: [
@@ -128,9 +131,11 @@ gleich("Etappenname findet nicht alle Schritte", gefunden("Methodik"), "");
 gleich("Frage über das Ergebnis", gefunden("Drehkreuz"), "Fragen: f1");
 gleich("Gespräch und Datei im Anhang", gefunden("Parkleitung"), "Gespräche: g1 | Anhang: a1");
 gleich("Unterstrich im Dateinamen trennt Wörter", gefunden("interview pdf"), "Anhang: a1");
+gleich("Erhebungstag über Attraktion und Datum", [gefunden("Wildwasser"), gefunden("08.05.2027")], ["Erhebungstage: t1", "Erhebungstage: t1"]);
+gleich("Datenzugang", gefunden("Kassendaten"), "Datenzugang: d1");
 gleich("KI-Eintrag über den Prompt", gefunden("Rechtschreibung"), "KI: k1");
-gleich("Notiz über eine spätere Zeile", gefunden("Achterbahn"), "Notizen: n1");
-gleich("Leere Notiz steht nicht im Bestand", bestand[8].eintraege.length, 1);
+gleich("Notiz über eine spätere Zeile", gefunden("Wartezeit"), "Notizen: n1");
+gleich("Leere Notiz steht nicht im Bestand", bestand[10].eintraege.length, 1);
 gleich("Nichts gefunden", gefunden("Raumschiff"), "");
 gleich("Leere App", gefunden("Park", regeln.suchbestand(Object.fromEntries(Object.keys(daten).map(name => [name, []])))), "");
 
@@ -151,13 +156,13 @@ gleich("Titeltreffer stehen vorn", regeln.allesDurchsuchen(regeln.suchbestand({ 
 
 gleich("Adressen", bestand.map(({ eintraege }) => eintraege[0].adresse), [
   "#/literatur/quellen/q1", "#/literatur/zitate/z1", "#/schreiben/kapitel/einleitung", "#/cockpit/fahrplan/s1", "#/nachweise/fragen/f1",
-  "#/nachweise/gespraeche/g1", "#/nachweise/ki/k1", "#/nachweise/anhang/a1", "#/notizen/notiz/n1",
+  "#/empirie/tage/t1", "#/empirie/gespraeche/g1", "#/empirie/datenzugang/d1", "#/nachweise/ki/k1", "#/nachweise/anhang/a1", "#/notizen/notiz/n1",
 ]);
 gleich("Zitat mit Beleg und Kapitel", bestand[1].eintraege[0].detail, "Vgl. Müller (2016), S. 12-14. · 2.1 Crowding");
 gleich("Zitat ohne Quelle und Kapitel", bestand[1].eintraege[1].detail, "");
 gleich("Aussortierte Quelle ist erkennbar", bestand[0].eintraege[1].detail, "Kim u.a. (2021) · Zeitschriftenartikel · aussortiert");
 gleich("Schritt mit Etappe, erledigter ohne", bestand[3].eintraege.map(eintrag => eintrag.detail), ["Methodik", "erledigt"]);
-gleich("Notiz mit erster Zeile und Board", [bestand[8].eintraege[0].titel, bestand[8].eintraege[0].detail], ["Ideen zur Methode", "Brainstorming"]);
+gleich("Notiz mit erster Zeile und Board", [bestand[10].eintraege[0].titel, bestand[10].eintraege[0].detail], ["Ideen zur Methode", "Brainstorming"]);
 
 const umlaut = regeln.allesSucheVerstehen("kapazitaet parks");
 gleich("Markiert im Original", alsText(regeln.trefferMarkieren("Kapazitätsauslastung in Parks", umlaut)), "[Kapazität]sauslastung in [Parks]");

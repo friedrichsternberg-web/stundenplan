@@ -1,13 +1,14 @@
 /* =========================================================================
-   BA-Cockpit-Connector für Claude (MCP über Streamable HTTP)  ·  23.12.2026
+   BA-Cockpit-Connector für Claude (MCP über Streamable HTTP)  ·  26.12.2026
 
    Friedrich fügt diese Adresse in claude.ai als eigenen Connector hinzu:
 
      https://copydwpdqpnwjvknsakz.supabase.co/functions/v1/ba-mcp
 
    Danach kann Claude im BA-Cockpit lesen und eintragen: offene Fragen,
-   KI-Verzeichnis, Gespräche, Anhang, Termine, Etappen, Schritte, Quellen,
-   Zitate, Gliederung, Bausteine, Checklisten, Notizen und Boards. In den
+   KI-Verzeichnis, Erhebungstage, Gespräche, Datenzugang, Anhang, Termine,
+   Etappen, Schritte, Quellen, Zitate, Gliederung, Bausteine, Checklisten,
+   Notizen und Boards. In den
    hochgeladenen PDFs sucht er nach Textstellen. Claude schreibt keine Texte
    für die Arbeit; der Connector legt nur Einträge an, die Friedrich nennt.
 
@@ -246,11 +247,11 @@ function haktGerade(daten: Record<string, any[]>, heute: any) {
     etappenSortieren(daten.etappen).filter(etappe => etappeZustand(etappe, heute) === "ueberfaellig").map(etappe => etappe.name),
     "Etappe überfällig", "Etappen überfällig", "#/cockpit/fahrplan");
 
-  // Erteilt ist die Erlaubnis, wenn sie als Datei im digitalen Anhang liegt.
+  // Als Nachweis zählt die Datei im digitalen Anhang, nicht der Status.
   const erlaubt = daten.anhang.some(datei => datei.art === "ki_erlaubnis" && datei.abgelegt);
   if (daten.kiEintraege.length && !erlaubt) {
     const anzahl = daten.kiEintraege.length;
-    hinweise.push({ text: "KI-Erlaubnis fehlt", details: anzahl === 1 ? "1 KI-Eintrag" : `${anzahl} KI-Einträge`, ziel: "#/nachweise/anhang" });
+    hinweise.push({ text: "KI-Erlaubnis fehlt im Anhang", details: anzahl === 1 ? "1 KI-Eintrag" : `${anzahl} KI-Einträge`, ziel: "#/nachweise/anhang" });
   }
 
   melden(
@@ -276,7 +277,7 @@ function haktGerade(daten: Record<string, any[]>, heute: any) {
     daten.gespraeche
       .filter(gespraech => gespraech.protokollart === "keins" && !(gespraech.datum && gespraech.datum > heute))
       .map(gespraech => gespraech.partner),
-    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/nachweise/gespraeche");
+    "Gespräch ohne Protokoll", "Gespräche ohne Protokoll", "#/empirie/gespraeche");
 
   return hinweise.slice(0, HOECHSTENS_HINWEISE);
 }
@@ -318,6 +319,7 @@ type Daten = {
   quellen: Map<string, Record<string, unknown>>;
   etappen: Map<string, Record<string, unknown>>;
   boards: Map<string, Record<string, unknown>>;
+  anhang: Map<string, Record<string, unknown>>;
   kapitel: Map<string, string>;
   schritte: Record<string, unknown>[];
 };
@@ -327,6 +329,7 @@ type Daten = {
    tests/test_ba_seiten_regeln.js vergleicht beide Stellen. */
 const SEITEN_MINIMUM = 40;
 const SEITEN_MAXIMUM = 50;
+const KI_ERLAUBNIS_STATUS = ["offen", "angefragt", "erteilt", "abgelehnt"];
 const BEWERTUNGSFELDER = ["Inhalt", "Struktur und Argumentation", "Empirie und Praxisbezug", "Form"];
 
 const personenKurz = (personen: unknown) => {
@@ -385,8 +388,10 @@ const BEREICHE: Record<string, Bereich> = {
       prompt: { art: "lang", text: "Die Eingabe (Prompt)" },
       output_kurz: { art: "lang", text: "Ergebnis in Kurzform" },
       eigene_pruefung: { art: "lang", text: "Wie das Ergebnis geprüft wurde" },
+      anhang_id: { art: "bezug", bezug: "anhang", text: "Datei mit dem Chatverlauf: Kennung aus lesen (anhang)" },
     },
-    zeile: z => teile(datum(z.datum), z.werkzeug, z.version, z.einsatzform, z.betroffene_teile),
+    zeile: (z, d) => teile(datum(z.datum), z.werkzeug, z.version, z.einsatzform, z.betroffene_teile,
+      z.anhang_id ? "Chatverlauf: " + (d.anhang.get(String(z.anhang_id))?.dateiname ?? "?") : ""),
     sortieren: "&order=datum,erstellt_am",
   },
   gespraech: {
@@ -399,11 +404,38 @@ const BEREICHE: Record<string, Bereich> = {
       datum: { art: "datum", text: "Datum (YYYY-MM-DD)" },
       art: { art: "wahl", werte: ["persoenlich", "telefonisch"], text: "Wie geführt" },
       protokollart: { art: "wahl", werte: ["keins", "inhaltsprotokoll", "wortprotokoll"], text: "Art des Protokolls" },
+      einwilligung: { art: "haken", text: "Einwilligung zur Aufnahme liegt vor" },
       audio_vorhanden: { art: "haken", text: "Aufnahme vorhanden" },
       im_anhang: { art: "haken", text: "Protokoll im Anhang abgelegt" },
     },
-    zeile: z => teile(z.partner, z.vertraulich ? "vertraulich" : "", z.unternehmen, datum(z.datum), z.art, z.protokollart, z.im_anhang ? "im Anhang" : ""),
+    zeile: z => teile(z.partner, z.vertraulich ? "vertraulich" : "", z.unternehmen, datum(z.datum), z.art, z.protokollart,
+      z.audio_vorhanden && !z.einwilligung ? "AUDIO OHNE EINWILLIGUNG" : "", z.im_anhang ? "im Anhang" : ""),
     sortieren: "&order=datum,erstellt_am",
+  },
+  erhebungstag: {
+    tabelle: "ba_erhebungstage", name: "Erhebungstag", werkzeug: "erhebungstag_anlegen",
+    beschreibung: "Tag, an dem Friedrich im Park erhebt. Nur Planung und Stand, nie Messwerte oder Besucherzahlen.",
+    felder: {
+      datum: { art: "datum", text: "Datum (YYYY-MM-DD)", pflicht: true },
+      auslastung: { art: "wahl", werte: ["niedrig", "mittel", "hoch"], text: "Erwartete Auslastung", pflicht: true },
+      attraktionen: { art: "text", text: "Welche Attraktionen, mit Komma getrennt" },
+      status: { art: "wahl", werte: ["geplant", "erledigt", "ausgefallen"], text: "Stand, Vorgabe geplant" },
+      notiz: { art: "lang", text: "Wetter oder Besonderheiten, keine Zahlen von Karls" },
+      daten_gesichert: { art: "haken", text: "Daten außerhalb der App gesichert" },
+    },
+    zeile: z => teile(datum(z.datum), "Auslastung " + z.auslastung, z.status, z.attraktionen,
+      z.status === "erledigt" ? (z.daten_gesichert ? "Daten gesichert" : "Daten nicht gesichert") : "", z.notiz),
+    sortieren: "&order=datum,erstellt_am",
+  },
+  datenzugang: {
+    tabelle: "ba_datenzugang", name: "Datenzugang", werkzeug: "datenzugang_anlegen",
+    beschreibung: "Daten, die Friedrich für die Arbeit braucht, und ob er sie bekommt. Nur die Bezeichnung, nie Werte.",
+    felder: {
+      bezeichnung: { art: "text", text: "Welche Daten, z. B. Kassendaten einer Saison", pflicht: true },
+      status: { art: "wahl", werte: ["offen", "angefragt", "freigegeben", "abgelehnt"], text: "Stand, Vorgabe offen" },
+    },
+    zeile: z => teile(z.bezeichnung, z.status),
+    sortieren: "&order=erstellt_am",
   },
   anhang: {
     tabelle: "ba_anhang", name: "Anhang-Datei", werkzeug: "anhang_anlegen",
@@ -608,7 +640,7 @@ const BEREICHE: Record<string, Bereich> = {
 
 /* Mehrzahl, wie Claude sie bei lesen angibt. */
 const MEHRZAHL: Record<string, string> = {
-  fragen: "frage", ki: "ki", gespraeche: "gespraech", anhang: "anhang", termine: "termin",
+  fragen: "frage", ki: "ki", erhebungstage: "erhebungstag", gespraeche: "gespraech", datenzugang: "datenzugang", anhang: "anhang", termine: "termin",
   etappen: "etappe", schritte: "schritt", quellen: "quelle", zitate: "zitat", gliederung: "gliederung",
   bausteine: "baustein", checklisten: "checkpunkt", fuellwoerter: "fuellwort", boards: "board", notizen: "notiz",
 };
@@ -622,16 +654,46 @@ function bereichFinden(name: unknown): [string, Bereich] {
 
 /* --- Prüfung der Eingaben ------------------------------------------------ */
 
-/* Keine Unternehmenszahlen von Karls: Geldbeträge und Zahlen zu Umsatz,
-   Kosten oder Gehältern werden abgewiesen. Offene Fragen dazu gehören
-   als Stichwort in die Liste, nicht als Wert. */
-const GELDBETRAG = /\d[\d.,]*\s*(€|eur\b|euro\b|tsd\.?\s*€|mio\.?)|(€|eur)\s*\d/i;
-/* Eine Jahreszahl nach dem Stichwort ("Umsatz 2025?") ist erlaubt. */
-const FIRMENZAHL = /(umsatz|umsätze|erlös|personalkosten|lohnkosten|gehalt|gehälter|gewinn|ebit)\D{0,25}(?!(19|20)\d\d\b)\d/i;
-function keineFirmenzahlen(text: string) {
-  if (GELDBETRAG.test(text) || FIRMENZAHL.test(text)) {
-    throw new Error("Keine Unternehmenszahlen von Karls speichern (Umsätze, Kosten, Gehälter). Nur als Stichwort, ohne Wert.");
+/* Keine Zahlen von Karls: Geldbeträge, Zahlen zu Umsatz, Kosten oder
+   Gehältern und Besucherzahlen werden abgewiesen. Dieselben Regeln stehen in
+   ba-cockpit/regeln/firmenzahlen.js, die der Server nicht laden kann.
+   tests/test_ba_firmenzahlen_regeln.js vergleicht beide Stellen. */
+
+/* Bausteine der Suchmuster. Die Lücke steht zwischen Stichwort und Zahl. */
+const FZ_JAHR = "(?:19|20)\\d\\d\\b";
+const FZ_KEINE_MENGE = `(?!${FZ_JAHR}|\\d{1,2}\\.\\s?(?:\\d{1,2}\\.|jan|feb|mär|apr|mai|jun|jul|aug|sep|okt|nov|dez)`
+  + "|\\d{1,2}\\s*(?:jahr|monat|woche|tag|saison|quartal|stunde|uhr))";
+const FZ_LUECKE = "(?:(?!kapitel|abschnitt|seite|frage|schritt|anhang|tabelle|\\bq[1-4]\\b)[^\\d?!;\\n]){0,25}";
+const FZ_ABSTAND = `${FZ_LUECKE}(?:${FZ_JAHR}${FZ_LUECKE})?${FZ_KEINE_MENGE}`;
+const FZ_GROSSE_ZAHL = "(?:\\d{1,3}(?:[. ]\\d{3})+|\\d{4,}|\\d+(?:,\\d+)?\\s*(?:tsd|tausend|mio|millionen))\\b\\.?";
+const FZ_BESUCHER = "[a-zäöü]*(?:besucher|gäste|besucherinnen|personen|eintritte|tickets)n?\\b";
+
+const FIRMENZAHLEN = [
+  // 4.500 €, 3 Mio.
+  "\\d[\\d.,]*\\s*(?:€|eur\\b|euro\\b|tsd\\.?\\s*€|mio\\b)|(?:€|\\beuro?)\\s*\\d[\\d.,]*",
+  // Personalkosten: 40. "Festgehalten" und "Erkenntnisgewinn" sind keine Stichworte.
+  `(?:umsatz|umsätze|erlös|personalkosten|lohnkosten|stundenlohn|\\b(?:brutto|netto|monats|jahres)?gehalt(?!en)|gehälter|\\b(?:jahres|roh|rein|netto)?gewinne?\\b|\\bebit)${FZ_ABSTAND}\\d[\\d.,]*`,
+  // Besucherzahl 2026: 850
+  `(?:besucherzahl|gästezahl|besucheraufkommen)${FZ_ABSTAND}(?:${FZ_GROSSE_ZAHL}|\\d{3,})`,
+  // Besucher am Samstag: 4.500
+  `${FZ_BESUCHER}${FZ_ABSTAND}${FZ_GROSSE_ZAHL}`,
+  // 12.000 zahlende Besucher
+  `(?:^|[^\\d.,])(?!${FZ_JAHR})${FZ_GROSSE_ZAHL}\\s*(?:[a-zäöüß]+\\s+)?${FZ_BESUCHER}`,
+  // 800 Gäste pro Stunde
+  `\\d{3,}\\s*(?:[a-zäöüß]+\\s+)?${FZ_BESUCHER}\\s*(?:/|pro\\b|je\\b|täglich|stündlich)`,
+].map(muster => new RegExp(muster, "i"));
+
+/* Die erste gefundene Stelle als Text, sonst null. */
+function firmenzahlFinden(text: any) {
+  for (const muster of FIRMENZAHLEN) {
+    const treffer = muster.exec(String(text || ""));
+    if (treffer) return treffer[0].replace(/^[^\wäöü€]+/i, "").trim();
   }
+  return null;
+}
+function keineFirmenzahlen(text: string) {
+  const stelle = firmenzahlFinden(text);
+  if (stelle) throw new Error(`Keine Zahlen von Karls speichern (Umsätze, Kosten, Gehälter, Besucherzahlen): „${stelle}“. Nur als Stichwort, ohne Wert.`);
 }
 
 function personenLesen(wert: unknown, name: string) {
@@ -762,15 +824,16 @@ async function naechsteStelle(bereich: Bereich, werte: Record<string, unknown>, 
 async function datenFuer(schluessel: string, nutzer: string): Promise<Daten> {
   const laden = async (tabelle: string, fuer: string[]) => fuer.includes(schluessel) ? await zeilenLesen(tabelle, nutzer) : [];
   const nachKennung = (zeilen: Record<string, unknown>[]) => new Map(zeilen.map(z => [String(z.id), z]));
-  const [quellen, etappen, gliederung, schritte, boards] = await Promise.all([
+  const [quellen, etappen, gliederung, schritte, boards, anhang] = await Promise.all([
     laden("ba_quellen", ["zitat"]),
     laden("ba_etappen", ["schritt"]),
     laden("ba_gliederung", ["schritt", "quelle", "zitat", "frage"]),
     laden("ba_schritte", ["etappe"]),
     laden("ba_boards", ["notiz"]),
+    laden("ba_anhang", ["ki"]),
   ]);
   const kapitel = new Map(gliederungBaum(gliederung).map(({ punkt, nummer }) => [String(punkt.id), `${nummer} ${punkt.titel}`]));
-  return { quellen: nachKennung(quellen), etappen: nachKennung(etappen), boards: nachKennung(boards), kapitel, schritte };
+  return { quellen: nachKennung(quellen), etappen: nachKennung(etappen), boards: nachKennung(boards), anhang: nachKennung(anhang), kapitel, schritte };
 }
 
 /* Seiten der Gliederung, nach derselben Regel wie in der App
@@ -1116,6 +1179,23 @@ async function doppelteQuelleAblehnen(werte: Record<string, unknown>, nutzer: st
   }
 }
 
+/* Dieselbe Regel wie in ba-cockpit/regeln/nachweise.js. */
+function kiErlaubnisWarnung(status: unknown) {
+  if (status === "erteilt") return null;
+  return status === "abgelehnt" ? "KI-Erlaubnis wurde abgelehnt." : "KI-Erlaubnis liegt noch nicht vor.";
+}
+
+/* Eine Zeile je Nutzer. Deshalb wird gesetzt und nicht angelegt. */
+async function kiErlaubnisSetzen(nutzer: string, a: Record<string, unknown>) {
+  if (!KI_ERLAUBNIS_STATUS.includes(String(a.status))) throw new Error(`status: einer von ${KI_ERLAUBNIS_STATUS.join(", ")}.`);
+  const tag = a.datum ?? heuteBerlin();
+  if (typeof tag !== "string" || !ISTTAG.test(tag) || isNaN(Date.parse(tag))) throw new Error("datum: Datum als YYYY-MM-DD.");
+  await rest("POST", "ba_ki_erlaubnis?on_conflict=user_id",
+    { user_id: nutzer, status: a.status, datum: a.status === "offen" ? null : tag }, "resolution=merge-duplicates,return=minimal");
+  return `KI-Erlaubnis: ${teile(a.status, a.status === "offen" ? "" : datum(tag))}.`
+    + (a.status === "erteilt" ? " Als Nachweis gehört die Bestätigung als Datei in den digitalen Anhang (Art ki_erlaubnis)." : "");
+}
+
 async function eintragAnlegen(schluessel: string, nutzer: string, eingabe: Record<string, unknown>) {
   const bereich = BEREICHE[schluessel];
   const { werte, zusatz } = werteBauen(bereich, eingabe, true);
@@ -1130,17 +1210,19 @@ async function eintragAnlegen(schluessel: string, nutzer: string, eingabe: Recor
   const [neu] = await rest("POST", bereich.tabelle, { ...werte, user_id: nutzer });
   if (bausteine.length) await bausteineZuordnen(String(neu.id), bausteine, nutzer);
   const daten = await datenFuer(schluessel, nutzer);
-  return `${bereich.name} angelegt: ${bereich.zeile(neu, daten)} [${neu.id}]`;
+  // Gesperrt wird nichts, Friedrich soll es nur wissen.
+  const hinweis = schluessel === "ki" ? kiErlaubnisWarnung((await zeilenLesen("ba_ki_erlaubnis", nutzer))[0]?.status) : null;
+  return `${bereich.name} angelegt: ${bereich.zeile(neu, daten)} [${neu.id}]${hinweis ? "\nHinweis: " + hinweis : ""}`;
 }
 
 const WERKZEUGE: Werkzeug[] = [
   {
     name: "ba_ueberblick", title: "Überblick über die Bachelorarbeit",
-    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, Stand der Word-Datei, laufende und überfällige Etappen, überfällige und nächste Schritte, was gerade hakt, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
+    description: "Heutiges Datum, Tage bis zur Abgabe, Seitenstand der Gliederung, Stand der Word-Datei, KI-Erlaubnis, laufende und überfällige Etappen, überfällige und nächste Schritte, was gerade hakt, offene Fragen und wie viele Einträge jeder Bereich hat. Zuerst aufrufen.",
     inputSchema: OBJ({}), annotations: LESEN,
     ausfuehren: async (nutzer) => {
       const heute = heuteBerlin();
-      const [termine, gliederung, fragen, schritte, etappen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang, [wordStand]] = await Promise.all([
+      const [termine, gliederung, fragen, schritte, etappen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang, [wordStand], [kiErlaubnis]] = await Promise.all([
         zeilenLesen("ba_termine", nutzer, "&order=reihenfolge"),
         zeilenLesen("ba_gliederung", nutzer),
         zeilenLesen("ba_fragen", nutzer, "&status=neq.geklaert&order=erstellt_am"),
@@ -1153,6 +1235,7 @@ const WERKZEUGE: Werkzeug[] = [
         zeilenLesen("ba_ki_protokoll", nutzer),
         zeilenLesen("ba_anhang", nutzer),
         zeilenLesen("ba_word_stand", nutzer),
+        zeilenLesen("ba_ki_erlaubnis", nutzer),
       ]);
       const hakt = haktGerade({ etappen, fragen, bausteine, quellen, zuordnungen, gespraeche, kiEintraege, anhang }, heute);
       const aktive = etappenSortieren(etappen).filter(etappe => ["laeuft", "ueberfaellig"].includes(etappeZustand(etappe, heute)));
@@ -1175,6 +1258,7 @@ const WERKZEUGE: Werkzeug[] = [
         `Seiten: ${summe("ist_seiten")} geschrieben, ${summe("soll_seiten")} geplant (Ziel ${SEITEN_MINIMUM}–${SEITEN_MAXIMUM}).`,
         // Titel und Ist-Seiten der Gliederung kommen dann aus der Word-Datei.
         ...(wordStand ? [`Word: ${teile(wordStand.dateiname, "gespeichert am " + datum(String(wordStand.gespeichert_am).slice(0, 10)), wordStand.seiten ? wordStand.seiten + " Seiten" : "")}. Titel, Reihenfolge und Ist-Seiten der Gliederung kommen aus dieser Datei.`] : []),
+        `KI-Erlaubnis: ${teile(kiErlaubnis?.status ?? "offen", datum(kiErlaubnis?.datum))}.`,
         "", "Laufende Etappen:", ...(aktive.length ? aktive.map(etappe => BEREICHE.etappe.zeile(etappe, daten)) : ["keine"]),
         ...(ueberfaellig.length ? ["", "Überfällige Schritte:", ...ueberfaellig.slice(0, 10).map(s => teile(s.text, datum(s.faellig_am), etappeName(s)))] : []),
         ...(hakt.length ? ["", "Hakt gerade:", ...hakt.map(hinweis => `${hinweis.text}: ${hinweis.details}`)] : []),
@@ -1219,6 +1303,16 @@ const WERKZEUGE: Werkzeug[] = [
     annotations: ANLEGEN,
     ausfuehren: (nutzer, a) => eintragAnlegen(schluessel, nutzer, a),
   })),
+  {
+    name: "ki_erlaubnis_setzen", title: "Stand der KI-Erlaubnis setzen",
+    description: "Hält fest, ob der Gutachter KI erlaubt hat. Nur, wenn Friedrich den Stand nennt.",
+    inputSchema: OBJ({
+      status: { type: "string", enum: KI_ERLAUBNIS_STATUS, description: "Stand der Erlaubnis" },
+      datum: { type: "string", description: "Seit wann (YYYY-MM-DD), Vorgabe heute" },
+    }, ["status"]),
+    annotations: AENDERN,
+    ausfuehren: kiErlaubnisSetzen,
+  },
   {
     name: "eintrag_aendern", title: "Eintrag ändern",
     description: "Ändert, ergänzt oder hakt einen Eintrag ab (Feldnamen wie beim jeweiligen _anlegen-Werkzeug; nur die genannten Felder ändern sich, null leert ein Feld). Direkt, wenn Friedrich die Änderung verlangt; eigene Vorschläge erst nach seiner Bestätigung. Steht im Feld schon etwas, vorher mit lesen (kennung) ansehen, damit nichts verloren geht.",
@@ -1286,7 +1380,7 @@ const ANLEITUNG = [
   "",
   "So arbeitest du:",
   "- Rufe zu Beginn ba_ueberblick auf.",
-  "- Keine Unternehmensdaten von Karls speichern (keine Umsätze, Personalkosten oder andere Firmenzahlen). Offene Fragen dazu nur als Stichwort.",
+  "- Keine Unternehmensdaten von Karls speichern (keine Umsätze, Personalkosten, Besucherzahlen oder andere Firmenzahlen, auch keine Messwerte). Offene Fragen dazu nur als Stichwort.",
   "- Anlegen darfst du direkt.",
   "- Ändern, Ergänzen und Abhaken: Verlangt Friedrich es selbst („ergänze die Seitenzahlen“, „hake das ab“), ist das seine Bestätigung, dann mach es direkt. Ist es dein eigener Vorschlag oder unklar, welcher Eintrag gemeint ist, frag vorher.",
   "- Löschen und Etappen abschließen immer erst, nachdem Friedrich es ausdrücklich bestätigt hat.",
@@ -1320,7 +1414,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.6.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.8.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

@@ -118,6 +118,7 @@ gleich("Stil: Text bleibt vollständig", ergebnis.absaetze[0].saetze.map(s => s.
 /* --- Selbstcheck ------------------------------------------------------- */
 
 gleich("Ampel leer", regeln.feldAmpel([]), null);
+gleich("Ampel fehlt, solange nichts bewertet ist", regeln.feldAmpel([{ ampel: null }, { ampel: null }]), null);
 gleich("Ampel rot", regeln.feldAmpel([{ ampel: "gruen" }, { ampel: "rot" }]), "rot");
 gleich("Ampel gelb bei unbewertet", regeln.feldAmpel([{ ampel: "gruen" }, { ampel: null }]), "gelb");
 gleich("Ampel grün", regeln.feldAmpel([{ ampel: "gruen" }]), "gruen");

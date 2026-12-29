@@ -41,7 +41,10 @@ const datenbank = supabase.createClient(SUPABASE_ADRESSE, SUPABASE_OEFFENTLICHER
 
 /* Die Module in der Reihenfolge, in der sie in der Navigation stehen.
    Das erste ist die Startseite. */
-const MODULE = [MODUL_COCKPIT, MODUL_LITERATUR, MODUL_SCHREIBEN, MODUL_NACHWEISE, MODUL_NOTIZEN];
+const MODULE = [MODUL_COCKPIT, MODUL_LITERATUR, MODUL_SCHREIBEN, MODUL_EMPIRIE, MODUL_NACHWEISE, MODUL_NOTIZEN];
+
+/* Seiten, die umgezogen sind. Alte Adressen, etwa Lesezeichen, führen weiter. */
+const UMGEZOGEN = { "#/nachweise/gespraeche": "#/empirie/gespraeche" };
 
 const seitenkoerper = document.getElementById("app");
 
@@ -297,6 +300,11 @@ async function startdatenSicherstellen() {
    Welche Unterseiten es gibt, entscheidet das Modul selbst. */
 function modulAusAdresseAnzeigen({ aktualisieren = false } = {}) {
   if (!geruest) return;
+
+  for (const [alt, neu] of Object.entries(UMGEZOGEN)) {
+    const adresse = window.location.hash;
+    if (adresse === alt || adresse.startsWith(alt + "/")) history.replaceState(null, "", neu + adresse.slice(alt.length));
+  }
 
   const [gesuchterSchluessel, unterseite = "", eintrag = "", ...weiteres] = window.location.hash
     .replace(/^#\/?/, "")
