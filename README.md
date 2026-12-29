@@ -233,6 +233,24 @@ usw., an welchen Wochentagen und zu welcher Tageszeit, das Gewicht seit
 der ersten Messung, Bestwerte, Bestleistungen, Pläne und Ruhetage. Auf
 der Übersicht steht eine kurze Karte davon.
 
+**Vier Karten oben (seit 29.12.2026).**
+
+- *Wochenziel*: ein Ring mit einem Stück je Training, Vorgabe vier, mit − und +
+  zwischen eins und sieben. Das Ziel wird abgeglichen (`einstellung-wochenziel`).
+  Frühere Wochen werden immer am heutigen Ziel gemessen.
+- *Was ist dran?*: die Kraftart, die am längsten her ist, und die
+  Muskelgruppen mit der längsten Pause. Es zählt nur, was in den 60 Tagen vor
+  dem letzten Training vorkam.
+- *Trainingskalender*: das Jahr als Kästchen, eine Farbe je Art. Zwei Arten
+  an einem Tag teilen sich das Kästchen. Antippen zeigt das Training. Ab 2027
+  lässt sich zwischen den Jahren blättern.
+- *Monatsrückblick*: Trainings, Stunden und Gewicht gegen den Vormonat. Der
+  laufende Monat wird nur bis zum gleichen Tag verglichen. In den ersten
+  sieben Tagen steht dort von selbst der Vormonat.
+
+Die Farben der Arten (`--art-push` usw.) sind so gewählt, dass sie auch bei
+einer Rot-Grün-Schwäche auseinanderzuhalten sind. Laufen ist zusätzlich rund.
+
 **Cardio ist Laufen (seit 17.10.2026).** Bei Friedrich ist jedes
 Cardio-Training Laufen, in Gymbro trägt er oft beides ein. `gymbroEinheiten()`
 macht aus `cardio`, `run` und `running` eine Art `run` („Laufen“), bei der

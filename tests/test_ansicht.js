@@ -133,6 +133,17 @@ const werkzeug = eval(
   "  eigene: function (t) { eigeneTermine = t; }," +
   "  notizbuch: function (z) { zettel = z; }," +
   "  trainingAuswerten: trainingAuswerten," +
+  "  gymbroEinheiten: gymbroEinheiten," +
+  "  trainingZielstand: trainingZielstand," +
+  "  trainingWasIstDran: trainingWasIstDran," +
+  "  trainingKalender: trainingKalender," +
+  "  trainingRueckblick: trainingRueckblick," +
+  "  trainingRueckblickKarte: trainingRueckblickKarte," +
+  "  wochenzielKarte: wochenzielKarte," +
+  "  trainingKalenderKarte: trainingKalenderKarte," +
+  "  wochenzielSetzen: wochenzielSetzen," +
+  "  wochenzielGeraderuecken: wochenzielGeraderuecken," +
+  "  wochenzielWert: function (w) { if (w) wochenziel = w; return wochenziel; }," +
   "  trainingWort: trainingWort," +
   "  trainingSichtbar: trainingSichtbar," +
   "  trainingStartKarte: trainingStartKarte," +
@@ -987,6 +998,8 @@ pruefe("kein undefined", tr.indexOf("undefined") < 0);
 pruefe("kein NaN", tr.indexOf("NaN") < 0);
 pruefe("kein [object Object]", tr.indexOf("[object Object]") < 0);
 pruefe("Wochenkarte heißt Pro Woche, mit Legende", tr.indexOf("Pro Woche") >= 0 && tr.indexOf("letzte 4 Wochen") >= 0);
+pruefe("Wochenziel, Was ist dran, Kalender und Rueckblick sind da",
+       ["Wochenziel", "Was ist dran?", "Trainingskalender", "Monatsrückblick"].every(t => tr.indexOf(t) >= 0));
 pruefe("Aufteilung, Wann und Bestwerte sind da",
        tr.indexOf("Aufteilung") >= 0 && tr.indexOf("Wann du trainierst") >= 0 && tr.indexOf("Bestwerte") >= 0);
 
@@ -1198,6 +1211,147 @@ trend = trendBei([].concat(trainingsWoche("2026-08-18", 2), trainingsWoche("2026
 pruefe("Wochen vor dem ersten Training ziehen den Schnitt nicht runter",
        trend.richtung === "gleich" && trend.vorher === 2 && trend.wochenVorher === 1);
 pruefe("nichts in acht Wochen: keine", trendBei(trainingsWoche("2026-06-02", 2)).richtung === "keine");
+
+
+/* ====================================================================== */
+abschnitt("14b. Wochenziel, Was ist dran, Trainingskalender, Rueckblick");
+
+/* Ortszeit statt UTC, damit die Faelle an Tages- und Monatsgrenzen
+   stimmen, egal wo der Test laeuft. */
+function einheit(j, m, t, typ, minuten, muskeln, stunde) {
+  const von = new Date(j, m - 1, t, stunde === undefined ? 17 : stunde, 0);
+  return { arrivedAt: von.toISOString(), trainingType: typ, muscleGroups: muskeln || [],
+           leftAt: minuten ? new Date(von.getTime() + minuten * 60000).toISOString() : null };
+}
+const E = liste => werkzeug.gymbroEinheiten({ sessions: liste });
+
+// --- Wochenziel. Freitag, 02.10.2026, Woche ab 28.09.
+const zEin = E([
+  einheit(2026, 9, 14, "push", 60), einheit(2026, 9, 16, "pull", 60), einheit(2026, 9, 18, "legs", 60),
+  einheit(2026, 9, 22, "push", 60),
+  einheit(2026, 9, 28, "pull", 60), einheit(2026, 9, 30, "legs", 60),
+]);
+const zFr = new Date(2026, 9, 2, 9, 0);
+let z = werkzeug.trainingZielstand(zEin, zFr, 3);
+pruefe("zwei von drei, eins fehlt", z.anzahl === 2 && z.fehlt === 1 && !z.letzterTag);
+pruefe("nur Wochen seit dem ersten Training: eine geschafft, eine nicht",
+       z.wochen.length === 2 && z.erreicht === 1 && z.wochen[0].erreicht && !z.wochen[1].erreicht);
+pruefe("mehr als das Ziel ergibt kein negatives Fehlen", werkzeug.trainingZielstand(zEin, zFr, 1).fehlt === 0);
+pruefe("am Sonntag ist der letzte Tag, die Woche zaehlt noch",
+       werkzeug.trainingZielstand(zEin, new Date(2026, 9, 4, 20, 0), 3).letzterTag
+       && werkzeug.trainingZielstand(zEin, new Date(2026, 9, 4, 20, 0), 3).anzahl === 2);
+pruefe("am Montag faengt es bei null an",
+       werkzeug.trainingZielstand(zEin, new Date(2026, 9, 5, 0, 5), 3).anzahl === 0);
+let zk = werkzeug.wochenzielKarte(z);
+pruefe("der Ring hat drei Stuecke, zwei davon voll",
+       (zk.match(/tz-voll/g) || []).length === 2 && (zk.match(/tz-leer/g) || []).length === 1);
+pruefe("und sagt, was fehlt", zk.indexOf("Noch 1 bis Sonntag") >= 0);
+zk = werkzeug.wochenzielKarte(werkzeug.trainingZielstand(zEin, zFr, 1));
+pruefe("Ziel eins: Minus gesperrt, uebertroffen",
+       /data-training-ziel="-1"[^>]*disabled/.test(zk) && zk.indexOf("Ziel übertroffen") >= 0);
+
+// Einstellung: Grenzen, Muell, Abgleich zwischen Geraeten
+pruefe("ohne Eintrag gilt vier", werkzeug.wochenzielGeraderuecken(null).ziel === 4);
+pruefe("Unsinn wird zu vier", werkzeug.wochenzielGeraderuecken({ ziel: "viel" }).ziel === 4
+       && werkzeug.wochenzielGeraderuecken({ ziel: 99 }).ziel === 4);
+werkzeug.wochenzielWert({ ziel: 4, geaendert: 0 });
+pruefe("unveraendert wird nichts abgeglichen", !werkzeug.abgleichSammeln().eintraege["einstellung-wochenziel"]);
+werkzeug.wochenzielSetzen(8);
+pruefe("acht geht nicht", werkzeug.wochenzielWert().ziel === 4);
+werkzeug.wochenzielSetzen(5);
+const zGesammelt = werkzeug.abgleichSammeln();
+pruefe("fuenf geht in den Abgleich", zGesammelt.eintraege["einstellung-wochenziel"].ziel === "5"
+       && zGesammelt.eintraege["einstellung-wochenziel"].geaendert > 0);
+werkzeug.wochenzielWert({ ziel: 4, geaendert: 0 });
+werkzeug.abgleichUebernehmen(zGesammelt);
+pruefe("und kommt auf dem anderen Geraet an", werkzeug.wochenzielWert().ziel === 5);
+werkzeug.wochenzielWert({ ziel: 4, geaendert: 0 });
+
+// --- Was ist dran
+let d = werkzeug.trainingWasIstDran(E([
+  einheit(2026, 5, 25, "upper", 60, ["neck"]),          // ueber 60 Tage her: faellt weg
+  einheit(2026, 9, 20, "legs", 60, ["quads", "calves"]),
+  einheit(2026, 9, 24, "push", 60, ["chest"]),
+  einheit(2026, 9, 26, "pull", 60, ["back"]),
+  einheit(2026, 9, 27, "run", 40, ["run"]),
+  einheit(2026, 9, 28, "push", 60, ["chest", "calves"]),
+]));
+pruefe("Beine sind am laengsten her", d.vorschlag && d.vorschlag.name === "legs");
+pruefe("danach Pull, dann Push, ohne Laufen und ohne Uraltes",
+       d.arten.map(x => x.name).join() === "legs,pull,push");
+pruefe("Muskeln: Quadrizeps vorn, Waden zaehlen mit dem juengsten Training",
+       d.muskeln[0].name === "quads" && d.muskeln.map(x => x.name).indexOf("run") < 0
+       && d.muskeln.filter(x => x.name === "calves")[0].datum.getDate() === 28);
+pruefe("bei nur einer Art kein Vorschlag",
+       werkzeug.trainingWasIstDran(E([einheit(2026, 9, 28, "push", 60)])).vorschlag === null);
+pruefe("ohne Trainings leer statt Absturz", werkzeug.trainingWasIstDran([]).vorschlag === null);
+
+// --- Kalender
+const kEin = E([
+  einheit(2026, 5, 22, "push", 60), einheit(2026, 9, 30, "pull", 60, [], 23),
+  einheit(2026, 10, 1, "run", 30, [], 7), einheit(2026, 10, 1, "legs", 70, [], 18),
+  einheit(2027, 1, 2, "push", 60),
+]);
+let k = werkzeug.trainingKalender(kEin, new Date(2026, 9, 2, 9, 0), null);
+pruefe("der Kalender beginnt im Mai und geht bis Dezember",
+       k.monate.length === 8 && k.monate[0].name === "Mai" && k.monate[7].name === "Dez");
+pruefe("Mai 2026 beginnt an einem Freitag: vier leere Kaestchen, 31 Tage",
+       k.monate[0].leer === 4 && k.monate[0].tage.length === 31);
+pruefe("23 Uhr am 30.09. bleibt im September", k.monate[4].tage[29].trainings.length === 1);
+pruefe("zwei an einem Tag, das fruehe zuerst",
+       k.monate[5].tage[0].trainings.map(s => s.typ).join() === "run,legs" && k.anzahl === 4 && k.trainingstage === 3);
+pruefe("heute und Zukunft sind markiert",
+       k.monate[5].tage[1].heute && !k.monate[5].tage[1].kommt && k.monate[5].tage[2].kommt);
+pruefe("in 2026 gibt es nichts zu blaettern", !k.zurueck && !k.vor);
+k = werkzeug.trainingKalender(kEin, new Date(2027, 0, 3, 9, 0), null);
+pruefe("nach Neujahr: 2027 ab Januar, zurueck geht, vor nicht",
+       k.jahr === 2027 && k.monate.length === 12 && k.anzahl === 1 && k.zurueck && !k.vor);
+k = werkzeug.trainingKalender(kEin, new Date(2027, 0, 3, 9, 0), 2026);
+pruefe("und 2026 bleibt erreichbar", k.jahr === 2026 && k.anzahl === 4 && k.vor);
+pruefe("ein Jahr vor Gymbro gibt es nicht",
+       werkzeug.trainingKalender(kEin, new Date(2027, 0, 3), 2020).jahr === 2026);
+const kk = werkzeug.trainingKalenderKarte(k);
+pruefe("Tippen auf den Tag nennt beide Trainings",
+       kk.indexOf("Do 01.10.: Laufen, 30 Min. und Beine, 70 Min.") >= 0);
+const kBoese = werkzeug.trainingKalenderKarte(werkzeug.trainingKalender(
+  E([einheit(2026, 9, 30, '"><img src=x>', 60)]), new Date(2026, 9, 2), null));
+pruefe("fremder Text als Trainingsart bleibt Text", kBoese.indexOf("<img") < 0);
+
+// --- Rueckblick
+const rEin = E([
+  einheit(2026, 5, 22, "push", 60),
+  einheit(2026, 8, 5, "push", 60), einheit(2026, 8, 10, "pull", 60), einheit(2026, 8, 28, "legs", 60),
+  einheit(2026, 9, 3, "push", 90), einheit(2026, 9, 9, "pull", 90), einheit(2026, 9, 10, "run", 30),
+]);
+const rGewicht = [
+  { datum: new Date(2026, 7, 20), wert: 90.4 }, { datum: new Date(2026, 8, 8), wert: 89.9 },
+];
+let r = werkzeug.trainingRueckblick(rEin, rGewicht, new Date(2026, 8, 10, 20, 0), null);
+pruefe("am 10. zaehlt der August nur bis zum 10.: 3 gegen 2, der 28.08. nicht",
+       r.laeuft && r.jetzt.anzahl === 3 && r.vorher.anzahl === 2 && r.bisTag === 10);
+pruefe("Stunden: 3,5 gegen 2", r.jetzt.stunden === 3.5 && r.vorher.stunden === 2);
+pruefe("Gewicht gegen die letzte Messung davor", r.gewicht.wert === 89.9 && r.gewichtDavor.wert === 90.4);
+let rk = werkzeug.trainingRueckblickKarte(r);
+pruefe("steht so in der Karte", rk.indexOf("Verglichen mit 1. bis 10. August") >= 0
+       && rk.indexOf("+1,5 Std.") >= 0 && rk.indexOf("−0,5 kg seit 20.08.") >= 0);
+r = werkzeug.trainingRueckblick(rEin, rGewicht, new Date(2026, 8, 30, 20, 0), null);
+pruefe("am Monatsletzten zaehlt der ganze August", r.vorher.anzahl === 3 && r.bisTag === null);
+r = werkzeug.trainingRueckblick(rEin, rGewicht, new Date(2026, 9, 3, 9, 0), null);
+pruefe("am 3. Oktober zeigt er von selbst den September", !r.laeuft && r.anfang.getMonth() === 8 && r.kannVor);
+r = werkzeug.trainingRueckblick(rEin, rGewicht, new Date(2026, 9, 3, 9, 0), 4);
+pruefe("Juni: der Mai lief erst ab dem 22., also kein Vergleich",
+       r.anfang.getMonth() === 5 && r.vorher === null && r.vorherAb.getDate() === 22);
+r = werkzeug.trainingRueckblick(rEin, rGewicht, new Date(2026, 9, 3, 9, 0), 50);
+pruefe("weiter zurueck als bis zum ersten Monat geht es nicht",
+       r.anfang.getMonth() === 4 && !r.kannZurueck && r.vorher === null && r.vorherAb === null);
+r = werkzeug.trainingRueckblick(rEin, rGewicht, new Date(2027, 0, 2, 9, 0), null);
+pruefe("am 2. Januar: Dezember 2026, ohne Waage", r.anfang.getFullYear() === 2026 && r.anfang.getMonth() === 11
+       && r.gewicht === null);
+rk = werkzeug.trainingRueckblickKarte(r);
+pruefe("leerer Monat ohne undefined und NaN", rk.indexOf("undefined") < 0 && rk.indexOf("NaN") < 0
+       && rk.indexOf("nicht gewogen") >= 0);
+pruefe("ohne Trainings keine Karte",
+       werkzeug.trainingRueckblickKarte(werkzeug.trainingRueckblick([], [], new Date(2026, 8, 1), null)) === "");
 
 
 /* ====================================================================== */
