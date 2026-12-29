@@ -92,6 +92,9 @@ async function pdfZeigen(bereich, kontext) {
     seite.element.style.setProperty("--total-scale-factor", masstab);
     seite.zeichnung = seite.blatt.render({ canvas: bild, viewport: seite.blatt.getViewport({ scale: masstab * schaerfe }) });
     const eigene = seite.zeichnung;
+    // Wer die Seite gleich wieder verlässt, bricht das Zeichnen ab. Das ist
+    // kein Fehler, auch wenn hier noch niemand darauf wartet.
+    eigene.promise.catch(() => {});
 
     seite.fertig = (async () => {
       try {
@@ -364,4 +367,15 @@ async function pdfZeigen(bereich, kontext) {
   angezeigt = erste.nummer;
   seitenfeld.value = String(erste.nummer);
   if (suchfeld.value) suchen(suchfeld.value, erste.nummer, !!startSeite);
+
+  // Eine PDF, die Claude hinzugefügt hat, wird beim ersten Öffnen eingelesen.
+  if (datei.textseiten === null) {
+    suchfeld.placeholder = "Wird eingelesen …";
+    try {
+      await dateiTexteSpeichern(kontext, datei, await pdfTexteLesen(dokument));
+    } catch { /* Bleibt offen und geht über "Einlesen" bei den Quellen. */ }
+    if (abgebrochen) return;
+    suchfeld.disabled = !datei.textseiten;
+    suchfeld.placeholder = datei.textseiten ? "Suchen" : datei.textseiten === 0 ? "Scan ohne Text" : "Text nicht eingelesen";
+  }
 }

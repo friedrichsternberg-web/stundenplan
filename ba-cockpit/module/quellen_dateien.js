@@ -4,6 +4,7 @@
    - das Feld "Dateien" im Formular einer Quelle
    - die Karte zum Hochladen mehrerer PDFs auf einmal (Knopf "PDF" oder
      Dateien in das Fenster ziehen)
+   - die Zeile zum Einlesen von PDFs, die Claude hinzugefügt hat
    ========================================================================= */
 
 "use strict";
@@ -12,7 +13,8 @@
 const dateiAdresse = (kennung, seite, suche) =>
   "#/literatur/datei/" + kennung + (seite || suche ? "/" + (seite || "") : "") + (suche ? "/" + encodeURIComponent(suche) : "");
 
-const dateiAngaben = datei => [`${datei.seiten} ${datei.seiten === 1 ? "Seite" : "Seiten"}`, groesseText(datei.groesse)].join(" · ");
+const dateiAngaben = datei =>
+  [datei.seiten ? `${datei.seiten} ${datei.seiten === 1 ? "Seite" : "Seiten"}` : "", groesseText(datei.groesse)].filter(Boolean).join(" · ");
 const fehlerText = fehler => fehler instanceof PdfFehler ? fehler.message : "Die Datei lässt sich nicht lesen.";
 
 
@@ -246,6 +248,55 @@ function pdfKarte(kontext, daten, beiAenderung, schliessen) {
     karte: element("section", { klasse: "karte pdfkarte", "data-eingabe-offen": "" },
       kartenkopf("PDFs hochladen"), liste, meldung, element("div", { klasse: "knopfzeile" }, knopf, knopfZu)),
   };
+}
+
+/* -------------------------------------------------------------------------
+   PDFs einlesen, die Claude hinzugefügt hat
+
+   Öffnen lassen sie sich sofort. Für die Suche fehlt noch ihr Text, denn
+   lesen kann eine PDF nur die App. Ist alles eingelesen, verschwindet die
+   Zeile.
+   ------------------------------------------------------------------------- */
+
+function einleseZeile(kontext, daten, beiAenderung) {
+  const offene = () => daten.quellen.flatMap(quelle => quelle.dateien || []).filter(datei => datei.textseiten === null);
+  const stand = element("span", { klasse: "eintragstext", role: "status" });
+  const knopf = element("button", { type: "button", klasse: "klein-knopf", beiKlick: einlesen }, "Einlesen");
+  const bereich = element("section", { klasse: "karte einlesezeile" }, stand, knopf);
+  // Meldungen je Datei, bis zum nächsten Versuch.
+  const fehlgeschlagen = new Map();
+
+  function zeichnen() {
+    const dateien = offene();
+    bereich.hidden = !dateien.length;
+    stand.replaceChildren(
+      element("span", {}, dateien.length === 1 ? "1 PDF noch nicht durchsuchbar" : `${dateien.length} PDFs noch nicht durchsuchbar`),
+      ...dateien.filter(datei => fehlgeschlagen.has(datei.id))
+        .map(datei => element("span", { klasse: "fehler klein" }, `${datei.name}: ${fehlgeschlagen.get(datei.id)}`)));
+  }
+
+  async function einlesen() {
+    const dateien = offene();
+    fehlgeschlagen.clear();
+    // So lädt die App die Seite währenddessen nicht von selbst neu.
+    bereich.toggleAttribute("data-eingabe-offen", true);
+    knopf.hidden = true;
+    for (const [stelle, datei] of dateien.entries()) {
+      const fortschritt = element("span", { klasse: "leise klein" }, "Wird geladen …");
+      stand.replaceChildren(element("span", {}, dateien.length > 1 ? `PDF ${stelle + 1} von ${dateien.length}` : datei.name), fortschritt);
+      try { await dateiEinlesen(kontext, datei, (seite, seiten) => { fortschritt.textContent = `Seite ${seite} von ${seiten} …`; }); }
+      catch (fehler) { fehlgeschlagen.set(datei.id, fehlerText(fehler)); }
+      // Wer die Seite verlässt, macht später beim Rest weiter.
+      if (!kontext.istNochAktuell()) return;
+    }
+    bereich.toggleAttribute("data-eingabe-offen", false);
+    knopf.hidden = false;
+    zeichnen();
+    beiAenderung();
+  }
+
+  zeichnen();
+  return { bereich, erneuern: () => { if (!knopf.hidden) zeichnen(); } };
 }
 
 /* Dateien lassen sich am PC in das Fenster ziehen. */

@@ -1439,6 +1439,9 @@ a.knopf { display: inline-flex; align-items: center; justify-content: center; mi
   .hochladeliste .eintragstext { flex-basis: 0; }
   .hochladeliste select { order: 0; width: 46%; }
 }
+/* PDFs, die Claude hinzugefügt hat und deren Text noch fehlt. */
+.einlesezeile { display: flex; align-items: center; gap: 12px; padding-block: 12px; }
+.einlesezeile .eintragstext { flex: 1; overflow-wrap: anywhere; }
 /* Beim Ziehen einer Datei über das Fenster. */
 .ablageziel { border-radius: var(--rundung-karte); outline: 2px dashed var(--akzent); outline-offset: 6px; }
 
