@@ -849,7 +849,10 @@ neuen Einträge durch und setzt Gruppe und Satz.
   `post_einordnen` (in `planer-mcp`). Kein Zugriff auf Postfächer.
 - Sie sieht nur Absender und Betreff, der Mailtext wird nicht gespeichert.
 - Jede Mail wird genau einmal eingeordnet (Spalte `geprueft`).
-- Sie verschickt keine Benachrichtigungen.
+- Was sie als Note, Frist oder persönlich wichtig einordnet, meldet die
+  Datenbank danach aufs Handy (`post_wichtiges_melden`): eine Mail einzeln,
+  mehrere als eine gemeinsame Meldung, keine Mail zweimal. Das
+  Melde-Geheimnis dafür liegt im Supabase-Vault unter `stundenplan_melden`.
 - Datenbank: `supabase/post_nachsortieren.sql`.
 - Verwalten: claude.ai/code/routines
 

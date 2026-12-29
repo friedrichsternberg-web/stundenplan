@@ -95,7 +95,7 @@ osascript -l JavaScript tests/test_ba_schreiben_regeln.js
 
 echo
 echo "== BA-Cockpit: Word-Anbindung =="
-osascript -l JavaScript tests/test_ba_word_regeln.js
+node tests/test_ba_word_regeln.js
 
 echo
 echo "== BA-Cockpit: Notizbrett =="
