@@ -65,7 +65,8 @@ async function dateiHochladen(kontext, vorbereitet, quelle) {
 }
 
 /* Legt den Text der Seiten ab. Erst zum Schluss steht in "textseiten", wie
-   viele es sind. Vorher gilt die Datei als nicht eingelesen. */
+   viele es sind. Vorher gilt die Datei als nicht eingelesen. Kam sie über
+   den Claude-Connector, fehlt bis dahin auch die Seitenzahl. */
 async function dateiTexteSpeichern(kontext, eintrag, texte) {
   const zeilen = texte
     .map((text, stelle) => ({ datei_id: eintrag.id, seite: stelle + 1, text, suchtext: suchtext(text) }))
@@ -75,9 +76,9 @@ async function dateiTexteSpeichern(kontext, eintrag, texte) {
       .upsert(zeilen.slice(beginn, beginn + TEXTSEITEN_JE_ANFRAGE), { onConflict: "datei_id,seite" });
     if (fehler) throw new PdfFehler("Text nicht gespeichert. Bitte erneut versuchen.");
   }
-  const { error: fehler } = await kontext.datenbank.from("ba_quellen_dateien").update({ textseiten: zeilen.length }).eq("id", eintrag.id);
+  const { error: fehler } = await kontext.datenbank.from("ba_quellen_dateien").update({ textseiten: zeilen.length, seiten: texte.length }).eq("id", eintrag.id);
   if (fehler) throw new PdfFehler("Text nicht gespeichert. Bitte erneut versuchen.");
-  eintrag.textseiten = zeilen.length;
+  Object.assign(eintrag, { textseiten: zeilen.length, seiten: texte.length });
 }
 
 /* Holt die PDF aus dem Speicher. */
@@ -89,7 +90,8 @@ async function dateiLaden(kontext, kennung) {
   return datei;
 }
 
-/* Holt den Text nach, wenn das beim Hochladen nicht geklappt hat. */
+/* Holt den Text nach: bei Dateien, die Claude hinzugefügt hat, und wenn es
+   beim Hochladen nicht geklappt hat. */
 async function dateiEinlesen(kontext, eintrag, melden) {
   const dokument = await pdfOeffnen(await dateiLaden(kontext, eintrag.id));
   try {

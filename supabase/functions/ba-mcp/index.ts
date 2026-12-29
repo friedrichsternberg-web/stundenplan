@@ -1,5 +1,5 @@
 /* =========================================================================
-   BA-Cockpit-Connector für Claude (MCP über Streamable HTTP)  ·  26.12.2026
+   BA-Cockpit-Connector für Claude (MCP über Streamable HTTP)  ·  29.12.2026
 
    Friedrich fügt diese Adresse in claude.ai als eigenen Connector hinzu:
 
@@ -8,8 +8,8 @@
    Danach kann Claude im BA-Cockpit lesen und eintragen: offene Fragen,
    KI-Verzeichnis, Erhebungstage, Gespräche, Datenzugang, Anhang, Termine,
    Etappen, Schritte, Quellen, Zitate, Gliederung, Bausteine, Checklisten,
-   Notizen und Boards. In den
-   hochgeladenen PDFs sucht er nach Textstellen. Claude schreibt keine Texte
+   Notizen und Boards. PDFs zu Quellen kann er hinzufügen, umhängen und
+   löschen, und er sucht darin nach Textstellen. Claude schreibt keine Texte
    für die Arbeit; der Connector legt nur Einträge an, die Friedrich nennt.
 
    ANMELDUNG (OAuth 2.1, wie Claude es verlangt, Vorbild: planer-mcp)
@@ -302,7 +302,7 @@ type Feld = {
 type Bereich = {
   tabelle: string;
   name: string;           // Einzahl für Meldungen
-  werkzeug: string;       // Name des Anlege-Werkzeugs
+  werkzeug?: string;      // Name des Anlege-Werkzeugs (PDFs haben eigene)
   beschreibung: string;
   felder: Record<string, Feld>;
   zeile: (z: Record<string, unknown>, d: Daten) => string;
@@ -539,8 +539,23 @@ const BEREICHE: Record<string, Bereich> = {
     zeile: (z, d) => {
       const fehlt = fehlendeAngaben(z);
       return teile(belegKurz(z), z.titel, z.typ, z.status, z.lesestatus, z.wissenschaftlich === false ? "nicht wissenschaftlich" : "", z.primaerquelle === false ? "Sekundärquelle" : "",
-        kapitelText(z, d), fehlt.length ? "fehlt: " + fehlt.join(", ") : "");
+        kapitelText(z, d), fehlt.length ? "fehlt: " + fehlt.join(", ") : "",
+        // Nur in der Liste bekannt: Liegt schon eine PDF in der App?
+        z.mitPdf === undefined ? "" : z.mitPdf ? "PDF in der App" : "keine PDF in der App" + (z.pdf_dateiname ? ` (heißt ${z.pdf_dateiname})` : ""));
     },
+    sortieren: "&order=erstellt_am",
+  },
+  datei: {
+    tabelle: "ba_quellen_dateien", name: "PDF", literatur: true,
+    beschreibung: "PDF einer Quelle.",
+    felder: {
+      quelle_id: { art: "bezug", bezug: "quelle", text: "Kennung der Quelle (aus lesen quellen)", pflicht: true },
+      name: { art: "text", text: "Dateiname", pflicht: true },
+    },
+    ergaenzen: werte => { if (werte.name !== undefined) werte.name = dateiname(werte.name); },
+    zeile: (z, d) => teile(z.name, belegKurz(d.quellen.get(String(z.quelle_id))), z.seiten ? `${z.seiten} S.` : "",
+      `${(Number(z.groesse) / 1024 / 1024).toFixed(1).replace(".", ",")} MB`,
+      z.textseiten === null || z.textseiten === undefined ? "noch nicht eingelesen" : z.textseiten === 0 ? "Scan, nicht durchsuchbar" : ""),
     sortieren: "&order=erstellt_am",
   },
   zitat: {
@@ -641,7 +656,7 @@ const BEREICHE: Record<string, Bereich> = {
 /* Mehrzahl, wie Claude sie bei lesen angibt. */
 const MEHRZAHL: Record<string, string> = {
   fragen: "frage", ki: "ki", erhebungstage: "erhebungstag", gespraeche: "gespraech", datenzugang: "datenzugang", anhang: "anhang", termine: "termin",
-  etappen: "etappe", schritte: "schritt", quellen: "quelle", zitate: "zitat", gliederung: "gliederung",
+  etappen: "etappe", schritte: "schritt", quellen: "quelle", dateien: "datei", zitate: "zitat", gliederung: "gliederung",
   bausteine: "baustein", checklisten: "checkpunkt", fuellwoerter: "fuellwort", boards: "board", notizen: "notiz",
 };
 function bereichFinden(name: unknown): [string, Bereich] {
@@ -825,7 +840,7 @@ async function datenFuer(schluessel: string, nutzer: string): Promise<Daten> {
   const laden = async (tabelle: string, fuer: string[]) => fuer.includes(schluessel) ? await zeilenLesen(tabelle, nutzer) : [];
   const nachKennung = (zeilen: Record<string, unknown>[]) => new Map(zeilen.map(z => [String(z.id), z]));
   const [quellen, etappen, gliederung, schritte, boards, anhang] = await Promise.all([
-    laden("ba_quellen", ["zitat"]),
+    laden("ba_quellen", ["zitat", "datei"]),
     laden("ba_etappen", ["schritt"]),
     laden("ba_gliederung", ["schritt", "quelle", "zitat", "frage"]),
     laden("ba_schritte", ["etappe"]),
@@ -893,7 +908,10 @@ async function eintragLesen(schluessel: string, nutzer: string, kennung: string)
   if (!ISTUUID.test(kennung)) throw new Error("kennung: UUID aus lesen erwartet.");
   const [eintrag] = await zeilenLesen(bereich.tabelle, nutzer, `&id=eq.${kennung}`);
   if (!eintrag) throw new Error(`Kein ${bereich.name} mit dieser Kennung.`);
-  if (schluessel === "quelle") eintrag.bausteine = (await bausteineJeQuelle(nutzer))(eintrag.id);
+  if (schluessel === "quelle") {
+    const [bausteineVon, dateien] = await Promise.all([bausteineJeQuelle(nutzer), zeilenLesen("ba_quellen_dateien", nutzer, `&quelle_id=eq.${kennung}`)]);
+    Object.assign(eintrag, { bausteine: bausteineVon(eintrag.id), mitPdf: dateien.length > 0 });
+  }
   const anzeigen = (wert: unknown) =>
     wert === null || wert === undefined || wert === "" || (Array.isArray(wert) && !wert.length) ? "(leer)"
       : typeof wert === "string" ? wert : JSON.stringify(wert);
@@ -908,9 +926,9 @@ async function bereichLesen(schluessel: string, nutzer: string, suche = "") {
   const zeilen = await zeilenLesen(bereich.tabelle, nutzer, bereich.sortieren || "");
   const daten = await datenFuer(schluessel, nutzer);
   if (schluessel === "quelle") {
-    // Bausteine an jede Quelle hängen, damit Claude die Zuordnung sieht.
-    const bausteineVon = await bausteineJeQuelle(nutzer);
-    for (const z of zeilen) z.bausteine = bausteineVon(z.id);
+    // Damit Claude sieht, was zugeordnet ist und wo die PDF noch fehlt.
+    const [bausteineVon, dateien] = await Promise.all([bausteineJeQuelle(nutzer), zeilenLesen("ba_quellen_dateien", nutzer)]);
+    for (const z of zeilen) Object.assign(z, { bausteine: bausteineVon(z.id), mitPdf: dateien.some(datei => datei.quelle_id === z.id) });
   }
   let text = schluessel === "gliederung" && !suche
     ? gliederungZeilen(zeilen, bereich, daten)
@@ -1141,6 +1159,200 @@ async function pdfsLoeschen(nutzer: string, dateien: Record<string, unknown>[]) 
 }
 
 
+/* --- PDFs hinzufügen ------------------------------------------------------
+
+   Eine PDF passt nicht als Text durch den Chat. Deshalb gibt es zwei Wege:
+
+     Adresse   Der Server lädt die PDF selbst aus dem Netz (pdf_von_adresse).
+     Datei     Claude hat die Datei vor sich, etwa auf Friedrichs PC. Er holt
+               eine Upload-Adresse (pdf_hochladen), schickt die Datei dorthin
+               und meldet sie an (pdf_abschliessen). Die Adresse gilt zwei
+               Stunden und nur für diese eine Datei in Friedrichs Ordner.
+
+   Seitenzahl und Text ergänzt die App beim Einlesen, hier fehlt dafür die
+   Rechenzeit. */
+
+const HOECHSTE_DATEIGROESSE = 50 * 1024 * 1024;
+const DATEIEN_JE_AUFRUF = 25;
+
+/* Nur der Name, ohne Ordner und Steuerzeichen, immer mit .pdf am Ende. */
+function dateiname(wert: unknown) {
+  const name = String(wert ?? "").split(/[\\/]/).pop()!.replace(/[\x00-\x1f\x7f"]/g, "").trim().replace(/\.pdf$/i, "").slice(0, 200).trim();
+  if (!name) throw new Error("name: Dateiname fehlt.");
+  return name + ".pdf";
+}
+
+/* Eine PDF beginnt mit "%PDF-", davor dürfen ein paar andere Zeichen stehen. */
+const istPdf = (anfang: Uint8Array) => new TextDecoder("latin1").decode(anfang.slice(0, 1024)).includes("%PDF-");
+
+/* Zugriff auf eine Datei im Speicher. Der Ordner ist immer der des Nutzers. */
+function speicher(methode: string, art: string, nutzer: string, kennung: string, kopf: Record<string, string> = {}, inhalt?: Blob) {
+  if (!ISTUUID.test(kennung)) throw new Error("kennung: UUID aus pdf_hochladen erwartet.");
+  return fetch(`${URL_BASIS}/storage/v1/${art}/ba-quellen/${nutzer}/${kennung}.pdf`, {
+    method: methode, headers: { apikey: DIENST_SCHLUESSEL, Authorization: `Bearer ${DIENST_SCHLUESSEL}`, ...kopf }, body: inhalt,
+  });
+}
+
+/* Prüft, ob die Quelle Friedrich gehört und die Datei dort noch fehlt. */
+async function pdfZielPruefen(nutzer: string, quelleId: unknown, name: string) {
+  if (!ISTUUID.test(String(quelleId ?? ""))) throw new Error("quelle_id: UUID aus lesen erwartet.");
+  const [[quelle], dateien] = await Promise.all([
+    zeilenLesen("ba_quellen", nutzer, `&id=eq.${quelleId}`),
+    zeilenLesen("ba_quellen_dateien", nutzer, `&quelle_id=eq.${quelleId}`),
+  ]);
+  if (!quelle) throw new Error("quelle_id: keine Quelle mit dieser Kennung. Erst lesen.");
+  if (dateien.some(datei => datei.name === name)) throw new Error(`„${name}“ liegt schon bei „${quelle.titel}“.`);
+  return quelle;
+}
+
+/* Hält "PDF vorhanden" an der Quelle aktuell, wie es die App auch tut.
+   "entfernt" ist der Name einer Datei, die nicht mehr bei ihr liegt. */
+async function pdfAngabenAnpassen(nutzer: string, quelleId: unknown, entfernt?: string) {
+  const [[quelle], dateien] = await Promise.all([
+    zeilenLesen("ba_quellen", nutzer, `&id=eq.${quelleId}`),
+    zeilenLesen("ba_quellen_dateien", nutzer, `&quelle_id=eq.${quelleId}&order=erstellt_am`),
+  ]);
+  if (!quelle || (!dateien.length && quelle.pdf_dateiname !== entfernt)) return;
+  const angaben = { pdf_vorhanden: dateien.length > 0, pdf_dateiname: dateien.length ? dateien[0].name : null };
+  await rest("PATCH", `ba_quellen?user_id=eq.${nutzer}&id=eq.${quelleId}`, angaben, "return=minimal");
+}
+
+async function pdfEintragen(nutzer: string, kennung: string, quelle: Record<string, unknown>, name: string, groesse: number) {
+  await rest("POST", "ba_quellen_dateien", { id: kennung, user_id: nutzer, quelle_id: quelle.id, name, groesse }, "return=minimal");
+  await pdfAngabenAnpassen(nutzer, quelle.id);
+  return `${name} liegt jetzt bei „${quelle.titel}“ [${kennung}]`;
+}
+
+/* Nur öffentliche Adressen im Netz, keine Rechner im Inneren des Servers. */
+function adressePruefen(text: string) {
+  let adresse: URL;
+  try { adresse = new URL(text); } catch { throw new Error("adresse: vollständige Internetadresse erwartet."); }
+  const rechner = adresse.hostname.toLowerCase();
+  const erlaubt = adresse.protocol === "https:" && !adresse.port && !adresse.username
+    && /\.[a-z]{2,}$/.test(rechner) && !/(^|\.)(localhost|local|internal|intranet|lan|home|arpa)$/.test(rechner);
+  if (!erlaubt) throw new Error("adresse: nur öffentliche Adressen mit https://.");
+  return adresse;
+}
+
+/* Lädt eine PDF aus dem Netz. Jede Weiterleitung wird neu geprüft. */
+async function pdfHolen(text: string) {
+  let adresse = adressePruefen(text), antwort: Response | null = null;
+  const abbruch = AbortSignal.timeout(90_000);
+  try {
+    for (let schritt = 0; schritt < 8; schritt++) {
+      antwort = await fetch(adresse, { redirect: "manual", signal: abbruch, headers: { Accept: "application/pdf,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; PDF-Abruf)" } });
+      const ziel = antwort.status >= 300 && antwort.status < 400 && antwort.headers.get("location");
+      if (!ziel) break;
+      await antwort.body?.cancel();
+      adresse = adressePruefen(new URL(ziel, adresse).href);
+      antwort = null;
+    }
+  } catch (fehler) {
+    if (fehler instanceof Error && fehler.message.startsWith("adresse:")) throw fehler;
+    throw new Error("Die Adresse antwortet nicht.");
+  }
+  if (!antwort) throw new Error("Die Adresse leitet zu oft weiter.");
+  if (!antwort.ok || !antwort.body) {
+    await antwort.body?.cancel();
+    throw new Error(`Die Seite gibt die PDF nicht heraus (Antwort ${antwort.status}). Vielleicht braucht sie eine Anmeldung.`);
+  }
+  // Stückweise lesen: So fällt auf, was keine PDF oder zu groß ist, bevor
+  // alles geladen ist.
+  const stuecke: Uint8Array[] = [];
+  let groesse = 0;
+  try {
+    for await (const stueck of antwort.body) {
+      if (!stueck.length) continue;
+      if (!stuecke.length && !istPdf(stueck)) throw new Error("Unter der Adresse liegt keine PDF, sondern eine Webseite. Gebraucht wird der direkte Link zur PDF.");
+      stuecke.push(stueck);
+      groesse += stueck.length;
+      if (groesse > HOECHSTE_DATEIGROESSE) throw new Error("Größer als 50 MB. Mehr nimmt der Speicher nicht an.");
+    }
+  } catch (fehler) {
+    if (fehler instanceof Error && /^(Unter|Größer)/.test(fehler.message)) throw fehler;
+    throw new Error("Der Download ist abgebrochen. Bitte erneut versuchen.");
+  }
+  if (!groesse) throw new Error("Unter der Adresse liegt eine leere Datei.");
+  return { inhalt: new Blob(stuecke as BlobPart[], { type: "application/pdf" }), groesse, adresse };
+}
+
+async function pdfVonAdresse(nutzer: string, a: Record<string, unknown>) {
+  const adresse = adressePruefen(String(a.adresse ?? ""));
+  const name = dateiname(a.name || adresse.pathname.replace(/%20/g, " "));
+  const quelle = await pdfZielPruefen(nutzer, a.quelle_id, name);
+  const { inhalt, groesse } = await pdfHolen(adresse.href);
+  const kennung = crypto.randomUUID();
+  const antwort = await speicher("POST", "object", nutzer, kennung, { "Content-Type": "application/pdf" }, inhalt);
+  await antwort.body?.cancel();
+  if (!antwort.ok) throw new Error("Nicht gespeichert. Bitte erneut versuchen.");
+  try {
+    return await pdfEintragen(nutzer, kennung, quelle, name, groesse) + ".\nDamit die Suche den Text findet, in der App unter Literatur → Quellen einmal auf Einlesen tippen.";
+  } catch (fehler) {
+    // Ohne Eintrag fände niemand die Datei wieder.
+    await pdfsLoeschen(nutzer, [{ id: kennung }]);
+    throw fehler;
+  }
+}
+
+/* Eine Liste von Dateien abarbeiten. Ein Fehler hält die übrigen nicht auf. */
+async function jeDatei(liste: unknown, ausfuehren: (datei: Record<string, unknown>) => Promise<string>) {
+  if (!Array.isArray(liste) || !liste.length) throw new Error("dateien: Liste erwartet.");
+  if (liste.length > DATEIEN_JE_AUFRUF) throw new Error(`dateien: höchstens ${DATEIEN_JE_AUFRUF} auf einmal.`);
+  const zeilen: string[] = [];
+  let fehlgeschlagen = 0;
+  for (const datei of liste) {
+    try { zeilen.push(await ausfuehren(datei && typeof datei === "object" ? datei : {})); }
+    catch (fehler) { fehlgeschlagen++; zeilen.push(`FEHLER bei ${String(datei?.name ?? "?").slice(0, 200)}: ${fehler instanceof Error ? fehler.message : fehler}`); }
+  }
+  if (fehlgeschlagen === liste.length) throw new Error(zeilen.join("\n"));
+  return zeilen;
+}
+
+async function pdfHochladen(nutzer: string, a: Record<string, unknown>) {
+  const zeilen = await jeDatei(a.dateien, async datei => {
+    const name = dateiname(datei.name);
+    await pdfZielPruefen(nutzer, datei.quelle_id, name);
+    const kennung = crypto.randomUUID();
+    const antwort = await speicher("POST", "object/upload/sign", nutzer, kennung);
+    const { url } = await antwort.json().catch(() => ({}));
+    if (!antwort.ok || !url) throw new Error("Keine Upload-Adresse bekommen. Bitte erneut versuchen.");
+    return `${name}\nkennung: ${kennung}\nquelle_id: ${datei.quelle_id}\nadresse: ${URL_BASIS}/storage/v1${url}`;
+  });
+  return [
+    "Je Datei diesen Befehl ausführen, PFAD und ADRESSE ersetzen:",
+    `curl --fail-with-body -X PUT -H "Content-Type: application/pdf" --data-binary "@PFAD" "ADRESSE"`,
+    "Danach alle erfolgreichen mit pdf_abschliessen anmelden, vorher erscheint nichts in der App. Die Adressen gelten zwei Stunden und sind geheim.",
+    `Ist ${new URL(URL_BASIS).hostname} gesperrt oder fehlt dir die Datei, sag es Friedrich: Er kann die PDFs in der App unter Literatur → Quellen ins Fenster ziehen.`,
+    "", zeilen.join("\n\n"),
+  ].join("\n");
+}
+
+async function pdfAbschliessen(nutzer: string, a: Record<string, unknown>) {
+  return (await jeDatei(a.dateien, async datei => {
+    const name = dateiname(datei.name), kennung = String(datei.kennung ?? "");
+    if (!ISTUUID.test(kennung)) throw new Error("kennung: UUID aus pdf_hochladen erwartet.");
+    const [vorhanden] = await zeilenLesen("ba_quellen_dateien", nutzer, `&id=eq.${kennung}`);
+    if (vorhanden) return `${vorhanden.name} war schon angemeldet [${kennung}]`;
+    const quelle = await pdfZielPruefen(nutzer, datei.quelle_id, name);
+    // Nur der Anfang wird geladen, das genügt für Größe und Art.
+    const antwort = await speicher("GET", "object/authenticated", nutzer, kennung, { Range: "bytes=0-1023" });
+    if (!antwort.ok || !antwort.body) {
+      await antwort.body?.cancel();
+      throw new Error("Die Datei ist nicht angekommen. Erst hochladen, dann abschließen.");
+    }
+    const groesse = Number((antwort.headers.get("content-range") || "").split("/")[1] || antwort.headers.get("content-length"));
+    const leser = antwort.body.getReader();
+    const { value: anfang } = await leser.read();
+    await leser.cancel();
+    if (!anfang || !istPdf(anfang) || !(groesse > 0)) {
+      await pdfsLoeschen(nutzer, [{ id: kennung }]);
+      throw new Error("Das ist keine PDF. Die Datei wurde wieder entfernt.");
+    }
+    return await pdfEintragen(nutzer, kennung, quelle, name, groesse);
+  })).join("\n") + "\nDamit die Suche den Text findet, in der App unter Literatur → Quellen einmal auf Einlesen tippen.";
+}
+
+
 /* --- Die Werkzeuge ------------------------------------------------------- */
 
 type Werkzeug = {
@@ -1293,8 +1505,37 @@ const WERKZEUGE: Werkzeug[] = [
     annotations: LESEN,
     ausfuehren: quellenDurchsuchen,
   },
-  ...Object.entries(BEREICHE).map(([schluessel, bereich]): Werkzeug => ({
-    name: bereich.werkzeug, title: `${bereich.name} anlegen`,
+  {
+    name: "pdf_von_adresse", title: "PDF aus dem Internet hinzufügen",
+    description: "Lädt eine PDF von einer öffentlichen Adresse und legt sie bei einer Quelle ab. Friedrich kann sie dann in der App lesen. Nur frei zugängliche PDFs (Open Access) oder Links, die Friedrich dir gibt. Gebraucht wird der direkte Link zur PDF, nicht die Seite des Artikels. Höchstens 50 MB.",
+    inputSchema: OBJ({
+      quelle_id: { type: "string", description: "Kennung der Quelle (aus lesen quellen)" },
+      adresse: { type: "string", description: "Direkter Link zur PDF, beginnt mit https://" },
+      name: { type: "string", description: "Dateiname, unter dem sie in der App steht" },
+    }, ["quelle_id", "adresse"]),
+    annotations: { ...ANLEGEN, openWorldHint: true }, ausfuehren: pdfVonAdresse,
+  },
+  {
+    name: "pdf_hochladen", title: "PDF-Dateien hochladen",
+    description: "Für PDFs, die du als Datei vor dir hast (Ordner auf Friedrichs PC, Anhang im Chat), auch viele auf einmal. Du bekommst je Datei eine Upload-Adresse, schickst die Datei mit curl dorthin und meldest sie mit pdf_abschliessen an. Dafür brauchst du eine Kommandozeile mit Internetzugang. Welche Quelle passt, zeigt lesen quellen: Dort steht auch, wo die PDF noch fehlt und wie sie heißt. Höchstens 50 MB je Datei.",
+    inputSchema: OBJ({ dateien: { type: "array", minItems: 1, maxItems: DATEIEN_JE_AUFRUF, items: OBJ({
+      quelle_id: { type: "string", description: "Kennung der Quelle (aus lesen quellen)" },
+      name: { type: "string", description: "Dateiname" },
+    }, ["quelle_id", "name"]) } }, ["dateien"]),
+    annotations: ANLEGEN, ausfuehren: pdfHochladen,
+  },
+  {
+    name: "pdf_abschliessen", title: "Hochgeladene PDFs anmelden",
+    description: "Zweiter Schritt nach pdf_hochladen: prüft, ob die Dateien angekommen sind, und zeigt sie in der App bei ihrer Quelle.",
+    inputSchema: OBJ({ dateien: { type: "array", minItems: 1, maxItems: DATEIEN_JE_AUFRUF, items: OBJ({
+      kennung: { type: "string", description: "Kennung aus pdf_hochladen" },
+      quelle_id: { type: "string", description: "Dieselbe Quelle wie bei pdf_hochladen" },
+      name: { type: "string", description: "Dateiname" },
+    }, ["kennung", "quelle_id", "name"]) } }, ["dateien"]),
+    annotations: ANLEGEN, ausfuehren: pdfAbschliessen,
+  },
+  ...Object.entries(BEREICHE).filter(([, bereich]) => bereich.werkzeug).map(([schluessel, bereich]): Werkzeug => ({
+    name: bereich.werkzeug!, title: `${bereich.name} anlegen`,
     description: bereich.beschreibung,
     inputSchema: OBJ(
       Object.fromEntries(Object.entries(bereich.felder).map(([name, feld]) => [name, feldSchema(feld)])),
@@ -1345,6 +1586,9 @@ const WERKZEUGE: Werkzeug[] = [
       if (Object.keys(werte).length) {
         [neu] = await rest("PATCH", `${bereich.tabelle}?user_id=eq.${nutzer}&id=eq.${kennung}`, werte);
       }
+      if (schluessel === "datei") {
+        for (const quelleId of new Set([alt.quelle_id, neu.quelle_id])) await pdfAngabenAnpassen(nutzer, quelleId, String(alt.name));
+      }
       if (bausteine) await bausteineZuordnen(kennung, bausteine, nutzer);
       return `${bereich.name} geändert: ${bereich.zeile(neu, await datenFuer(schluessel, nutzer))}`;
     },
@@ -1362,10 +1606,13 @@ const WERKZEUGE: Werkzeug[] = [
       const kennung = String(a.kennung || "");
       if (!ISTUUID.test(kennung)) throw new Error("kennung: UUID aus lesen erwartet.");
       const daten = await datenFuer(schluessel, nutzer);
-      const pdfs = schluessel === "quelle" ? await zeilenLesen("ba_quellen_dateien", nutzer, `&quelle_id=eq.${kennung}`) : [];
+      // Bei einer Quelle gehen ihre PDFs mit, bei einer PDF nur diese.
+      const spalte = { quelle: "quelle_id", datei: "id" }[schluessel];
+      const pdfs = spalte ? await zeilenLesen("ba_quellen_dateien", nutzer, `&${spalte}=eq.${kennung}`) : [];
       if (!await pdfsLoeschen(nutzer, pdfs)) throw new Error("Nichts gelöscht: Die PDF ließ sich nicht löschen. Bitte erneut versuchen.");
       const geloescht = await rest("DELETE", `${bereich.tabelle}?user_id=eq.${nutzer}&id=eq.${kennung}`);
       if (!geloescht.length) throw new Error(`Kein ${bereich.name} mit dieser Kennung.`);
+      if (schluessel === "datei") await pdfAngabenAnpassen(nutzer, geloescht[0].quelle_id, String(geloescht[0].name));
       return `${bereich.name} gelöscht: ${bereich.zeile(geloescht[0], daten)}`;
     },
   },
@@ -1387,6 +1634,7 @@ const ANLEITUNG = [
   "- „Füge diese Quelle hinzu“ (Link, DOI, Titelblatt oder PDF): Lies die Angaben dort ab und trage alle ein, die belegt sind. Fehlt etwas, lass das Feld leer und nenne es. Passt ein Theorie-Baustein eindeutig, ordne ihn zu. Bei Internetquellen ist das Abrufdatum heute.",
   "- Vor dem Ergänzen sieh dir den Eintrag mit lesen und seiner kennung an. Überschreibe nichts, was Friedrich nicht genannt hat.",
   "- Brauchst du eine Kennung (Quelle für ein Zitat, übergeordneter Gliederungspunkt), hole sie mit lesen.",
+  "- PDFs: Vom Link mit pdf_von_adresse, von der Festplatte oder aus dem Chat mit pdf_hochladen und pdf_abschliessen. Nur Literatur, die Friedrich dir gibt oder die frei zugänglich ist, nie interne Dateien von Karls.",
   "- Fragt Friedrich, wo etwas in seinen Quellen steht, nimm quellen_durchsuchen und nenne Quelle und PDF-Seite. Vor einem Zitat muss er die gedruckte Seitenzahl prüfen, sie weicht oft von der PDF-Seite ab.",
   "- Seitenangaben nie mit „ff.“, sondern als Bereich (seite_von, seite_bis).",
   "- Hilfst du Friedrich mit KI bei Recherche, Rechtschreibung oder Formatierung, biete an, den Einsatz im KI-Verzeichnis einzutragen.",
@@ -1414,7 +1662,7 @@ async function mcp(anfrage: Request, nutzer: string): Promise<Response> {
         antworten.push({ jsonrpc: "2.0", id, result: {
           protocolVersion: PROTOKOLLE.includes(gewuenscht) ? gewuenscht : PROTOKOLLE[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.8.0" },
+          serverInfo: { name: "ba-cockpit", title: "BA-Cockpit", version: "1.9.0" },
           instructions: ANLEITUNG,
         } });
       } else if (methode === "ping") {

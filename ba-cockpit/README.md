@@ -139,7 +139,8 @@ Die App erscheint dann mit eigenem Symbol und ohne Browserleiste.
 Mit dem Connector kann Claude im Gespräch direkt eintragen, ergänzen und
 abhaken: Quellen, Zitate, Etappen, Schritte, Termine, Fragen,
 Gliederungspunkte, Checklisten, Erhebungstage, Gespräche, Datenzugang, Anhang,
-KI-Einträge, Notizen und Boards. Außerdem durchsucht er die hochgeladenen PDFs.
+KI-Einträge, Notizen und Boards. Außerdem fügt er PDFs zu Quellen hinzu und
+durchsucht sie.
 
 Zu Beginn holt sich Claude einen Überblick: Abgabe, Seitenstand, KI-Erlaubnis,
 laufende Etappen, überfällige und nächste Schritte und was gerade hakt.
@@ -150,7 +151,23 @@ Beispiele:
 - „Ergänze bei Kemperman die Seitenzahlen 45 bis 48.“
 - „Hake ‚Forschungsfrage formulieren‘ ab.“
 - „In welchen Quellen steht etwas zu Warteschlangen?“
+- „Lad diese PDF zu Kim/Kim: https://…“
+- „Lad alle PDFs aus dem Ordner BA-Literatur zu ihren Quellen hoch.“
 - „Neuer Schritt: Messplan zeigen, fällig am 15. März, Etappe Methodik.“
+
+**PDFs hinzufügen.** Es gibt zwei Wege, beide bis 50 MB je Datei:
+
+- **Link:** Der Server lädt die PDF selbst. Das geht überall, aber nur mit dem
+  direkten Link zu einer frei zugänglichen PDF.
+- **Datei vom PC:** Claude holt je Datei eine Upload-Adresse, die zwei Stunden
+  und nur für diese Datei gilt, und schickt sie mit `curl` dorthin. Dafür
+  braucht Claude Zugriff auf den Ordner und auf `copydwpdqpnwjvknsakz.supabase.co`,
+  etwa in Claude Code auf dem PC. Sonst die PDFs in der App ins Fenster ziehen.
+
+Öffnen lassen sich die PDFs sofort. Seitenzahl und Suchtext ergänzt die App:
+beim ersten Öffnen oder für alle auf einmal mit *Einlesen* bei den Quellen.
+
+**Verbinden:**
 
 1. claude.ai öffnen, dann *Einstellungen → Connectors → Eigenen Connector hinzufügen*.
 2. Name: `BA-Cockpit`. Adresse (steht auch in den Einstellungen zum Kopieren):
@@ -195,6 +212,8 @@ Die Migrationen liegen in `datenbank/`:
 12. `012_lesestand.sql`: Lesestatus und Kernaussage je Quelle
 13. `013_empirie.sql`: Erhebungstage, Datenzugang und Einwilligung bei Gesprächen
 14. `014_nachweise.sql`: KI-Erlaubnis, Chatverlauf je KI-Eintrag und Punkte im Selbstcheck
+15. `015_dateien_ohne_seitenzahl.sql`: PDFs, die Claude hinzufügt, bekommen ihre
+    Seitenzahl erst beim Einlesen
 
 ## Tests
 

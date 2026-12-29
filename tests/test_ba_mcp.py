@@ -7,9 +7,9 @@ Claude registrieren kann, dass erfundene Sitzungen und Codes abgewiesen
 werden und dass alle BA-Tabellen ohne Anmeldung gesperrt sind.
 
 Den vollen Ablauf mit allen Werkzeugen spielt ein lokaler Test gegen eine
-Attrappe der Datenbank durch (264 Pruefungen, 26.12.2026), damit kein
+Attrappe der Datenbank durch (339 Pruefungen, 29.12.2026), damit kein
 Testkonto im gemeinsamen Supabase-Projekt noetig ist. Dabei versucht ein
-Konto in jedem der 17 Bereiche, einen fremden Eintrag zu lesen, zu aendern
+Konto in jedem der 18 Bereiche, einen fremden Eintrag zu lesen, zu aendern
 und zu loeschen. Dass jede Anfrage den Nutzer nennt, prueft dauerhaft
 tests/test_ba_mcp_regeln.js.
 

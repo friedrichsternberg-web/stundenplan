@@ -132,6 +132,7 @@ async function quellenZeigen(inhalt, kontext) {
     filterzeileErneuern();
   }
   function filterzeileErneuern() {
+    einlesen.erneuern();
     filterleiste.erneuern();
     filterleiste.bereich.hidden = listenBereich.hidden || !daten.quellen.length;
   }
@@ -168,9 +169,10 @@ async function quellenZeigen(inhalt, kontext) {
     offeneKarte.hinzufuegen(dateien);
   }
 
+  const einlesen = einleseZeile(kontext, daten, () => { listeZeichnen(); suchleiste.erneut(); });
   listeZeichnen();
   const suchleiste = quellenSucheBauen(kontext, daten, suche => { gesucht = suche; mehrere.abgleichen(); listeZeichnen(); });
-  inhalt.replaceChildren(suchleiste.bereich, vorschauBereich, pdfBereich, filterleiste.bereich, listenBereich, mehrere.bereich);
+  inhalt.replaceChildren(suchleiste.bereich, einlesen.bereich, vorschauBereich, pdfBereich, filterleiste.bereich, listenBereich, mehrere.bereich);
   pdfAblageEinrichten(inhalt, pdfsHochladen);
 
   if (zustand.bearbeitet) zumOffenenFormular(listenBereich);
