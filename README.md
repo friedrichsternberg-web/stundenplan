@@ -837,6 +837,29 @@ grob 5 bis 10 € im Monat; mit `POST_MODELL=claude-haiku-5-5` deutlich
 unter 1 €. Ohne Schlüssel sortieren feste Stichwort-Regeln (dann ohne
 Satz).
 
+### Ansicht in der App (neu seit 29.12.2026)
+
+- **Postfächer filtern:** Alle, Gmail, Uni, Family, in der Karte auf der
+  Übersicht und im Fenster. Namen, Symbole und Reihenfolge stehen in
+  `POST_KONTEN` (`app.js`). Die Zahl zählt Ungeöffnetes ohne Sonstiges.
+- **Zeilen:** Symbol der Gruppe, Absender, Claudes Satz groß, Betreff klein.
+  Sonstiges liegt je Tag eingeklappt darunter. Was Claude noch nicht
+  gesehen hat, steht als „wird noch sortiert“ da.
+- **Ganze Mail:** Antippen holt sie frisch per IMAP (Funktion `post`,
+  Aktion `mail`), nur lesend. Der Text wird weiterhin nirgends gespeichert,
+  auch nicht auf dem Gerät. Holen lässt sich nur, was in der eigenen Liste
+  steht. Archivierte oder gelöschte Mails liegen nicht mehr im Posteingang
+  und lassen sich nicht mehr ganz anzeigen.
+- **Fremdes HTML** läuft in einem `iframe` mit `sandbox` ohne Skripte, wird
+  vorher bereinigt (`postHtmlEntschaerfen`) und darf nichts nachladen.
+  Bilder aus dem Netz kommen erst nach „Bilder laden“, weil Absender daran
+  sehen, dass die Mail geöffnet wurde.
+
+`post` braucht beim Aufspielen `imap.js` und `mime.js` aus `post-abholen`
+neben der `index.ts`. Am 29.12.2026 liegen dort um Kommentare und
+ungenutzte Teile gekürzte Fassungen. `post-abholen` selbst läuft noch mit
+dem Stand davor; das Herausziehen von `oeffnen()` ändert daran nichts.
+
 ### Ohne API-Guthaben: nachsortieren über das Claude-Abo (seit 29.12.2026)
 
 Friedrich nutzt keinen `ANTHROPIC_API_KEY`. Beim Abholen sortieren deshalb

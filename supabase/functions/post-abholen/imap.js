@@ -203,6 +203,50 @@
     return antwort;
   }
 
+  /* Anmelden und den Posteingang nur lesend öffnen. */
+  async function oeffnen(leitung, wahl) {
+    const gruss = (await leitung.antwort())[0] || "";
+    if (!/^\* (OK|PREAUTH)/i.test(gruss)) throw new ImapFehler("Server lehnt ab: " + gruss.slice(0, 120), "verbindung");
+
+    let faehig = faehigkeiten(gruss);
+    if (!faehig) {
+      const antwort = await leitung.befehl("CAPABILITY");
+      faehig = [];
+      for (const teile of antwort.unmarkiert) {
+        const zeile = typeof teile[0] === "string" ? teile[0] : "";
+        if (/^\* CAPABILITY /i.test(zeile)) faehig = zeile.slice(13).toUpperCase().split(/\s+/);
+      }
+    }
+
+    if (!/^\* PREAUTH/i.test(gruss)) {
+      const antwort = await anmelden(leitung, wahl.benutzer, wahl.passwort, faehig);
+      // Nach der Anmeldung kennt der Server oft mehr (Gmail: X-GM-EXT-1).
+      faehig = faehigkeiten(antwort.text) || faehig;
+      if (!faehig.includes("X-GM-EXT-1") && /gmail|google/i.test(wahl.server || "")) {
+        const neu = await leitung.befehl("CAPABILITY");
+        for (const teile of neu.unmarkiert) {
+          const zeile = typeof teile[0] === "string" ? teile[0] : "";
+          if (/^\* CAPABILITY /i.test(zeile)) faehig = zeile.slice(13).toUpperCase().split(/\s+/);
+        }
+      }
+    }
+    const gmail = faehig.includes("X-GM-EXT-1");
+
+    // EXAMINE statt SELECT: nur lesen, nichts verändert sich.
+    const offen = await leitung.befehl("EXAMINE INBOX");
+    if (offen.status !== "OK") throw new ImapFehler("Posteingang nicht lesbar: " + offen.text.slice(0, 120));
+    let uidValiditaet = null;
+    let uidNext = null;
+    for (const teile of offen.unmarkiert) {
+      const zeile = typeof teile[0] === "string" ? teile[0] : "";
+      const v = zeile.match(/\[UIDVALIDITY (\d+)\]/i);
+      const n = zeile.match(/\[UIDNEXT (\d+)\]/i);
+      if (v) uidValiditaet = Number(v[1]);
+      if (n) uidNext = Number(n[1]);
+    }
+    return { gmail, uidValiditaet, uidNext };
+  }
+
   /* Holt neue Mails aus dem Posteingang.
 
      stand:  { uidValiditaet, letzteUid } vom letzten Lauf, oder leer
@@ -216,45 +260,7 @@
     const leitung = new Leitung(kanal, wahl.fristMs);
     const hoechstens = wahl.hoechstens || 15;
     try {
-      const gruss = (await leitung.antwort())[0] || "";
-      if (!/^\* (OK|PREAUTH)/i.test(gruss)) throw new ImapFehler("Server lehnt ab: " + gruss.slice(0, 120), "verbindung");
-
-      let faehig = faehigkeiten(gruss);
-      if (!faehig) {
-        const antwort = await leitung.befehl("CAPABILITY");
-        faehig = [];
-        for (const teile of antwort.unmarkiert) {
-          const zeile = typeof teile[0] === "string" ? teile[0] : "";
-          if (/^\* CAPABILITY /i.test(zeile)) faehig = zeile.slice(13).toUpperCase().split(/\s+/);
-        }
-      }
-
-      if (!/^\* PREAUTH/i.test(gruss)) {
-        const antwort = await anmelden(leitung, wahl.benutzer, wahl.passwort, faehig);
-        // Nach der Anmeldung kennt der Server oft mehr (Gmail: X-GM-EXT-1).
-        faehig = faehigkeiten(antwort.text) || faehig;
-        if (!faehig.includes("X-GM-EXT-1") && /gmail|google/i.test(wahl.server || "")) {
-          const neu = await leitung.befehl("CAPABILITY");
-          for (const teile of neu.unmarkiert) {
-            const zeile = typeof teile[0] === "string" ? teile[0] : "";
-            if (/^\* CAPABILITY /i.test(zeile)) faehig = zeile.slice(13).toUpperCase().split(/\s+/);
-          }
-        }
-      }
-      const gmail = faehig.includes("X-GM-EXT-1");
-
-      // EXAMINE statt SELECT: nur lesen, nichts verändert sich.
-      const offen = await leitung.befehl("EXAMINE INBOX");
-      if (offen.status !== "OK") throw new ImapFehler("Posteingang nicht lesbar: " + offen.text.slice(0, 120));
-      let uidValiditaet = null;
-      let uidNext = null;
-      for (const teile of offen.unmarkiert) {
-        const zeile = typeof teile[0] === "string" ? teile[0] : "";
-        const v = zeile.match(/\[UIDVALIDITY (\d+)\]/i);
-        const n = zeile.match(/\[UIDNEXT (\d+)\]/i);
-        if (v) uidValiditaet = Number(v[1]);
-        if (n) uidNext = Number(n[1]);
-      }
+      const { gmail, uidValiditaet, uidNext } = await oeffnen(leitung, wahl);
 
       const erstlauf = !stand || stand.letzteUid == null || stand.uidValiditaet == null
         || Number(stand.uidValiditaet) !== uidValiditaet;
@@ -318,5 +324,47 @@
     }
   }
 
-  wurzel.PostImap = { abholen, zerlegen, internesDatum, suchdatum, ImapFehler, Leitung };
+  /* Holt EINE Mail ganz (für die Ansicht in der App), ebenfalls nur lesend.
+
+     wahl: { benutzer, passwort, server, uid, uidValiditaet, hoechstensBytes }
+
+     Ergebnis: { roh, groesse, gekuerzt } oder null, wenn es sie im
+     Posteingang nicht mehr gibt (gelöscht, archiviert, verschoben) oder der
+     Server seine UIDs neu vergeben hat - dann wäre unter derselben Nummer
+     eine fremde Mail. Bei sehr großen Mails kommt nur der Anfang; der Text
+     steht vor den Anhängen. */
+  async function eineMail(kanal, wahl) {
+    const leitung = new Leitung(kanal, wahl.fristMs);
+    const grenze = wahl.hoechstensBytes || 2000000;
+    try {
+      const { uidValiditaet } = await oeffnen(leitung, wahl);
+      let ergebnis = null;
+      if (uidValiditaet === Number(wahl.uidValiditaet)) {
+        const geholt = await leitung.befehl("UID FETCH " + Number(wahl.uid)
+          + " (UID RFC822.SIZE BODY.PEEK[]<0." + grenze + ">)");
+        if (geholt.status !== "OK") throw new ImapFehler("Abruf abgelehnt: " + geholt.text.slice(0, 120));
+        for (const teile of geholt.unmarkiert) {
+          const baum = zerlegen(teile);
+          if (baum[0] !== "*" || String(baum[2]).toUpperCase() !== "FETCH" || !Array.isArray(baum[3])) continue;
+          const daten = {};
+          for (let i = 0; i + 1 < baum[3].length; i += 2) {
+            const name = String(baum[3][i]).toUpperCase();
+            if (name === "UID") daten.uid = Number(baum[3][i + 1]);
+            else if (name === "RFC822.SIZE") daten.groesse = Number(baum[3][i + 1]);
+            else if (name.startsWith("BODY[]")) daten.roh = baum[3][i + 1] || "";
+          }
+          if (daten.uid === Number(wahl.uid) && daten.roh) {
+            ergebnis = { roh: daten.roh, groesse: daten.groesse || daten.roh.length,
+                         gekuerzt: (daten.groesse || 0) > daten.roh.length };
+          }
+        }
+      }
+      try { await leitung.befehl("LOGOUT"); } catch (fehler) { /* egal, wir sind fertig */ }
+      return ergebnis;
+    } finally {
+      try { kanal.schliessen(); } catch (fehler) { /* schon zu */ }
+    }
+  }
+
+  wurzel.PostImap = { abholen, eineMail, zerlegen, internesDatum, suchdatum, ImapFehler, Leitung };
 })(typeof globalThis !== "undefined" ? globalThis : this);

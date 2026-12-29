@@ -59,6 +59,14 @@ for name, felder in [
     pruefe(name + ": 403", status == 403, str(status))
     pruefe(name + ": keine Mails in der Antwort", "betreff" not in text and "absender" not in text, text[:80])
 
+for name, felder in [
+    ("ganze Mail mit erfundenem Code", {"aktion": "mail", "code": "ERFUNDENERCODEXXXXXXXXXXX", "kennung": "GMAIL-1-1"}),
+    ("ganze Mail ohne Code", {"aktion": "mail", "kennung": "GMAIL-1-1"}),
+]:
+    status, text = anfrage("/functions/v1/post", felder)
+    pruefe(name + ": 403", status == 403, str(status))
+    pruefe(name + ": kein Inhalt", "html" not in text and "adresse" not in text, text[:80])
+
 print("\n2. Einliefern gibt es nicht mehr, Abholen nur mit Geheimnis")
 
 probe = [{"kennung": "test-post-py", "gruppe": "noten", "absender": "TEST", "betreff": "TEST",

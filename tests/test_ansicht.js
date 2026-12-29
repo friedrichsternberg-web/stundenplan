@@ -171,6 +171,8 @@ const werkzeug = eval(
   "  trainingAbholen: function (z) { trainingLaeuft = false; trainingAbholen(z); trainingLaeuft = false; }," +
   "  postStartKarte: postStartKarte," +
   "  postSetzen: function (p) { post = p; }," +
+  "  postFachSetzen: function (f) { postFach = f; }," +
+  "  postTextZeigen: postTextZeigen," +
   "  postAlsGesehen: postAlsGesehen," +
   "  erinnerungHinzufuegen: erinnerungHinzufuegen," +
   "  erinnerungEntfernen: erinnerungEntfernen," +
@@ -1500,8 +1502,32 @@ pruefe("eingeschleustes HTML im Betreff wird Text", karte22.indexOf("<img src=x"
 pruefe("Unterzeile zaehlt die neuen", karte22.indexOf("4 neu") >= 0);
 werkzeug.postAlsGesehen("c");
 karte22 = werkzeug.postStartKarte(jetzt22);
-pruefe("angetippte Note ist nicht mehr fett", karte22.indexOf('post-zeile post-neu" href="https://mail.google.com/mail/u/0/#all/c"') < 0
+pruefe("angetippte Note ist nicht mehr fett", karte22.indexOf('post-zeile post-neu" data-post-oeffnen="c"') < 0
+       && karte22.indexOf('data-post-oeffnen="c"') >= 0
        && karte22.indexOf("3 neu") >= 0);
+
+// Postfaecher: Leiste mit Zahlen, und die Karte zeigt nur das gewaehlte.
+const mails22 = [
+  Object.assign(mail22("g", "privat", 1, "Abendessen"), { postfach: "Gmail", zusammenfassung: "Lena fragt nach Samstag." }),
+  Object.assign(mail22("h", "uni", 2, "Raumwechsel"), { postfach: "HWR" }),
+  Object.assign(mail22("w", "unwichtig", 3, "Rabatt"), { postfach: "Gmail", zusammenfassung: "Werbung." }),
+];
+werkzeug.postSetzen({ abgerufenAm: jetzt22.toISOString(), mails: mails22, postfaecher: [{ name: "Family" }] });
+karte22 = werkzeug.postStartKarte(jetzt22);
+pruefe("Leiste: Alle, Gmail, Uni, Family in dieser Reihenfolge",
+       (karte22.match(/data-post-fach="([^"]*)"/g) || []).join() ===
+       'data-post-fach="",data-post-fach="Gmail",data-post-fach="HWR",data-post-fach="Family"');
+pruefe("Gmail zaehlt 1 neu, Werbung zaehlt nicht mit", /data-post-fach="Gmail"[\s\S]*?aria-label="1 neu"/.test(karte22));
+pruefe("Claudes Satz steht gross, der Betreff klein darunter",
+       karte22.indexOf("Lena fragt nach Samstag.") > 0
+       && karte22.indexOf("Lena fragt nach Samstag.") < karte22.indexOf("Abendessen"));
+werkzeug.postFachSetzen("HWR");
+karte22 = werkzeug.postStartKarte(jetzt22);
+pruefe("nur Uni gewaehlt: Gmail-Mail ist weg", karte22.indexOf("Raumwechsel") > 0 && karte22.indexOf("Abendessen") < 0);
+werkzeug.postFachSetzen("");
+pruefe("Mailtext: Adressen anklickbar, HTML wird Text",
+       werkzeug.postTextZeigen("Siehe https://a.de/x?b=1&c=2. <script>") ===
+       'Siehe <a href="https://a.de/x?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">https://a.de/x?b=1&amp;c=2</a>. &lt;script&gt;');
 localStorage.removeItem("stundenplan.postZugang");
 localStorage.removeItem("stundenplan.postGesehen");
 werkzeug.postSetzen(null);

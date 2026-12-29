@@ -87,6 +87,29 @@ function mimeTests() {
   pruefe("unbekannter Zeichensatz bricht nicht", M.dekodieren("abc", "x-erfunden") === "abc");
 }
 
+function mailInhaltTests() {
+  console.log("Ganze Mail zerlegen");
+  const b64 = t => Buffer.from(t).toString("base64");
+  const mail = M.mailInhalt(roh([
+    "From: =?UTF-8?Q?M=C3=BCller=2C_Anna?= <anna@example.org>", "To: friedrich@example.org",
+    "Subject: =?UTF-8?Q?Gr=C3=BC=C3=9Fe?=", "Content-Type: multipart/mixed; boundary=\"aussen\"", "",
+    "Vorspann, den niemand sehen soll", "--aussen", "Content-Type: multipart/alternative; boundary=aussen2", "",
+    "--aussen2", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64("Hallo Welt, schöne Grüße"),
+    "--aussen2", "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: quoted-printable", "",
+    "<p>Sch=C3=B6n</p><img src=3D\"cid:logo@x\">", "--aussen2--",
+    "--aussen", "Content-Type: image/png; name=logo.png", "Content-Transfer-Encoding: base64", "Content-ID: <logo@x>", "", "iVBORw0KGgo=",
+    "--aussen", "Content-Type: application/pdf", "Content-Disposition: attachment; filename*=UTF-8''Pr%C3%BCfung.pdf",
+    "Content-Transfer-Encoding: base64", "", b64("geheimer Anhang"), "--aussen--", ""].join("\r\n")));
+  pruefe("Text dekodiert", mail.text === "Hallo Welt, schöne Grüße", mail.text);
+  pruefe("HTML dekodiert, Bild eingebettet", mail.html === "<p>Schön</p><img src=\"data:image/png;base64,iVBORw0KGgo=\">", mail.html);
+  pruefe("nur das PDF ist ein Anhang", mail.anhaenge.join() === "Prüfung.pdf", mail.anhaenge);
+  pruefe("Absender und Betreff", mail.von === "Müller, Anna" && mail.adresse === "anna@example.org" && mail.betreff === "Grüße");
+  const nurHtml = M.mailInhalt(roh("Subject: x\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<style>p{}</style><p>Eins</p><p>Zwei &amp; drei</p>"));
+  pruefe("nur HTML: Textfassung daraus", nurHtml.text === "Eins\nZwei & drei", nurHtml.text);
+  pruefe("ohne Inhaltsart ist es Text", M.mailInhalt("Subject: x\r\n\r\nHallo").text === "Hallo");
+  pruefe("abgeschnittene Mail geht nicht kaputt", M.mailInhalt("Content-Type: multipart/mixed; boundary=a\r\n\r\n--a\r\nContent-Type: text/plain\r\n\r\nAnfang").text === "Anfang");
+}
+
 /* ------------------------------------------------------------------------ */
 /* Ein Spielzeug-IMAP-Server. Merkt sich jeden Befehl, damit der Test sieht,
    dass nichts verändert wird. */
@@ -141,6 +164,14 @@ function spielServer(art, mails, wahl) {
           let antwort = "";
           mails.forEach((m, i) => {
             if (!gewollt.includes(m.uid)) return;
+            const ganz = befehl.match(/BODY\.PEEK\[\]<0\.(\d+)>/);
+            if (ganz) {
+              const alles = roh(m.kopf + m.text);
+              const stueck = alles.slice(0, Number(ganz[1]));
+              antwort += "* " + (i + 1) + " FETCH (UID " + m.uid + " RFC822.SIZE " + alles.length
+                + " BODY[]<0> {" + stueck.length + "}\r\n" + stueck + ")\r\n";
+              return;
+            }
             const k = roh(m.kopf);
             const t = roh(m.text);
             antwort += "* " + (i + 1) + " FETCH (UID " + m.uid + " INTERNALDATE \"" + m.datum + "\" "
@@ -264,6 +295,28 @@ async function imapTests() {
   pruefe("Gmail-Link aus Fadennummer (hex)",
     gm.link === "https://mail.google.com/mail/u/0/#all/" + BigInt("1790000000000000123").toString(16), gm.link);
 
+  console.log("IMAP: eine Mail ganz holen");
+  const zugang = { benutzer: "friedrich", passwort: "geheim", uid: 105, uidValiditaet: 77 };
+  s = await spielServer("hwr", MAILS);
+  let eine = await I.eineMail(await knotenKanal(s.port), zugang);
+  s.server.close();
+  pruefe("Mail ist da und ungekürzt", eine && eine.gekuerzt === false, eine);
+  pruefe("Text samt Umlauten", M.mailInhalt(eine.roh).text.startsWith("Ihre Note in Statistik wurde veröffentlicht. {7}"));
+  pruefe("auch hier nur EXAMINE und BODY.PEEK", s.befehle.some(b => / EXAMINE INBOX$/.test(b))
+    && s.befehle.filter(b => /FETCH/.test(b)).every(b => /BODY\.PEEK\[/.test(b)) && !s.befehle.some(b => /STORE|SELECT /i.test(b)));
+  s = await spielServer("hwr", MAILS);
+  eine = await I.eineMail(await knotenKanal(s.port), { ...zugang, hoechstensBytes: 60 });
+  s.server.close();
+  pruefe("große Mail: nur der Anfang, als gekürzt markiert", eine.roh.length === 60 && eine.gekuerzt === true);
+  s = await spielServer("hwr", MAILS);
+  eine = await I.eineMail(await knotenKanal(s.port), { ...zugang, uid: 104 });
+  s.server.close();
+  pruefe("gelöschte Mail: null", eine === null);
+  s = await spielServer("hwr", MAILS, { uidValiditaet: 99 });
+  eine = await I.eineMail(await knotenKanal(s.port), zugang);
+  s.server.close();
+  pruefe("UIDs neu vergeben: null und kein Abruf", eine === null && !s.befehle.some(b => /FETCH/.test(b)));
+
   console.log("IMAP: falsches Passwort");
   s = await spielServer("hwr", MAILS, { passwort: "richtig" });
   let ausnahme = null;
@@ -324,6 +377,7 @@ function logikTests() {
 module.exports = { spielServer, MAILS };
 if (require.main === module) (async () => {
   mimeTests();
+  mailInhaltTests();
   await imapTests();
   logikTests();
   console.log(fehler ? "\n" + fehler + " FEHLER" : "\nAlles in Ordnung.");
