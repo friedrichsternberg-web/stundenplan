@@ -17,7 +17,7 @@ const STUNDENPLAN = {
   "WPF - Qualitative Methoden in der Organisations- u"
  ],
  "nichtBelegteGruppen": [],
- "geprueftAm": "2027-01-01T11:07",
+ "geprueftAm": "2027-01-01T19:14",
  "fensterVon": "2027-02-01T00:00",
  "fensterBis": "2027-04-26T00:00",
  "termine": [
